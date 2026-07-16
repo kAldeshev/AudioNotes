@@ -8,6 +8,7 @@ import '../../data/services/claude_task_understanding_service.dart';
 import '../../data/services/fallback_task_understanding_service.dart';
 import '../../data/services/openai_task_understanding_service.dart';
 import '../../domain/repositories/task_repository.dart';
+import '../../domain/services/reminder_service.dart';
 import '../../domain/services/task_understanding_service.dart';
 import '../../domain/usecases/add_task_usecase.dart';
 import '../../domain/usecases/delete_task_usecase.dart';
@@ -23,6 +24,10 @@ import '../state/voice_input_state.dart';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError('Override sharedPreferencesProvider in ProviderScope');
+});
+
+final reminderServiceProvider = Provider<ReminderService>((ref) {
+  throw UnimplementedError('Override reminderServiceProvider in ProviderScope');
 });
 
 // ── Data layer ────────────────────────────────────────────────────────────────
@@ -80,6 +85,7 @@ final tasksProvider = StateNotifierProvider<TasksNotifier, TasksState>((ref) {
     deleteTask: ref.watch(deleteTaskUseCaseProvider),
     updateTask: ref.watch(updateTaskUseCaseProvider),
     understandingService: ref.watch(taskUnderstandingServiceProvider),
+    reminderService: ref.watch(reminderServiceProvider),
     prefs: ref.watch(sharedPreferencesProvider),
   );
 });

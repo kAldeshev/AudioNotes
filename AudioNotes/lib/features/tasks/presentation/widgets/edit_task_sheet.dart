@@ -7,6 +7,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
+import '../../domain/entities/task_category.dart';
 import '../providers/providers.dart';
 
 class EditTaskSheet extends ConsumerStatefulWidget {
@@ -21,8 +22,11 @@ class EditTaskSheet extends ConsumerStatefulWidget {
 class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   late final TextEditingController _titleController;
   late TaskPriority _priority;
+  late TaskCategory _category;
   DateTime? _dueDate;
   TimeOfDay? _dueTime;
+  DateTime? _reminderDate;
+  TimeOfDay? _reminderTime;
   late List<_EditableSubtask> _subtasks;
   bool _saving = false;
 
@@ -31,6 +35,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     super.initState();
     _titleController = TextEditingController(text: widget.task.title);
     _priority = widget.task.priority;
+    _category = widget.task.category;
+
     final d = widget.task.dueDate;
     if (d != null) {
       _dueDate = DateTime(d.year, d.month, d.day);
@@ -38,6 +44,15 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
           ? TimeOfDay(hour: d.hour, minute: d.minute)
           : null;
     }
+
+    final r = widget.task.reminderAt;
+    if (r != null) {
+      _reminderDate = DateTime(r.year, r.month, r.day);
+      _reminderTime = (r.hour != 0 || r.minute != 0)
+          ? TimeOfDay(hour: r.hour, minute: r.minute)
+          : null;
+    }
+
     _subtasks = widget.task.subtasks
         .map((s) => _EditableSubtask(
               id: s.id,
@@ -75,7 +90,11 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
             const SizedBox(height: 16),
             _buildTitleField(),
             const SizedBox(height: 16),
+            _buildCategorySection(theme),
+            const SizedBox(height: 16),
             _buildPrioritySection(theme),
+            const SizedBox(height: 16),
+            _buildReminderSection(theme),
             const SizedBox(height: 16),
             _buildDateSection(),
             const SizedBox(height: 16),
@@ -98,6 +117,41 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
         labelText: 'Title',
         border: OutlineInputBorder(),
       ),
+    );
+  }
+
+  Widget _buildCategorySection(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Category',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        InputDecorator(
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          ),
+          child: DropdownButton<TaskCategory>(
+            value: _category,
+            isExpanded: true,
+            underline: const SizedBox.shrink(),
+            items: TaskCategory.values
+                .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
+                .toList(),
+            onChanged: (c) {
+              if (c != null) setState(() => _category = c);
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -128,6 +182,73 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     );
   }
 
+  Widget _buildReminderSection(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Reminder',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.notifications_outlined, size: 16),
+                label: Text(
+                  _reminderDate != null
+                      ? DateFormatter.formatDueDate(_reminderDate!)
+                      : 'No reminder',
+                ),
+                style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                onPressed: _pickReminderDate,
+              ),
+            ),
+            if (_reminderDate != null)
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18),
+                tooltip: 'Clear reminder',
+                onPressed: () => setState(() {
+                  _reminderDate = null;
+                  _reminderTime = null;
+                }),
+              ),
+          ],
+        ),
+        if (_reminderDate != null) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.access_time_rounded, size: 16),
+                  label: Text(
+                    _reminderTime != null
+                        ? _reminderTime!.format(context)
+                        : 'No time set',
+                  ),
+                  style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                  onPressed: _pickReminderTime,
+                ),
+              ),
+              if (_reminderTime != null)
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  tooltip: 'Clear time',
+                  onPressed: () => setState(() => _reminderTime = null),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildDateSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,9 +263,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                       ? DateFormatter.formatDueDate(_dueDate!)
                       : 'No due date',
                 ),
-                style: OutlinedButton.styleFrom(
-                  alignment: Alignment.centerLeft,
-                ),
+                style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
                 onPressed: _pickDate,
               ),
             ),
@@ -171,9 +290,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                         ? _dueTime!.format(context)
                         : 'No time set',
                   ),
-                  style: OutlinedButton.styleFrom(
-                    alignment: Alignment.centerLeft,
-                  ),
+                  style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
                   onPressed: _pickTime,
                 ),
               ),
@@ -259,11 +376,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
               ),
             ),
             child: s.isCompleted
-                ? Icon(
-                    Icons.check_rounded,
-                    size: 9,
-                    color: theme.colorScheme.onPrimary,
-                  )
+                ? Icon(Icons.check_rounded, size: 9, color: theme.colorScheme.onPrimary)
                 : null,
           ),
         ),
@@ -336,6 +449,24 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     if (picked != null) setState(() => _dueTime = picked);
   }
 
+  Future<void> _pickReminderDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _reminderDate ?? DateTime.now(),
+      firstDate: DateTime.now(),
+      lastDate: DateTime(2035),
+    );
+    if (picked != null) setState(() => _reminderDate = picked);
+  }
+
+  Future<void> _pickReminderTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _reminderTime ?? TimeOfDay.now(),
+    );
+    if (picked != null) setState(() => _reminderTime = picked);
+  }
+
   void _addSubtask() {
     setState(() {
       _subtasks.add(_EditableSubtask(
@@ -384,14 +515,17 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     if (_dueDate != null) {
       final t = _dueTime;
       finalDueDate = t != null
-          ? DateTime(
-              _dueDate!.year,
-              _dueDate!.month,
-              _dueDate!.day,
-              t.hour,
-              t.minute,
-            )
+          ? DateTime(_dueDate!.year, _dueDate!.month, _dueDate!.day, t.hour, t.minute)
           : _dueDate;
+    }
+
+    DateTime? finalReminderAt;
+    if (_reminderDate != null) {
+      final t = _reminderTime;
+      finalReminderAt = t != null
+          ? DateTime(
+              _reminderDate!.year, _reminderDate!.month, _reminderDate!.day, t.hour, t.minute)
+          : DateTime(_reminderDate!.year, _reminderDate!.month, _reminderDate!.day);
     }
 
     final subtasks = _subtasks
@@ -404,8 +538,10 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
 
     final updated = widget.task.copyWith(
       title: title,
+      category: _category,
       priority: _priority,
       dueDate: finalDueDate,
+      reminderAt: finalReminderAt,
       subtasks: subtasks,
     );
 

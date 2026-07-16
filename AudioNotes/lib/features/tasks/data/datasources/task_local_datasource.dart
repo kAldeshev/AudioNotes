@@ -38,6 +38,12 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
           await db.execute(
               "ALTER TABLE ${TaskModel.tableName} ADD COLUMN subtasks TEXT NOT NULL DEFAULT '[]'");
         }
+        if (oldVersion < 3) {
+          await db.execute(
+              "ALTER TABLE ${TaskModel.tableName} ADD COLUMN category TEXT NOT NULL DEFAULT 'other'");
+          await db.execute(
+              'ALTER TABLE ${TaskModel.tableName} ADD COLUMN reminder_at INTEGER');
+        }
       },
     );
   }

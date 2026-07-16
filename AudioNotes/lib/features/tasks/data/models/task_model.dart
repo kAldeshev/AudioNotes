@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
+import '../../domain/entities/task_category.dart';
 
 class TaskModel {
   static const String tableName = 'tasks';
@@ -15,7 +16,9 @@ class TaskModel {
       created_at INTEGER NOT NULL,
       due_date INTEGER,
       priority TEXT NOT NULL DEFAULT 'none',
-      subtasks TEXT NOT NULL DEFAULT '[]'
+      subtasks TEXT NOT NULL DEFAULT '[]',
+      category TEXT NOT NULL DEFAULT 'other',
+      reminder_at INTEGER
     )
   ''';
 
@@ -26,6 +29,8 @@ class TaskModel {
   final DateTime? dueDate;
   final TaskPriority priority;
   final List<Subtask> subtasks;
+  final TaskCategory category;
+  final DateTime? reminderAt;
 
   const TaskModel({
     required this.id,
@@ -35,6 +40,8 @@ class TaskModel {
     this.dueDate,
     this.priority = TaskPriority.none,
     this.subtasks = const [],
+    this.category = TaskCategory.other,
+    this.reminderAt,
   });
 
   factory TaskModel.fromMap(Map<String, dynamic> map) {
@@ -48,6 +55,10 @@ class TaskModel {
           : null,
       priority: _priorityFrom(map['priority'] as String? ?? 'none'),
       subtasks: _subtasksFrom(map['subtasks'] as String? ?? '[]'),
+      category: TaskCategory.fromString(map['category'] as String?),
+      reminderAt: map['reminder_at'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(map['reminder_at'] as int)
+          : null,
     );
   }
 
@@ -65,6 +76,8 @@ class TaskModel {
                   'is_completed': s.isCompleted ? 1 : 0,
                 })
             .toList()),
+        'category': category.name,
+        'reminder_at': reminderAt?.millisecondsSinceEpoch,
       };
 
   factory TaskModel.fromEntity(Task task) => TaskModel(
@@ -75,6 +88,8 @@ class TaskModel {
         dueDate: task.dueDate,
         priority: task.priority,
         subtasks: task.subtasks,
+        category: task.category,
+        reminderAt: task.reminderAt,
       );
 
   Task toEntity() => Task(
@@ -85,6 +100,8 @@ class TaskModel {
         dueDate: dueDate,
         priority: priority,
         subtasks: subtasks,
+        category: category,
+        reminderAt: reminderAt,
       );
 
   static TaskPriority _priorityFrom(String name) {

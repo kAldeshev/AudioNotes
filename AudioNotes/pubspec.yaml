@@ -47,6 +47,11 @@ dependencies:
   # Persistent user preferences (sort/filter)
   shared_preferences: ^2.3.0
 
+  # Local notifications (reminders)
+  flutter_local_notifications: ^18.0.0
+  timezone: ^0.9.4
+  flutter_timezone: ^3.0.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

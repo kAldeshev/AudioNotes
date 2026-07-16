@@ -7,6 +7,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../domain/entities/task.dart';
 import '../providers/providers.dart';
 import '../state/tasks_state.dart';
+import '../widgets/add_task_sheet.dart';
 import '../widgets/edit_task_sheet.dart';
 import '../widgets/empty_tasks_widget.dart';
 import '../widgets/sort_filter_bar.dart';
@@ -149,7 +150,6 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 
   void _openManualInput(BuildContext context) {
-    final controller = TextEditingController();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -158,56 +158,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('New task', style: Theme.of(ctx).textTheme.titleLarge),
-              const SizedBox(height: 16),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Task description…',
-                  border: OutlineInputBorder(),
-                ),
-                onSubmitted: (_) => _submitManualTask(ctx, controller),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Cancel'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () => _submitManualTask(ctx, controller),
-                    child: const Text('Add task'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (_) => const AddTaskSheet(),
     );
-  }
-
-  void _submitManualTask(BuildContext ctx, TextEditingController controller) {
-    final text = controller.text.trim();
-    if (text.isEmpty) return;
-    ref.read(tasksProvider.notifier).addTask(text);
-    Navigator.pop(ctx);
   }
 }
 

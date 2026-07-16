@@ -1,4 +1,5 @@
 import '../entities/priority.dart';
+import '../entities/task_category.dart';
 
 class SubtaskDraft {
   final String title;
@@ -10,12 +11,16 @@ class TaskUnderstanding {
   final TaskPriority priority;
   final DateTime? dueDate;
   final List<SubtaskDraft> subtasks;
+  final TaskCategory category;
+  final DateTime? reminderAt;
 
   const TaskUnderstanding({
     required this.title,
     this.priority = TaskPriority.none,
     this.dueDate,
     this.subtasks = const [],
+    this.category = TaskCategory.other,
+    this.reminderAt,
   });
 }
 

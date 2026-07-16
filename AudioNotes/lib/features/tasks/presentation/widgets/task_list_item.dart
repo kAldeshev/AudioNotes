@@ -6,6 +6,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
+import '../../domain/entities/task_category.dart';
 
 class TaskListItem extends StatelessWidget {
   final Task task;
@@ -143,6 +144,12 @@ class _MainRow extends StatelessWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: 4),
+              _CategoryChip(category: task.category, theme: theme),
+              if (task.reminderAt != null) ...[
+                const SizedBox(height: 3),
+                _ReminderRow(reminderAt: task.reminderAt!, theme: theme),
+              ],
               if (task.dueDate != null) ...[
                 const SizedBox(height: 3),
                 _DueDateRow(dueDate: task.dueDate!, theme: theme),
@@ -164,6 +171,80 @@ class _MainRow extends StatelessWidget {
           onPressed: onEdit,
           visualDensity: VisualDensity.compact,
           color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+        ),
+      ],
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  final TaskCategory category;
+  final ThemeData theme;
+
+  const _CategoryChip({required this.category, required this.theme});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _categoryColor(category);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 0.8),
+      ),
+      child: Text(
+        category.label,
+        style: GoogleFonts.inter(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: color,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+
+  Color _categoryColor(TaskCategory cat) => switch (cat) {
+        TaskCategory.shopping => Colors.green.shade600,
+        TaskCategory.work => Colors.blue.shade600,
+        TaskCategory.personal => Colors.purple.shade500,
+        TaskCategory.health => Colors.red.shade500,
+        TaskCategory.finance => Colors.orange.shade700,
+        TaskCategory.home => Colors.teal.shade600,
+        TaskCategory.family => Colors.pink.shade500,
+        TaskCategory.travel => Colors.indigo.shade500,
+        TaskCategory.education => Colors.cyan.shade700,
+        TaskCategory.other => Colors.grey.shade500,
+      };
+}
+
+class _ReminderRow extends StatelessWidget {
+  final DateTime reminderAt;
+  final ThemeData theme;
+
+  const _ReminderRow({required this.reminderAt, required this.theme});
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final isPast = reminderAt.isBefore(now);
+    final color = isPast
+        ? theme.colorScheme.onSurface.withValues(alpha: 0.35)
+        : theme.colorScheme.primary.withValues(alpha: 0.8);
+
+    return Row(
+      children: [
+        Icon(isPast ? Icons.notifications_off_outlined : Icons.notifications_outlined,
+            size: 11, color: color),
+        const SizedBox(width: 3),
+        Text(
+          DateFormatter.formatDueDate(reminderAt),
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            color: color,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ],
     );

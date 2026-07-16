@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../../core/constants/app_constants.dart';
 import '../../domain/entities/priority.dart';
+import '../../domain/entities/task_category.dart';
 import '../../domain/services/task_understanding_service.dart';
 
 class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
@@ -20,7 +21,7 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
       },
       body: jsonEncode({
         'model': 'claude-haiku-4-5-20251001',
-        'max_tokens': 300,
+        'max_tokens': 400,
         'system': _systemPrompt(now),
         'messages': [
           {'role': 'user', 'content': text},
@@ -35,7 +36,8 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
 
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     final contentList = body['content'] as List<dynamic>;
-    final rawText = (contentList.first as Map<String, dynamic>)['text'] as String;
+    final rawText =
+        (contentList.first as Map<String, dynamic>)['text'] as String;
     return _parse(rawText.trim(), text);
   }
 
@@ -49,34 +51,46 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
       final title = (map['title'] as String?)?.trim();
       if (title == null || title.isEmpty) throw const FormatException('empty title');
 
-      final priority = _parsePriority(map['priority'] as String?);
-      final dueDate = _parseDueDate(map['dueDate']);
-      final subtasks = _parseSubtasks(map['subtasks']);
+      final reminderAt = _parseReminder(map['reminderDate'], map['reminderTime']);
+      final dueDate = _parseDueDate(map['dueDate']) ?? reminderAt;
 
       return TaskUnderstanding(
         title: title,
-        priority: priority,
+        category: TaskCategory.fromString(map['category'] as String?),
+        priority: _parsePriority(map['priority'] as String?),
         dueDate: dueDate,
-        subtasks: subtasks,
+        reminderAt: reminderAt,
+        subtasks: _parseSubtasks(map['subtasks']),
       );
     } catch (_) {
       return TaskUnderstanding(title: fallbackTitle);
     }
   }
 
-  TaskPriority _parsePriority(String? raw) {
-    return switch (raw?.toLowerCase()) {
-      'high' => TaskPriority.high,
-      'medium' => TaskPriority.medium,
-      'low' => TaskPriority.low,
-      _ => TaskPriority.none,
-    };
-  }
+  TaskPriority _parsePriority(String? raw) => switch (raw?.toLowerCase()) {
+        'high' => TaskPriority.high,
+        'medium' => TaskPriority.medium,
+        'low' => TaskPriority.low,
+        _ => TaskPriority.none,
+      };
 
   DateTime? _parseDueDate(dynamic raw) {
     if (raw == null) return null;
-    final s = raw.toString();
-    return DateTime.tryParse(s);
+    return DateTime.tryParse(raw.toString());
+  }
+
+  DateTime? _parseReminder(dynamic date, dynamic time) {
+    if (date == null) return null;
+    try {
+      final dateStr = date.toString();
+      final timeStr = time?.toString();
+      if (timeStr != null && timeStr.isNotEmpty) {
+        return DateTime.tryParse('${dateStr}T$timeStr:00');
+      }
+      return DateTime.tryParse('${dateStr}T00:00:00');
+    } catch (_) {
+      return null;
+    }
   }
 
   List<SubtaskDraft> _parseSubtasks(dynamic raw) {
@@ -95,18 +109,24 @@ Extract structured task data from natural language. Return ONLY a JSON object.
 
 Current date/time: $dateStr
 
-JSON schema (return exactly this structure, no extra fields):
+JSON schema (return exactly this structure):
 {
-  "title": "concise task title — keep the original language, remove timing/priority words",
+  "title": "concise task title — keep original language, remove timing/priority words",
+  "category": "shopping" | "work" | "personal" | "health" | "finance" | "home" | "family" | "travel" | "education" | "other",
   "priority": "none" | "low" | "medium" | "high",
   "dueDate": null | "YYYY-MM-DDTHH:mm:ss",
+  "reminderDate": null | "YYYY-MM-DD",
+  "reminderTime": null | "HH:mm",
   "subtasks": [] | [{"title": "item"}]
 }
 
 Rules:
-- priority: high for urgent/critical/срочно; medium for important/важно; low for whenever; none otherwise
-- dueDate: compute from current date. If only a date is given (no time), use T00:00:00. Return null if no date.
-- subtasks: if the input is a shopping/to-do list (e.g. "buy milk, eggs, bread"), set title to the action ("Buy") and list each item as a subtask. Otherwise leave subtasks empty.
+- title: keep original language (Cyrillic/Russian unchanged)
+- category: classify by content. shopping=buy/купить; work=tasks/работа; health=medical/здоровье; finance=money/деньги; home=house/дом; family=семья; travel=trip/поездка; education=study/учёба; personal=personal matters; other=default
+- priority: high for urgent/critical/срочно; medium for important/важно; low otherwise; none if unspecified
+- dueDate: compute from current date. No time → T00:00:00. No date → null.
+- reminderDate + reminderTime: extract when/if input mentions a specific time to act (e.g. "tomorrow at 10", "on Friday"). Compute from current date. No time given → reminderTime null. No date → both null.
+- subtasks: if input is a list (buy milk, eggs) set title to the action and list each as subtask.
 - Return ONLY the raw JSON, no markdown fences, no extra text.
 ''';
   }

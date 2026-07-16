@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
+import '../../domain/services/reminder_service.dart';
 import '../../domain/services/task_understanding_service.dart';
 import '../../domain/usecases/add_task_usecase.dart';
 import '../../domain/usecases/delete_task_usecase.dart';
@@ -19,6 +20,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
   final DeleteTaskUseCase _deleteTask;
   final UpdateTaskUseCase _updateTask;
   final TaskUnderstandingService _understandingService;
+  final ReminderService _reminderService;
   final SharedPreferences _prefs;
   final Uuid _uuid;
 
@@ -29,6 +31,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     required DeleteTaskUseCase deleteTask,
     required UpdateTaskUseCase updateTask,
     required TaskUnderstandingService understandingService,
+    required ReminderService reminderService,
     required SharedPreferences prefs,
   })  : _getTasks = getTasks,
         _addTask = addTask,
@@ -36,6 +39,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
         _deleteTask = deleteTask,
         _updateTask = updateTask,
         _understandingService = understandingService,
+        _reminderService = reminderService,
         _prefs = prefs,
         _uuid = const Uuid(),
         super(TasksState(
@@ -58,7 +62,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
   }
 
-  Future<void> addTask(String rawText) async {
+  Future<void> addTask(String rawText, {DateTime? manualReminderAt}) async {
     final trimmed = rawText.trim();
     if (trimmed.isEmpty) return;
 
@@ -74,6 +78,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
       understanding = TaskUnderstanding(title: trimmed);
     }
 
+    final reminderAt = manualReminderAt ?? understanding.reminderAt;
+
     final task = Task(
       id: _uuid.v4(),
       title: understanding.title,
@@ -84,6 +90,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
       subtasks: understanding.subtasks
           .map((s) => Subtask(id: _uuid.v4(), title: s.title))
           .toList(),
+      category: understanding.category,
+      reminderAt: reminderAt,
     );
 
     state = state.copyWith(
@@ -99,6 +107,15 @@ class TasksNotifier extends StateNotifier<TasksState> {
         errorMessage: 'Failed to save task.',
         isAddingTask: false,
       );
+      return;
+    }
+
+    if (reminderAt != null) {
+      try {
+        await _reminderService.schedule(task.id, task.title, reminderAt);
+      } catch (_) {
+        state = state.copyWith(errorMessage: 'Task saved, but reminder could not be scheduled.');
+      }
     }
   }
 
@@ -131,7 +148,12 @@ class TasksNotifier extends StateNotifier<TasksState> {
         tasks: previousTasks,
         errorMessage: 'Failed to delete task.',
       );
+      return;
     }
+
+    try {
+      await _reminderService.cancel(task.id);
+    } catch (_) {}
   }
 
   Future<void> saveTask(Task task) async {
@@ -144,23 +166,25 @@ class TasksNotifier extends StateNotifier<TasksState> {
     } catch (_) {
       state = prev;
       state = state.copyWith(errorMessage: 'Could not save changes.');
+      return;
+    }
+
+    try {
+      await _reminderService.cancel(task.id);
+      if (task.reminderAt != null) {
+        await _reminderService.schedule(task.id, task.title, task.reminderAt!);
+      }
+    } catch (_) {
+      if (task.reminderAt != null) {
+        state = state.copyWith(errorMessage: 'Saved, but reminder could not be scheduled.');
+      }
     }
   }
 
   Future<void> editTask(Task task, String newTitle) async {
     final trimmed = newTitle.trim();
     if (trimmed.isEmpty) return;
-    final updated = task.copyWith(title: trimmed);
-    final prev = state;
-    state = state.copyWith(
-      tasks: state.tasks.map((t) => t.id == task.id ? updated : t).toList(),
-    );
-    try {
-      await _updateTask(updated);
-    } catch (_) {
-      state = prev;
-      state = state.copyWith(errorMessage: 'Could not save changes.');
-    }
+    await saveTask(task.copyWith(title: trimmed));
   }
 
   Future<void> toggleSubtask(Task task, Subtask subtask) async {
