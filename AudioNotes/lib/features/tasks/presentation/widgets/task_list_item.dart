@@ -147,14 +147,6 @@ class _MainRow extends StatelessWidget {
                 const SizedBox(height: 3),
                 _DueDateRow(dueDate: task.dueDate!, theme: theme),
               ],
-              const SizedBox(height: 3),
-              Text(
-                DateFormatter.format(task.createdAt),
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-                ),
-              ),
             ],
           ),
         ),

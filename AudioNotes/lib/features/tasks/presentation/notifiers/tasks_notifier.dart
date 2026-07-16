@@ -134,6 +134,19 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
   }
 
+  Future<void> saveTask(Task task) async {
+    final prev = state;
+    state = state.copyWith(
+      tasks: state.tasks.map((t) => t.id == task.id ? task : t).toList(),
+    );
+    try {
+      await _updateTask(task);
+    } catch (_) {
+      state = prev;
+      state = state.copyWith(errorMessage: 'Could not save changes.');
+    }
+  }
+
   Future<void> editTask(Task task, String newTitle) async {
     final trimmed = newTitle.trim();
     if (trimmed.isEmpty) return;

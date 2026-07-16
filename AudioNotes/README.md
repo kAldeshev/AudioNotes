@@ -7,10 +7,13 @@ A voice-first Android task manager with AI-powered understanding. Tap the microp
 ## Features
 
 ### Voice Task Creation
-Tap the large microphone button at the bottom of the screen. Speak your task in **Russian** (default) or any language supported by your device's speech engine. The task appears instantly after speech ends — enriched by AI if an API key is configured.
+Tap the large **microphone button** (bottom right) and speak your task in **Russian** (default) or any language supported by your device's speech engine. The task appears instantly after speech ends — enriched by AI if an API key is configured.
+
+### Manual Task Creation
+Tap the **+ button** (bottom left). A bottom sheet with a text field appears — type anything in any language, including **Cyrillic/Russian**. Press **Add task** and the same AI understanding pipeline processes the text.
 
 ### AI Task Understanding
-Every new task (voice or manual) is parsed by `TaskUnderstandingService`. If an Anthropic API key is provided, the Claude Haiku model extracts:
+Every new task (voice or manual) is parsed by `TaskUnderstandingService`. If an OpenAI or Anthropic API key is provided, the model extracts:
 
 | Input example | What the AI extracts |
 |---|---|
@@ -22,19 +25,22 @@ Every new task (voice or manual) is parsed by `TaskUnderstandingService`. If an 
 If no API key is configured, or if the AI call fails for any reason, the raw transcription becomes the task title — **the user never loses their voice note**.
 
 ### Extended Task Model
-Each task now carries:
+Each task carries:
 - `title` — concise action phrase
 - `isCompleted` — toggle state
-- `createdAt` — creation timestamp
 - `dueDate` *(optional)* — deadline; shown in red if overdue, amber if today
 - `priority` — None / Low / Medium / High, shown as a colored dot
 - `subtasks` — list of sub-items, each independently toggleable
 
-### Manual Task Creation
-Tap the **+** button in the AppBar. A bottom sheet with a text field appears. Type your task and press **Add task** — the same AI understanding pipeline runs on the typed text.
-
-### Edit Task
-Each task row has an **edit icon**. Tap it to open a pre-filled dialog. Press **Save** to persist; **Cancel** to discard.
+### Full Task Editing
+Each task card has an **edit icon**. Tap it to open the edit sheet with:
+- **Title** — multi-line text field (supports all languages including Cyrillic)
+- **Priority** — segmented button: None / Low / Med / High
+- **Due date** — calendar date picker with clear button
+- **Due time** — time picker (available after picking a date) with clear button
+- **Subtasks** — add, edit, delete, mark complete, reorder by drag handle
+- Validation: title and subtask fields cannot be empty; whitespace is trimmed
+- Save persists all changes immediately; Cancel discards
 
 ### Delete with Confirmation
 Swipe left on a task to reveal the delete background. A confirmation dialog shows before the task is removed. Cancel restores the row in place.
@@ -62,6 +68,21 @@ Sort and filter combine — e.g. "Upcoming" + "By due date" shows future tasks i
 
 ---
 
+## Russian / Cyrillic Support
+
+- **Voice**: pre-configured to `ru_RU` locale — speaks Russian to the mic button
+- **Manual input**: the text field has no capitalization restriction, accepting Cyrillic characters from any Russian keyboard layout
+- **Edit**: all text fields in the edit sheet support Cyrillic input
+- **AI prompts**: the system prompt instructs the model to keep the original language, so Russian titles stay in Russian after AI processing
+
+To change the voice locale, edit `lib/core/constants/app_constants.dart`:
+
+```dart
+static const String defaultLocale = 'ru_RU'; // change to e.g. 'en_US'
+```
+
+---
+
 ## AI Architecture
 
 ### TaskUnderstandingService interface (domain layer)
@@ -79,8 +100,11 @@ The domain layer never imports `http` or any AI SDK. The app delegates to whiche
 
 | Class | When used | Behaviour |
 |---|---|---|
-| `ClaudeTaskUnderstandingService` | API key is set | Calls Claude Haiku via Anthropic Messages API, parses JSON response |
+| `OpenAITaskUnderstandingService` | `OPENAI_API_KEY` is set | Calls `gpt-4o-mini` with `response_format: json_object`, parses JSON |
+| `ClaudeTaskUnderstandingService` | `ANTHROPIC_API_KEY` is set | Calls `claude-haiku-4-5-20251001` via Anthropic Messages API, parses JSON |
 | `FallbackTaskUnderstandingService` | No API key | Returns raw text as the title, no enrichment |
+
+OpenAI takes priority over Anthropic if both keys are present.
 
 ### JSON response schema
 
@@ -96,21 +120,22 @@ The domain layer never imports `http` or any AI SDK. The app delegates to whiche
 }
 ```
 
-`ClaudeTaskUnderstandingService` falls back to the raw text if:
-- The HTTP call fails or times out (10 s)
-- The response cannot be parsed as valid JSON
-- The extracted title is empty
+All implementations fall back to the raw text if the HTTP call fails, times out (10 s), produces invalid JSON, or returns an empty title.
 
 ### Configuring the API key
 
-Pass it at build time via `--dart-define`:
+Pass at build time via `--dart-define`:
 
 ```bash
+# OpenAI (recommended)
+flutter run --dart-define=OPENAI_API_KEY=sk-proj-...
+flutter build apk --release --dart-define=OPENAI_API_KEY=sk-proj-...
+
+# Anthropic
 flutter run --dart-define=ANTHROPIC_API_KEY=sk-ant-...
-flutter build apk --release --dart-define=ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-The key is read via `String.fromEnvironment('ANTHROPIC_API_KEY')` in `AppConstants`. Without it, `ClaudeTaskUnderstandingService` is never instantiated.
+The key is read via `String.fromEnvironment(...)` in `AppConstants`. It is baked into the APK at compile time and never stored in source files or git-tracked files.
 
 ---
 
@@ -122,16 +147,6 @@ The key is read via `String.fromEnvironment('ANTHROPIC_API_KEY')` in `AppConstan
 | 2 | + `due_date INTEGER`, `priority TEXT DEFAULT 'none'`, `subtasks TEXT DEFAULT '[]'` |
 
 Existing installations upgrade automatically on first launch via SQLite `ALTER TABLE`. Old tasks read back with `dueDate = null`, `priority = none`, `subtasks = []`.
-
----
-
-## Russian Speech Recognition
-
-The app is pre-configured to use `ru_RU` as the recognition locale. To change it, edit `lib/core/constants/app_constants.dart`:
-
-```dart
-static const String defaultLocale = 'ru_RU'; // change to e.g. 'en_US'
-```
 
 ---
 
@@ -149,7 +164,7 @@ Requirements: Flutter SDK ≥ 3.19, Android Studio, connected device or emulator
 flutter pub get
 flutter build apk --debug
 # With AI features:
-flutter build apk --debug --dart-define=ANTHROPIC_API_KEY=sk-ant-...
+flutter build apk --debug --dart-define=OPENAI_API_KEY=sk-proj-...
 ```
 
 ---
@@ -174,7 +189,7 @@ flutter build apk --debug --dart-define=ANTHROPIC_API_KEY=sk-ant-...
 ```
 lib/
 ├── core/
-│   ├── constants/app_constants.dart    # dbVersion, anthropicApiKey, locale
+│   ├── constants/app_constants.dart    # dbVersion, openAiApiKey, anthropicApiKey, locale
 │   ├── theme/app_theme.dart
 │   └── utils/date_formatter.dart       # format() + formatDueDate()
 │
@@ -194,6 +209,7 @@ lib/
 │   │   ├── datasources/               # sqflite DAO with v1→v2 migration
 │   │   ├── repositories/
 │   │   └── services/
+│   │       ├── openai_task_understanding_service.dart
 │   │       ├── claude_task_understanding_service.dart
 │   │       └── fallback_task_understanding_service.dart
 │   │
@@ -205,6 +221,7 @@ lib/
 │       ├── providers/providers.dart
 │       ├── screens/tasks_screen.dart
 │       └── widgets/
+│           ├── edit_task_sheet.dart    # full edit sheet: title, priority, date/time, subtasks
 │           ├── sort_filter_bar.dart    # horizontal filter chip row
 │           ├── task_list_item.dart     # priority dot, due date, subtask list
 │           └── ...
@@ -217,7 +234,7 @@ lib/
 
 ## Adding Future AI Providers
 
-To swap in a different AI backend (OpenAI, Gemini, local LLM):
+To swap in a different AI backend (Gemini, local LLM):
 
 1. Create `lib/features/tasks/data/services/your_service.dart` implementing `TaskUnderstandingService`
 2. In `providers.dart`, return your service from `taskUnderstandingServiceProvider`
@@ -229,5 +246,4 @@ Zero changes to domain or presentation layers.
 ## Known Limitations
 
 - No offline STT fallback — requires Google Speech Services
-- Edit dialog only changes task title; due date / priority / subtasks require re-creation
 - Android only

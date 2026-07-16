@@ -1,0 +1,428 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../../core/utils/date_formatter.dart';
+import '../../domain/entities/priority.dart';
+import '../../domain/entities/subtask.dart';
+import '../../domain/entities/task.dart';
+import '../providers/providers.dart';
+
+class EditTaskSheet extends ConsumerStatefulWidget {
+  final Task task;
+
+  const EditTaskSheet({super.key, required this.task});
+
+  @override
+  ConsumerState<EditTaskSheet> createState() => _EditTaskSheetState();
+}
+
+class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
+  late final TextEditingController _titleController;
+  late TaskPriority _priority;
+  DateTime? _dueDate;
+  TimeOfDay? _dueTime;
+  late List<_EditableSubtask> _subtasks;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.task.title);
+    _priority = widget.task.priority;
+    final d = widget.task.dueDate;
+    if (d != null) {
+      _dueDate = DateTime(d.year, d.month, d.day);
+      _dueTime = (d.hour != 0 || d.minute != 0)
+          ? TimeOfDay(hour: d.hour, minute: d.minute)
+          : null;
+    }
+    _subtasks = widget.task.subtasks
+        .map((s) => _EditableSubtask(
+              id: s.id,
+              controller: TextEditingController(text: s.title),
+              isCompleted: s.isCompleted,
+            ))
+        .toList();
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    for (final s in _subtasks) {
+      s.controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        24,
+        24,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Edit task', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 16),
+            _buildTitleField(),
+            const SizedBox(height: 16),
+            _buildPrioritySection(theme),
+            const SizedBox(height: 16),
+            _buildDateSection(),
+            const SizedBox(height: 16),
+            _buildSubtasksSection(theme),
+            const SizedBox(height: 24),
+            _buildActions(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTitleField() {
+    return TextField(
+      controller: _titleController,
+      autofocus: true,
+      maxLines: 3,
+      minLines: 1,
+      decoration: const InputDecoration(
+        labelText: 'Title',
+        border: OutlineInputBorder(),
+      ),
+    );
+  }
+
+  Widget _buildPrioritySection(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Priority',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<TaskPriority>(
+          segments: const [
+            ButtonSegment(value: TaskPriority.none, label: Text('None')),
+            ButtonSegment(value: TaskPriority.low, label: Text('Low')),
+            ButtonSegment(value: TaskPriority.medium, label: Text('Med')),
+            ButtonSegment(value: TaskPriority.high, label: Text('High')),
+          ],
+          selected: {_priority},
+          onSelectionChanged: (s) => setState(() => _priority = s.first),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDateSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.calendar_today_rounded, size: 16),
+                label: Text(
+                  _dueDate != null
+                      ? DateFormatter.formatDueDate(_dueDate!)
+                      : 'No due date',
+                ),
+                style: OutlinedButton.styleFrom(
+                  alignment: Alignment.centerLeft,
+                ),
+                onPressed: _pickDate,
+              ),
+            ),
+            if (_dueDate != null)
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18),
+                tooltip: 'Clear date',
+                onPressed: () => setState(() {
+                  _dueDate = null;
+                  _dueTime = null;
+                }),
+              ),
+          ],
+        ),
+        if (_dueDate != null) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.access_time_rounded, size: 16),
+                  label: Text(
+                    _dueTime != null
+                        ? _dueTime!.format(context)
+                        : 'No time set',
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    alignment: Alignment.centerLeft,
+                  ),
+                  onPressed: _pickTime,
+                ),
+              ),
+              if (_dueTime != null)
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  tooltip: 'Clear time',
+                  onPressed: () => setState(() => _dueTime = null),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSubtasksSection(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Subtasks',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const Spacer(),
+            TextButton.icon(
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: const Text('Add'),
+              onPressed: _addSubtask,
+            ),
+          ],
+        ),
+        if (_subtasks.isNotEmpty)
+          ReorderableListView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            onReorderItem: _reorderSubtask,
+            children: [
+              for (int i = 0; i < _subtasks.length; i++)
+                _buildSubtaskRow(i, theme),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSubtaskRow(int index, ThemeData theme) {
+    final s = _subtasks[index];
+    return Row(
+      key: ValueKey(s.id),
+      children: [
+        ReorderableDragStartListener(
+          index: index,
+          child: Icon(
+            Icons.drag_handle_rounded,
+            size: 20,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+          ),
+        ),
+        const SizedBox(width: 8),
+        GestureDetector(
+          onTap: () => _toggleSubtask(index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: 17,
+            height: 17,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: s.isCompleted
+                  ? theme.colorScheme.primary.withValues(alpha: 0.65)
+                  : Colors.transparent,
+              border: Border.all(
+                color: s.isCompleted
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.outline.withValues(alpha: 0.55),
+                width: 1.5,
+              ),
+            ),
+            child: s.isCompleted
+                ? Icon(
+                    Icons.check_rounded,
+                    size: 9,
+                    color: theme.colorScheme.onPrimary,
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: TextField(
+            controller: s.controller,
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              decoration: s.isCompleted ? TextDecoration.lineThrough : null,
+              color: s.isCompleted
+                  ? theme.colorScheme.onSurface.withValues(alpha: 0.4)
+                  : theme.colorScheme.onSurface,
+            ),
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              hintText: 'Subtask…',
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(vertical: 8),
+            ),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.close_rounded, size: 16),
+          onPressed: () => _deleteSubtask(index),
+          visualDensity: VisualDensity.compact,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActions() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        const SizedBox(width: 8),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: _saving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Save'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dueDate ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+    );
+    if (picked != null) setState(() => _dueDate = picked);
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _dueTime ?? TimeOfDay.now(),
+    );
+    if (picked != null) setState(() => _dueTime = picked);
+  }
+
+  void _addSubtask() {
+    setState(() {
+      _subtasks.add(_EditableSubtask(
+        id: const Uuid().v4(),
+        controller: TextEditingController(),
+        isCompleted: false,
+      ));
+    });
+  }
+
+  void _deleteSubtask(int index) {
+    _subtasks[index].controller.dispose();
+    setState(() => _subtasks.removeAt(index));
+  }
+
+  void _toggleSubtask(int index) {
+    setState(() => _subtasks[index].isCompleted = !_subtasks[index].isCompleted);
+  }
+
+  void _reorderSubtask(int index, int newIndex) {
+    setState(() {
+      final item = _subtasks.removeAt(index);
+      _subtasks.insert(newIndex, item);
+    });
+  }
+
+  Future<void> _save() async {
+    final title = _titleController.text.trim();
+    if (title.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Title cannot be empty')),
+      );
+      return;
+    }
+
+    for (int i = 0; i < _subtasks.length; i++) {
+      if (_subtasks[i].controller.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Subtask ${i + 1} cannot be empty')),
+        );
+        return;
+      }
+    }
+
+    DateTime? finalDueDate;
+    if (_dueDate != null) {
+      final t = _dueTime;
+      finalDueDate = t != null
+          ? DateTime(
+              _dueDate!.year,
+              _dueDate!.month,
+              _dueDate!.day,
+              t.hour,
+              t.minute,
+            )
+          : _dueDate;
+    }
+
+    final subtasks = _subtasks
+        .map((s) => Subtask(
+              id: s.id,
+              title: s.controller.text.trim(),
+              isCompleted: s.isCompleted,
+            ))
+        .toList();
+
+    final updated = widget.task.copyWith(
+      title: title,
+      priority: _priority,
+      dueDate: finalDueDate,
+      subtasks: subtasks,
+    );
+
+    setState(() => _saving = true);
+    await ref.read(tasksProvider.notifier).saveTask(updated);
+    if (mounted) Navigator.pop(context);
+  }
+}
+
+class _EditableSubtask {
+  final String id;
+  final TextEditingController controller;
+  bool isCompleted;
+
+  _EditableSubtask({
+    required this.id,
+    required this.controller,
+    required this.isCompleted,
+  });
+}
