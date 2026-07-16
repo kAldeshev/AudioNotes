@@ -30,7 +30,14 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
         await db.execute(TaskModel.createTableSQL);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        // Future migrations go here
+        if (oldVersion < 2) {
+          await db.execute(
+              'ALTER TABLE ${TaskModel.tableName} ADD COLUMN due_date INTEGER');
+          await db.execute(
+              "ALTER TABLE ${TaskModel.tableName} ADD COLUMN priority TEXT NOT NULL DEFAULT 'none'");
+          await db.execute(
+              "ALTER TABLE ${TaskModel.tableName} ADD COLUMN subtasks TEXT NOT NULL DEFAULT '[]'");
+        }
       },
     );
   }

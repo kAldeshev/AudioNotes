@@ -41,6 +41,12 @@ dependencies:
   # Icons
   cupertino_icons: ^1.0.8
 
+  # HTTP client (Claude API calls)
+  http: ^1.2.0
+
+  # Persistent user preferences (sort/filter)
+  shared_preferences: ^2.3.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

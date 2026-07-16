@@ -1,7 +1,13 @@
 abstract class AppConstants {
   static const String appName = 'AudioNotes';
   static const String dbName = 'audionotes.db';
-  static const int dbVersion = 1;
+  static const int dbVersion = 2;
+
+  // AI (pass via --dart-define=OPENAI_API_KEY=sk-... or --dart-define=ANTHROPIC_API_KEY=sk-ant-...)
+  static const String openAiApiKey =
+      String.fromEnvironment('OPENAI_API_KEY');
+  static const String anthropicApiKey =
+      String.fromEnvironment('ANTHROPIC_API_KEY');
 
   // Voice recognition
   static const Duration listenTimeout = Duration(seconds: 30);

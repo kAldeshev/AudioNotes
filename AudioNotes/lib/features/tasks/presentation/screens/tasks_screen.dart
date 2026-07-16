@@ -7,6 +7,7 @@ import '../../domain/entities/task.dart';
 import '../providers/providers.dart';
 import '../state/tasks_state.dart';
 import '../widgets/empty_tasks_widget.dart';
+import '../widgets/sort_filter_bar.dart';
 import '../widgets/task_list_item.dart';
 import '../widgets/voice_overlay.dart';
 
@@ -68,6 +69,15 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         ],
       ),
       actions: [
+        PopupMenuButton<TaskSort>(
+          icon: const Icon(Icons.sort_rounded),
+          tooltip: 'Sort tasks',
+          initialValue: state.sort,
+          onSelected: (sort) => ref.read(tasksProvider.notifier).setSort(sort),
+          itemBuilder: (ctx) => TaskSort.values
+              .map((s) => PopupMenuItem(value: s, child: Text(s.label)))
+              .toList(),
+        ),
         IconButton(
           icon: const Icon(Icons.add),
           tooltip: 'Add task manually',
@@ -86,7 +96,37 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       return const EmptyTasksWidget();
     }
 
-    return _TaskList(tasks: state.tasks);
+    final displayed = state.displayedTasks;
+
+    return Column(
+      children: [
+        if (state.isAddingTask)
+          LinearProgressIndicator(
+            minHeight: 2,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        SortFilterBar(
+          selectedFilter: state.filter,
+          onFilterChanged: (f) =>
+              ref.read(tasksProvider.notifier).setFilter(f),
+        ),
+        Expanded(
+          child: displayed.isEmpty
+              ? Center(
+                  child: Text(
+                    'No tasks match this filter',
+                    style: GoogleFonts.inter(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.45),
+                    ),
+                  ),
+                )
+              : _TaskList(tasks: displayed),
+        ),
+      ],
+    );
   }
 
   void _openVoiceInput(BuildContext context) {
@@ -226,6 +266,8 @@ class _TaskList extends ConsumerWidget {
           onToggle: () => ref.read(tasksProvider.notifier).toggleTask(task),
           onDelete: () => ref.read(tasksProvider.notifier).deleteTask(task),
           onEdit: () => _showEditDialog(context, ref, task),
+          onToggleSubtask: (subtask) =>
+              ref.read(tasksProvider.notifier).toggleSubtask(task, subtask),
         );
       },
     );
