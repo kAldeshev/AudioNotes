@@ -5,6 +5,13 @@ abstract class AppConstants {
   static const String inboxProjectId = 'inbox';
   static const String currentProjectPrefKey = 'current_project_id';
 
+  // Auth / onboarding preferences
+  static const String onboardingCompletedKey = 'onboarding_completed';
+  static const String offlineModeKey         = 'offline_mode';
+  static const String themeModeKey           = 'theme_mode';
+  static const String languageKey            = 'app_language';
+  static const String storedUserKey          = 'app_user';
+
   // AI (pass via --dart-define=OPENAI_API_KEY=sk-... or --dart-define=ANTHROPIC_API_KEY=sk-ant-...)
   static const String openAiApiKey =
       String.fromEnvironment('OPENAI_API_KEY');

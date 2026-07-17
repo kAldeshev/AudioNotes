@@ -1,0 +1,94 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+import '../../domain/entities/app_user.dart';
+import '../../domain/entities/auth_exceptions.dart';
+import '../../domain/services/authentication_service.dart';
+
+class GoogleAuthService implements AuthenticationService {
+  static const _accessTokenKey = 'google_access_token';
+  static const _idTokenKey     = 'google_id_token';
+
+  final FlutterSecureStorage _secureStorage;
+  final GoogleSignIn _googleSignIn;
+
+  GoogleAuthService(this._secureStorage)
+      : _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
+
+  @override
+  Future<AppUser> signInWithGoogle() async {
+    try {
+      final account = await _googleSignIn.signIn();
+      if (account == null) throw const AuthCancelledException();
+
+      final auth = await account.authentication;
+
+      // Store tokens securely; ignore failure (non-blocking)
+      try {
+        if (auth.accessToken != null) {
+          await _secureStorage.write(key: _accessTokenKey, value: auth.accessToken);
+        }
+        if (auth.idToken != null) {
+          await _secureStorage.write(key: _idTokenKey, value: auth.idToken);
+        }
+      } catch (_) {}
+
+      return AppUser(
+        id: account.id,
+        displayName: account.displayName ?? account.email.split('@').first,
+        email: account.email,
+        photoUrl: account.photoUrl,
+        provider: 'google',
+        createdAt: DateTime.now(),
+      );
+    } on AuthCancelledException {
+      rethrow;
+    } on PlatformException catch (e) {
+      throw AuthException(e.message ?? 'Google sign-in failed');
+    } catch (e) {
+      if (e is AuthException) rethrow;
+      throw AuthException(e.toString());
+    }
+  }
+
+  @override
+  Future<AppUser?> signInSilently() async {
+    try {
+      final account = await _googleSignIn.signInSilently();
+      if (account == null) return null;
+
+      final auth = await account.authentication;
+      try {
+        if (auth.accessToken != null) {
+          await _secureStorage.write(key: _accessTokenKey, value: auth.accessToken);
+        }
+        if (auth.idToken != null) {
+          await _secureStorage.write(key: _idTokenKey, value: auth.idToken);
+        }
+      } catch (_) {}
+
+      return AppUser(
+        id: account.id,
+        displayName: account.displayName ?? account.email.split('@').first,
+        email: account.email,
+        photoUrl: account.photoUrl,
+        provider: 'google',
+        createdAt: DateTime.now(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> signOut() async {
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {}
+    try {
+      await _secureStorage.delete(key: _accessTokenKey);
+      await _secureStorage.delete(key: _idTokenKey);
+    } catch (_) {}
+  }
+}

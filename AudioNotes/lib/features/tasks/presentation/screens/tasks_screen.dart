@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../features/settings/presentation/screens/settings_screen.dart';
 import '../../domain/entities/task.dart';
 import '../providers/providers.dart';
 import '../state/tasks_state.dart';
@@ -108,6 +109,16 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         ],
       ),
       actions: [
+        IconButton(
+          icon: const Icon(Icons.settings_outlined),
+          tooltip: 'Settings',
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const SettingsScreen(),
+            ),
+          ),
+        ),
         PopupMenuButton<TaskSort>(
           icon: const Icon(Icons.sort_rounded),
           tooltip: 'Sort tasks',
