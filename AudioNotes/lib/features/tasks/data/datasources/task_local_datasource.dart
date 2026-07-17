@@ -36,6 +36,14 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
           'created_at': 0,
           'color': 0,
         });
+        await db.execute('''CREATE TABLE IF NOT EXISTS sync_queue (
+          id TEXT PRIMARY KEY,
+          task_id TEXT NOT NULL,
+          operation TEXT NOT NULL,
+          payload TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          retry_count INTEGER NOT NULL DEFAULT 0
+        )''');
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -62,6 +70,24 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
           });
           await db.execute(
               "ALTER TABLE ${TaskModel.tableName} ADD COLUMN project_id TEXT NOT NULL DEFAULT '${AppConstants.inboxProjectId}'");
+        }
+        if (oldVersion < 5) {
+          await db.execute(
+              'ALTER TABLE ${TaskModel.tableName} ADD COLUMN calendar_event_id TEXT');
+          await db.execute(
+              "ALTER TABLE ${TaskModel.tableName} ADD COLUMN calendar_sync_state TEXT NOT NULL DEFAULT 'noCalendarEvent'");
+          await db.execute(
+              'ALTER TABLE ${TaskModel.tableName} ADD COLUMN last_modified INTEGER NOT NULL DEFAULT 0');
+          await db.execute(
+              'ALTER TABLE ${TaskModel.tableName} ADD COLUMN last_synced INTEGER');
+          await db.execute('''CREATE TABLE IF NOT EXISTS sync_queue (
+            id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            operation TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            retry_count INTEGER NOT NULL DEFAULT 0
+          )''');
         }
       },
     );

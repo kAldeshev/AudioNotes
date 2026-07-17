@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../data/datasources/project_local_datasource.dart';
 import '../../data/datasources/task_local_datasource.dart';
@@ -32,7 +33,8 @@ import '../state/voice_input_state.dart';
 // ── Infrastructure ────────────────────────────────────────────────────────────
 
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
-  throw UnimplementedError('Override sharedPreferencesProvider in ProviderScope');
+  throw UnimplementedError(
+      'Override sharedPreferencesProvider in ProviderScope');
 });
 
 final reminderServiceProvider = Provider<ReminderService>((ref) {
@@ -103,7 +105,8 @@ final deleteProjectUseCaseProvider = Provider<DeleteProjectUseCase>((ref) {
 
 // ── AI service ────────────────────────────────────────────────────────────────
 
-final taskUnderstandingServiceProvider = Provider<TaskUnderstandingService>((ref) {
+final taskUnderstandingServiceProvider =
+    Provider<TaskUnderstandingService>((ref) {
   if (AppConstants.openAiApiKey.isNotEmpty) {
     return const OpenAITaskUnderstandingService();
   }
@@ -129,13 +132,13 @@ final tasksProvider = StateNotifierProvider<TasksNotifier, TasksState>((ref) {
   return TasksNotifier(
     getTasks: ref.watch(getTasksUseCaseProvider),
     addTask: ref.watch(addTaskUseCaseProvider),
-    toggleTask: ref.watch(toggleTaskUseCaseProvider),
     deleteTask: ref.watch(deleteTaskUseCaseProvider),
     updateTask: ref.watch(updateTaskUseCaseProvider),
     understandingService: ref.watch(taskUnderstandingServiceProvider),
     reminderService: ref.watch(reminderServiceProvider),
     prefs: ref.watch(sharedPreferencesProvider),
     projectRepository: ref.watch(projectRepositoryProvider),
+    calendarSync: ref.watch(calendarSyncServiceProvider),
   );
 });
 

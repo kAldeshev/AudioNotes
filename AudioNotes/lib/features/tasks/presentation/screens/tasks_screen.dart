@@ -3,7 +3,12 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/auth/domain/entities/auth_status.dart';
+import '../../../../core/auth/presentation/providers/auth_providers.dart';
+import '../../../../core/auth/presentation/state/auth_state.dart';
+import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../features/calendar/presentation/screens/calendar_screen.dart';
 import '../../../../features/settings/presentation/screens/settings_screen.dart';
 import '../../domain/entities/task.dart';
 import '../providers/providers.dart';
@@ -23,7 +28,27 @@ class TasksScreen extends ConsumerStatefulWidget {
   ConsumerState<TasksScreen> createState() => _TasksScreenState();
 }
 
-class _TasksScreenState extends ConsumerState<TasksScreen> {
+class _TasksScreenState extends ConsumerState<TasksScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(tasksProvider.notifier).triggerCalendarSync();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tasksState = ref.watch(tasksProvider);
@@ -52,6 +77,23 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       }
     });
 
+    // Trigger sync when user signs in
+    ref.listen<AuthState>(authStateProvider, (prev, next) {
+      if (next.status == AuthStatus.authenticated &&
+          prev?.status != AuthStatus.authenticated) {
+        ref.read(tasksProvider.notifier).triggerCalendarSync();
+      }
+    });
+
+    // Trigger sync when connection is restored
+    ref.listen<AsyncValue<bool>>(connectivityProvider, (prev, next) {
+      final wasOnline = prev?.valueOrNull ?? false;
+      final isOnline = next.valueOrNull ?? false;
+      if (!wasOnline && isOnline) {
+        ref.read(tasksProvider.notifier).triggerCalendarSync();
+      }
+    });
+
     return Scaffold(
       appBar: _buildAppBar(theme, tasksState),
       body: _buildBody(tasksState),
@@ -70,8 +112,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         : projects.where((p) => p.id == state.currentProjectId).firstOrNull ??
             projects.first;
 
-    final completed =
-        state.tasks.where((t) => t.isCompleted && t.projectId == state.currentProjectId).length;
+    final completed = state.tasks
+        .where((t) => t.isCompleted && t.projectId == state.currentProjectId)
+        .length;
     final total =
         state.tasks.where((t) => t.projectId == state.currentProjectId).length;
 
@@ -110,6 +153,16 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       ),
       actions: [
         IconButton(
+          icon: const Icon(Icons.calendar_month_outlined),
+          tooltip: 'Calendar view',
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const CalendarScreen(),
+            ),
+          ),
+        ),
+        IconButton(
           icon: const Icon(Icons.settings_outlined),
           tooltip: 'Settings',
           onPressed: () => Navigator.push(
@@ -137,8 +190,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final currentProjectTasks =
-        state.tasks.where((t) => t.projectId == state.currentProjectId).toList();
+    final currentProjectTasks = state.tasks
+        .where((t) => t.projectId == state.currentProjectId)
+        .toList();
 
     // Truly empty (no tasks at all)
     if (state.tasks.isEmpty) {
@@ -163,8 +217,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           ),
         SortFilterBar(
           selectedFilter: state.filter,
-          onFilterChanged: (f) =>
-              ref.read(tasksProvider.notifier).setFilter(f),
+          onFilterChanged: (f) => ref.read(tasksProvider.notifier).setFilter(f),
         ),
         Expanded(
           child: displayed.isEmpty
@@ -424,9 +477,7 @@ class _ActionFab extends StatelessWidget {
     );
 
     if (animated) {
-      return fab
-          .animate(onPlay: (c) => c.repeat(reverse: true))
-          .scaleXY(
+      return fab.animate(onPlay: (c) => c.repeat(reverse: true)).scaleXY(
             begin: 1.0,
             end: 1.04,
             duration: 1200.ms,

@@ -49,9 +49,12 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
       final map = jsonDecode(match.group(0)!) as Map<String, dynamic>;
 
       final title = (map['title'] as String?)?.trim();
-      if (title == null || title.isEmpty) throw const FormatException('empty title');
+      if (title == null || title.isEmpty) {
+        throw const FormatException('empty title');
+      }
 
-      final reminderAt = _parseReminder(map['reminderDate'], map['reminderTime']);
+      final reminderAt =
+          _parseReminder(map['reminderDate'], map['reminderTime']);
       final dueDate = _parseDueDate(map['dueDate']) ?? reminderAt;
 
       final projectName = (map['projectName'] as String?)?.trim();

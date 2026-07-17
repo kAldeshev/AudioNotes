@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/calendar/domain/entities/calendar_sync_state.dart';
 import '../../../../core/constants/app_constants.dart';
 import 'priority.dart';
 import 'subtask.dart';
@@ -16,8 +17,12 @@ class Task extends Equatable {
   final TaskCategory category;
   final DateTime? reminderAt;
   final String projectId;
+  final String? calendarEventId;
+  final CalendarSyncState calendarSyncState;
+  final DateTime lastModified;
+  final DateTime? lastSynced;
 
-  const Task({
+  Task({
     required this.id,
     required this.title,
     required this.isCompleted,
@@ -28,7 +33,11 @@ class Task extends Equatable {
     this.category = TaskCategory.other,
     this.reminderAt,
     this.projectId = AppConstants.inboxProjectId,
-  });
+    this.calendarEventId,
+    this.calendarSyncState = CalendarSyncState.noCalendarEvent,
+    DateTime? lastModified,
+    this.lastSynced,
+  }) : lastModified = lastModified ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   // Sentinel: distinguishes "not passed" from "explicitly null" for nullable fields.
   static const Object _keep = Object();
@@ -44,19 +53,33 @@ class Task extends Equatable {
     TaskCategory? category,
     Object? reminderAt = _keep,
     String? projectId,
+    Object? calendarEventId = _keep,
+    CalendarSyncState? calendarSyncState,
+    DateTime? lastModified,
+    Object? lastSynced = _keep,
   }) =>
       Task(
         id: id ?? this.id,
         title: title ?? this.title,
         isCompleted: isCompleted ?? this.isCompleted,
         createdAt: createdAt ?? this.createdAt,
-        dueDate: identical(dueDate, _keep) ? this.dueDate : dueDate as DateTime?,
+        dueDate:
+            identical(dueDate, _keep) ? this.dueDate : dueDate as DateTime?,
         priority: priority ?? this.priority,
         subtasks: subtasks ?? this.subtasks,
         category: category ?? this.category,
-        reminderAt:
-            identical(reminderAt, _keep) ? this.reminderAt : reminderAt as DateTime?,
+        reminderAt: identical(reminderAt, _keep)
+            ? this.reminderAt
+            : reminderAt as DateTime?,
         projectId: projectId ?? this.projectId,
+        calendarEventId: identical(calendarEventId, _keep)
+            ? this.calendarEventId
+            : calendarEventId as String?,
+        calendarSyncState: calendarSyncState ?? this.calendarSyncState,
+        lastModified: lastModified ?? this.lastModified,
+        lastSynced: identical(lastSynced, _keep)
+            ? this.lastSynced
+            : lastSynced as DateTime?,
       );
 
   @override
@@ -71,6 +94,10 @@ class Task extends Equatable {
         category,
         reminderAt,
         projectId,
+        calendarEventId,
+        calendarSyncState,
+        lastModified,
+        lastSynced,
       ];
 
   @override

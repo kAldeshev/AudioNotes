@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/calendar/domain/entities/sync_queue_entry.dart';
+import '../../../../core/calendar/domain/services/calendar_sync_service.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../domain/entities/project.dart';
 import '../../domain/entities/subtask.dart';
@@ -12,47 +16,47 @@ import '../../domain/services/task_understanding_service.dart';
 import '../../domain/usecases/add_task_usecase.dart';
 import '../../domain/usecases/delete_task_usecase.dart';
 import '../../domain/usecases/get_tasks_usecase.dart';
-import '../../domain/usecases/toggle_task_usecase.dart';
 import '../../domain/usecases/update_task_usecase.dart';
 import '../state/tasks_state.dart';
 
 class TasksNotifier extends StateNotifier<TasksState> {
   final GetTasksUseCase _getTasks;
   final AddTaskUseCase _addTask;
-  final ToggleTaskUseCase _toggleTask;
   final DeleteTaskUseCase _deleteTask;
   final UpdateTaskUseCase _updateTask;
   final TaskUnderstandingService _understandingService;
   final ReminderService _reminderService;
   final SharedPreferences _prefs;
   final ProjectRepository _projectRepository;
+  final CalendarSyncService? _calendarSync;
   final Uuid _uuid;
 
   TasksNotifier({
     required GetTasksUseCase getTasks,
     required AddTaskUseCase addTask,
-    required ToggleTaskUseCase toggleTask,
     required DeleteTaskUseCase deleteTask,
     required UpdateTaskUseCase updateTask,
     required TaskUnderstandingService understandingService,
     required ReminderService reminderService,
     required SharedPreferences prefs,
     required ProjectRepository projectRepository,
+    CalendarSyncService? calendarSync,
   })  : _getTasks = getTasks,
         _addTask = addTask,
-        _toggleTask = toggleTask,
         _deleteTask = deleteTask,
         _updateTask = updateTask,
         _understandingService = understandingService,
         _reminderService = reminderService,
         _prefs = prefs,
         _projectRepository = projectRepository,
+        _calendarSync = calendarSync,
         _uuid = const Uuid(),
         super(TasksState(
           sort: _loadSort(prefs),
           filter: _loadFilter(prefs),
-          currentProjectId: prefs.getString(AppConstants.currentProjectPrefKey) ??
-              AppConstants.inboxProjectId,
+          currentProjectId:
+              prefs.getString(AppConstants.currentProjectPrefKey) ??
+                  AppConstants.inboxProjectId,
         )) {
     loadTasks();
   }
@@ -100,7 +104,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
         final projects = await _projectRepository.getProjects();
         Project? match;
         for (final p in projects) {
-          if (p.name.toLowerCase() == understanding.projectName!.toLowerCase()) {
+          if (p.name.toLowerCase() ==
+              understanding.projectName!.toLowerCase()) {
             match = p;
             break;
           }
@@ -189,11 +194,12 @@ class TasksNotifier extends StateNotifier<TasksState> {
     required DateTime? reminderAt,
     required String projectId,
   }) async {
+    final now = DateTime.now();
     final task = Task(
       id: _uuid.v4(),
       title: understanding.title,
       isCompleted: false,
-      createdAt: DateTime.now(),
+      createdAt: now,
       dueDate: understanding.dueDate,
       priority: understanding.priority,
       subtasks: understanding.subtasks
@@ -202,6 +208,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
       category: understanding.category,
       reminderAt: reminderAt,
       projectId: projectId,
+      lastModified: now,
     );
 
     state = state.copyWith(
@@ -233,17 +240,25 @@ class TasksNotifier extends StateNotifier<TasksState> {
               'Grant "Alarms & Reminders" in Settings → Apps → AudioNotes.',
         );
       }
+      unawaited(
+        _calendarSync
+            ?.enqueueTask(task, SyncOperation.create)
+            .catchError((_) {}),
+      );
     }
   }
 
   Future<void> toggleTask(Task task) async {
-    final updated = task.copyWith(isCompleted: !task.isCompleted);
+    final updated = task.copyWith(
+      isCompleted: !task.isCompleted,
+      lastModified: DateTime.now(),
+    );
     state = state.copyWith(
       tasks: state.tasks.map((t) => t.id == task.id ? updated : t).toList(),
     );
 
     try {
-      await _toggleTask(task);
+      await _updateTask(updated);
     } catch (_) {
       state = state.copyWith(
         tasks: state.tasks.map((t) => t.id == task.id ? task : t).toList(),
@@ -253,6 +268,15 @@ class TasksNotifier extends StateNotifier<TasksState> {
   }
 
   Future<void> deleteTask(Task task) async {
+    // Enqueue calendar delete BEFORE DB removal so payload preserves calendarEventId
+    if (task.calendarEventId != null) {
+      unawaited(
+        _calendarSync
+            ?.enqueueTask(task, SyncOperation.delete)
+            .catchError((_) {}),
+      );
+    }
+
     final previousTasks = List<Task>.from(state.tasks);
     state = state.copyWith(
       tasks: state.tasks.where((t) => t.id != task.id).toList(),
@@ -274,12 +298,13 @@ class TasksNotifier extends StateNotifier<TasksState> {
   }
 
   Future<void> saveTask(Task task) async {
+    final updated = task.copyWith(lastModified: DateTime.now());
     final prev = state;
     state = state.copyWith(
-      tasks: state.tasks.map((t) => t.id == task.id ? task : t).toList(),
+      tasks: state.tasks.map((t) => t.id == task.id ? updated : t).toList(),
     );
     try {
-      await _updateTask(task);
+      await _updateTask(updated);
     } catch (_) {
       state = prev;
       state = state.copyWith(errorMessage: 'Could not save changes.');
@@ -287,18 +312,25 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
 
     try {
-      await _reminderService.cancel(task.id);
-      if (task.reminderAt != null) {
-        await _reminderService.schedule(task.id, task.title, task.reminderAt!);
+      await _reminderService.cancel(updated.id);
+      if (updated.reminderAt != null) {
+        await _reminderService.schedule(
+            updated.id, updated.title, updated.reminderAt!);
       }
     } catch (e) {
-      if (task.reminderAt != null) {
+      if (updated.reminderAt != null) {
         state = state.copyWith(
           errorMessage: 'Saved, but reminder failed. '
               'Grant "Alarms & Reminders" in Settings → Apps → AudioNotes.',
         );
       }
     }
+
+    unawaited(
+      _calendarSync
+          ?.enqueueTask(updated, SyncOperation.update)
+          .catchError((_) {}),
+    );
   }
 
   Future<void> editTask(Task task, String newTitle) async {
@@ -343,6 +375,11 @@ class TasksNotifier extends StateNotifier<TasksState> {
   void setFilter(TaskFilter filter) {
     _prefs.setString('task_filter', filter.name);
     state = state.copyWith(filter: filter);
+  }
+
+  Future<void> triggerCalendarSync() async {
+    unawaited(_calendarSync?.triggerFullSync().catchError((_) {}));
+    await loadTasks();
   }
 
   void clearError() {

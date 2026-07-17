@@ -76,7 +76,9 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
   }
 
   String _friendlyError(String raw) {
-    if (raw.contains('network')) return 'No internet. Offline recognition may be limited.';
+    if (raw.contains('network')) {
+      return 'No internet. Offline recognition may be limited.';
+    }
     if (raw.contains('permission')) return 'Microphone permission denied.';
     return 'Could not recognize speech. Please try again.';
   }

@@ -36,8 +36,8 @@ class OpenAITaskUnderstandingService implements TaskUnderstandingService {
 
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     final choices = body['choices'] as List<dynamic>;
-    final message =
-        (choices.first as Map<String, dynamic>)['message'] as Map<String, dynamic>;
+    final message = (choices.first as Map<String, dynamic>)['message']
+        as Map<String, dynamic>;
     final content = message['content'] as String;
     return _parse(content.trim(), text);
   }
@@ -47,9 +47,12 @@ class OpenAITaskUnderstandingService implements TaskUnderstandingService {
       final map = jsonDecode(jsonText) as Map<String, dynamic>;
 
       final title = (map['title'] as String?)?.trim();
-      if (title == null || title.isEmpty) throw const FormatException('empty title');
+      if (title == null || title.isEmpty) {
+        throw const FormatException('empty title');
+      }
 
-      final reminderAt = _parseReminder(map['reminderDate'], map['reminderTime']);
+      final reminderAt =
+          _parseReminder(map['reminderDate'], map['reminderTime']);
       final dueDate = _parseDueDate(map['dueDate']) ?? reminderAt;
 
       final projectName = (map['projectName'] as String?)?.trim();

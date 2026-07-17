@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../../core/calendar/domain/entities/calendar_sync_state.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/subtask.dart';
@@ -20,7 +21,11 @@ class TaskModel {
       subtasks TEXT NOT NULL DEFAULT '[]',
       category TEXT NOT NULL DEFAULT 'other',
       reminder_at INTEGER,
-      project_id TEXT NOT NULL DEFAULT 'inbox'
+      project_id TEXT NOT NULL DEFAULT 'inbox',
+      calendar_event_id TEXT,
+      calendar_sync_state TEXT NOT NULL DEFAULT 'noCalendarEvent',
+      last_modified INTEGER NOT NULL DEFAULT 0,
+      last_synced INTEGER
     )
   ''';
 
@@ -34,8 +39,12 @@ class TaskModel {
   final TaskCategory category;
   final DateTime? reminderAt;
   final String projectId;
+  final String? calendarEventId;
+  final CalendarSyncState calendarSyncState;
+  final DateTime lastModified;
+  final DateTime? lastSynced;
 
-  const TaskModel({
+  TaskModel({
     required this.id,
     required this.title,
     required this.isCompleted,
@@ -46,7 +55,11 @@ class TaskModel {
     this.category = TaskCategory.other,
     this.reminderAt,
     this.projectId = AppConstants.inboxProjectId,
-  });
+    this.calendarEventId,
+    this.calendarSyncState = CalendarSyncState.noCalendarEvent,
+    DateTime? lastModified,
+    this.lastSynced,
+  }) : lastModified = lastModified ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   factory TaskModel.fromMap(Map<String, dynamic> map) {
     return TaskModel(
@@ -64,6 +77,15 @@ class TaskModel {
           ? DateTime.fromMillisecondsSinceEpoch(map['reminder_at'] as int)
           : null,
       projectId: map['project_id'] as String? ?? AppConstants.inboxProjectId,
+      calendarEventId: map['calendar_event_id'] as String?,
+      calendarSyncState:
+          CalendarSyncState.fromString(map['calendar_sync_state'] as String?),
+      lastModified: map['last_modified'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(map['last_modified'] as int)
+          : DateTime.fromMillisecondsSinceEpoch(0),
+      lastSynced: map['last_synced'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(map['last_synced'] as int)
+          : null,
     );
   }
 
@@ -84,6 +106,10 @@ class TaskModel {
         'category': category.name,
         'reminder_at': reminderAt?.millisecondsSinceEpoch,
         'project_id': projectId,
+        'calendar_event_id': calendarEventId,
+        'calendar_sync_state': calendarSyncState.name,
+        'last_modified': lastModified.millisecondsSinceEpoch,
+        'last_synced': lastSynced?.millisecondsSinceEpoch,
       };
 
   factory TaskModel.fromEntity(Task task) => TaskModel(
@@ -97,6 +123,10 @@ class TaskModel {
         category: task.category,
         reminderAt: task.reminderAt,
         projectId: task.projectId,
+        calendarEventId: task.calendarEventId,
+        calendarSyncState: task.calendarSyncState,
+        lastModified: task.lastModified,
+        lastSynced: task.lastSynced,
       );
 
   Task toEntity() => Task(
@@ -110,6 +140,10 @@ class TaskModel {
         category: category,
         reminderAt: reminderAt,
         projectId: projectId,
+        calendarEventId: calendarEventId,
+        calendarSyncState: calendarSyncState,
+        lastModified: lastModified,
+        lastSynced: lastSynced,
       );
 
   static TaskPriority _priorityFrom(String name) {

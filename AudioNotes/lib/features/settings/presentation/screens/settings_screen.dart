@@ -6,6 +6,9 @@ import '../../../../core/auth/domain/entities/auth_status.dart';
 import '../../../../core/auth/presentation/notifiers/language_notifier.dart';
 import '../../../../core/auth/presentation/providers/auth_providers.dart';
 import '../../../../core/auth/presentation/state/auth_state.dart';
+import '../../../../core/calendar/domain/entities/sync_mode.dart';
+import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
+import '../../../../core/calendar/presentation/state/calendar_settings_state.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -16,6 +19,7 @@ class SettingsScreen extends ConsumerWidget {
     final authState = ref.watch(authStateProvider);
     final themeMode = ref.watch(themeModeProvider);
     final language = ref.watch(languageProvider);
+    final calendarSettings = ref.watch(calendarSettingsProvider);
 
     ref.listen<AuthState>(authStateProvider, (_, next) {
       if (next.errorMessage != null) {
@@ -24,9 +28,19 @@ class SettingsScreen extends ConsumerWidget {
             content: Text(next.errorMessage!),
             action: SnackBarAction(
               label: 'OK',
-              onPressed: () => ref.read(authStateProvider.notifier).clearError(),
+              onPressed: () =>
+                  ref.read(authStateProvider.notifier).clearError(),
             ),
           ),
+        );
+      }
+    });
+
+    ref.listen<CalendarSettingsState>(calendarSettingsProvider, (_, next) {
+      if (next.errorMessage != null) {
+        ref.read(calendarSettingsProvider.notifier).clearError();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(next.errorMessage!)),
         );
       }
     });
@@ -46,6 +60,11 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(height: 32),
           _buildSectionHeader(theme, 'Language'),
           _buildLanguageSection(ref, language, theme),
+          if (authState.status == AuthStatus.authenticated) ...[
+            const Divider(height: 32),
+            _buildSectionHeader(theme, 'Calendar Sync'),
+            _buildCalendarSection(context, ref, calendarSettings, theme),
+          ],
           const Divider(height: 32),
           _buildSectionHeader(theme, 'About'),
           _buildAboutSection(context, ref, theme),
@@ -76,16 +95,16 @@ class SettingsScreen extends ConsumerWidget {
     AuthState authState,
     ThemeData theme,
   ) {
-    if (authState.status == AuthStatus.authenticated && authState.user != null) {
+    if (authState.status == AuthStatus.authenticated &&
+        authState.user != null) {
       final user = authState.user!;
       return Column(
         children: [
           ListTile(
             leading: CircleAvatar(
               radius: 22,
-              backgroundImage: user.photoUrl != null
-                  ? NetworkImage(user.photoUrl!)
-                  : null,
+              backgroundImage:
+                  user.photoUrl != null ? NetworkImage(user.photoUrl!) : null,
               backgroundColor: theme.colorScheme.primaryContainer,
               child: user.photoUrl == null
                   ? Text(
@@ -120,7 +139,8 @@ class SettingsScreen extends ConsumerWidget {
                 label: const Text('Sign out'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: theme.colorScheme.error,
-                  side: BorderSide(color: theme.colorScheme.error.withValues(alpha: 0.4)),
+                  side: BorderSide(
+                      color: theme.colorScheme.error.withValues(alpha: 0.4)),
                 ),
               ),
             ),
@@ -170,8 +190,7 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildThemeSection(
-      WidgetRef ref, ThemeMode current, ThemeData theme) {
+  Widget _buildThemeSection(WidgetRef ref, ThemeMode current, ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Column(
@@ -243,6 +262,67 @@ class SettingsScreen extends ConsumerWidget {
           }
         },
       ),
+    );
+  }
+
+  Widget _buildCalendarSection(
+    BuildContext context,
+    WidgetRef ref,
+    CalendarSettingsState settings,
+    ThemeData theme,
+  ) {
+    return Column(
+      children: [
+        if (settings.isRequestingPermission)
+          const LinearProgressIndicator(minHeight: 2),
+        SwitchListTile(
+          title:
+              Text('Sync tasks to Google Calendar', style: GoogleFonts.inter()),
+          subtitle: Text(
+            'Tasks with reminders appear in "Voice ToDo" calendar',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+            ),
+          ),
+          value: settings.isSyncEnabled,
+          onChanged: settings.isRequestingPermission
+              ? null
+              : (value) =>
+                  ref.read(calendarSettingsProvider.notifier).toggleSync(value),
+        ),
+        if (settings.isSyncEnabled) ...[
+          ListTile(
+            title: Text('Sync mode', style: GoogleFonts.inter()),
+            trailing: DropdownButton<SyncMode>(
+              value: settings.syncMode,
+              underline: const SizedBox.shrink(),
+              items: SyncMode.values
+                  .map((m) => DropdownMenuItem(
+                        value: m,
+                        child: Text(m.label),
+                      ))
+                  .toList(),
+              onChanged: (mode) {
+                if (mode != null) {
+                  ref.read(calendarSettingsProvider.notifier).setSyncMode(mode);
+                }
+              },
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.calendar_today_outlined),
+            title: Text('Calendar', style: GoogleFonts.inter()),
+            subtitle: Text(
+              'Voice ToDo',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 

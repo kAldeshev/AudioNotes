@@ -56,6 +56,16 @@ dependencies:
   google_sign_in: ^6.2.2
   flutter_secure_storage: ^9.2.2
 
+  # Google Calendar integration
+  extension_google_sign_in_as_googleapis_auth: ^2.0.12
+  googleapis: ^13.2.0
+
+  # Calendar view widget
+  table_calendar: ^3.1.2
+
+  # Network connectivity
+  connectivity_plus: ^6.1.1
+
   # App metadata
   package_info_plus: ^8.3.0
 

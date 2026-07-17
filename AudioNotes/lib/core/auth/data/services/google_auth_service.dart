@@ -2,13 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/auth_exceptions.dart';
 import '../../domain/services/authentication_service.dart';
 
 class GoogleAuthService implements AuthenticationService {
   static const _accessTokenKey = 'google_access_token';
-  static const _idTokenKey     = 'google_id_token';
+  static const _idTokenKey = 'google_id_token';
 
   final FlutterSecureStorage _secureStorage;
   final GoogleSignIn _googleSignIn;
@@ -27,7 +28,8 @@ class GoogleAuthService implements AuthenticationService {
       // Store tokens securely; ignore failure (non-blocking)
       try {
         if (auth.accessToken != null) {
-          await _secureStorage.write(key: _accessTokenKey, value: auth.accessToken);
+          await _secureStorage.write(
+              key: _accessTokenKey, value: auth.accessToken);
         }
         if (auth.idToken != null) {
           await _secureStorage.write(key: _idTokenKey, value: auth.idToken);
@@ -61,7 +63,8 @@ class GoogleAuthService implements AuthenticationService {
       final auth = await account.authentication;
       try {
         if (auth.accessToken != null) {
-          await _secureStorage.write(key: _accessTokenKey, value: auth.accessToken);
+          await _secureStorage.write(
+              key: _accessTokenKey, value: auth.accessToken);
         }
         if (auth.idToken != null) {
           await _secureStorage.write(key: _idTokenKey, value: auth.idToken);
@@ -90,5 +93,16 @@ class GoogleAuthService implements AuthenticationService {
       await _secureStorage.delete(key: _accessTokenKey);
       await _secureStorage.delete(key: _idTokenKey);
     } catch (_) {}
+  }
+
+  GoogleSignIn get googleSignIn => _googleSignIn;
+
+  Future<bool> requestCalendarScope() async {
+    try {
+      if (_googleSignIn.currentUser == null) return false;
+      return await _googleSignIn.requestScopes([AppConstants.calendarScope]);
+    } catch (_) {
+      return false;
+    }
   }
 }
