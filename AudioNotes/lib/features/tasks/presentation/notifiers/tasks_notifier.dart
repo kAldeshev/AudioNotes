@@ -114,7 +114,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
       try {
         await _reminderService.schedule(task.id, task.title, reminderAt);
       } catch (_) {
-        state = state.copyWith(errorMessage: 'Task saved, but reminder could not be scheduled.');
+        state = state.copyWith(
+          errorMessage: 'Task saved, but reminder failed. '
+              'Grant "Alarms & Reminders" in Settings → Apps → AudioNotes.',
+        );
       }
     }
   }
@@ -174,9 +177,12 @@ class TasksNotifier extends StateNotifier<TasksState> {
       if (task.reminderAt != null) {
         await _reminderService.schedule(task.id, task.title, task.reminderAt!);
       }
-    } catch (_) {
+    } catch (e) {
       if (task.reminderAt != null) {
-        state = state.copyWith(errorMessage: 'Saved, but reminder could not be scheduled.');
+        state = state.copyWith(
+          errorMessage: 'Saved, but reminder failed. '
+              'Grant "Alarms & Reminders" in Settings → Apps → AudioNotes.',
+        );
       }
     }
   }

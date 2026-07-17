@@ -12,13 +12,21 @@ import 'features/tasks/presentation/providers/providers.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Timezone — fallback to UTC if device returns unrecognised name
   tz_data.initializeTimeZones();
-  final timezoneName = await FlutterTimezone.getLocalTimezone();
-  tz.setLocalLocation(tz.getLocation(timezoneName));
+  try {
+    final timezoneName = await FlutterTimezone.getLocalTimezone();
+    tz.setLocalLocation(tz.getLocation(timezoneName));
+  } catch (_) {
+    tz.setLocalLocation(tz.UTC);
+  }
 
+  // Notifications — don't crash the app if init fails
   final reminderService = ReminderServiceImpl();
-  await reminderService.initialize();
-  await reminderService.requestPermission();
+  try {
+    await reminderService.initialize();
+    await reminderService.requestPermission();
+  } catch (_) {}
 
   final prefs = await SharedPreferences.getInstance();
 

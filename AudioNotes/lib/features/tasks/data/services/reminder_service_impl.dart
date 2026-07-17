@@ -10,6 +10,10 @@ class ReminderServiceImpl implements ReminderService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+
   @override
   Future<void> initialize() async {
     const androidSettings =
@@ -17,31 +21,40 @@ class ReminderServiceImpl implements ReminderService {
     const settings = InitializationSettings(android: androidSettings);
     await _plugin.initialize(settings);
 
-    await _plugin
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(
-          const AndroidNotificationChannel(
-            _channelId,
-            _channelName,
-            description: 'Scheduled task reminders',
-            importance: Importance.high,
-          ),
-        );
+    await _android?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _channelId,
+        _channelName,
+        description: 'Scheduled task reminders',
+        importance: Importance.high,
+      ),
+    );
   }
 
   @override
   Future<void> requestPermission() async {
-    await _plugin
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.requestNotificationsPermission();
+    // POST_NOTIFICATIONS — Android 13+
+    await _android?.requestNotificationsPermission();
+
+    // SCHEDULE_EXACT_ALARM — Android 12+; opens system "Alarms & Reminders" page
+    final canExact = await _android?.canScheduleExactNotifications() ?? true;
+    if (!canExact) {
+      await _android?.requestExactAlarmsPermission();
+    }
   }
 
   @override
-  Future<void> schedule(
-      String taskId, String taskTitle, DateTime at) async {
+  Future<void> schedule(String taskId, String taskTitle, DateTime at) async {
     if (at.isBefore(DateTime.now())) return;
+
+    // Verify exact alarm permission before attempting to schedule
+    final canExact = await _android?.canScheduleExactNotifications() ?? true;
+    if (!canExact) {
+      throw Exception(
+        'Alarms & Reminders permission not granted. '
+        'Go to Settings → Apps → AudioNotes → Alarms & Reminders and enable it.',
+      );
+    }
 
     await _plugin.zonedSchedule(
       _notifId(taskId),
