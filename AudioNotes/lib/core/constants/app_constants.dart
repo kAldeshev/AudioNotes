@@ -1,7 +1,7 @@
 abstract class AppConstants {
   static const String appName = 'AudioNotes';
   static const String dbName = 'audionotes.db';
-  static const int dbVersion = 5;
+  static const int dbVersion = 6;
   static const String inboxProjectId = 'inbox';
   static const String currentProjectPrefKey = 'current_project_id';
 

@@ -60,7 +60,9 @@ class ProjectSelectorSheet extends ConsumerWidget {
                   project: project,
                   isSelected: isSelected,
                   onTap: () {
-                    ref.read(tasksProvider.notifier).setCurrentProject(project.id);
+                    ref
+                        .read(tasksProvider.notifier)
+                        .setCurrentProject(project.id);
                     Navigator.pop(context);
                   },
                   onRename: project.id == AppConstants.inboxProjectId
@@ -68,7 +70,8 @@ class ProjectSelectorSheet extends ConsumerWidget {
                       : () => _showRenameDialog(context, ref, project),
                   onDelete: project.id == AppConstants.inboxProjectId
                       ? null
-                      : () => _confirmDelete(context, ref, project, currentProjectId),
+                      : () => _confirmDelete(
+                          context, ref, project, currentProjectId),
                 );
               },
             ),
@@ -212,7 +215,8 @@ class _ProjectTile extends StatelessWidget {
     return ListTile(
       leading: Icon(
         isSelected ? Icons.folder_rounded : Icons.folder_outlined,
-        color: isSelected ? theme.colorScheme.primary : theme.colorScheme.outline,
+        color:
+            isSelected ? theme.colorScheme.primary : theme.colorScheme.outline,
       ),
       title: Text(
         project.name,

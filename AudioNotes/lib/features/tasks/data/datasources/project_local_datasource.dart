@@ -27,7 +27,8 @@ class ProjectLocalDatasourceImpl implements ProjectLocalDatasource {
   @override
   Future<List<ProjectModel>> getAllProjects() async {
     final db = await _database;
-    final rows = await db.query(ProjectModel.tableName, orderBy: 'created_at ASC');
+    final rows =
+        await db.query(ProjectModel.tableName, orderBy: 'created_at ASC');
     return rows.map(ProjectModel.fromMap).toList();
   }
 

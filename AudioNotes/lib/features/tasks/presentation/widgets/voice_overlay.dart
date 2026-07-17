@@ -80,7 +80,8 @@ class _VoiceOverlayState extends ConsumerState<VoiceOverlay> {
               const SizedBox(height: 24),
               _ActionRow(
                 voiceState: voiceState,
-                onStop: () => ref.read(voiceInputProvider.notifier).stopListening(),
+                onStop: () =>
+                    ref.read(voiceInputProvider.notifier).stopListening(),
                 onConfirm: () => _confirmTask(voiceState.transcribedText),
                 onCancel: _cancel,
                 theme: theme,
@@ -89,7 +90,9 @@ class _VoiceOverlayState extends ConsumerState<VoiceOverlay> {
           ),
         ),
       ),
-    ).animate().slideY(begin: 0.3, duration: 300.ms, curve: Curves.easeOutCubic);
+    )
+        .animate()
+        .slideY(begin: 0.3, duration: 300.ms, curve: Curves.easeOutCubic);
   }
 }
 

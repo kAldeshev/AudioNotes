@@ -89,6 +89,20 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
             retry_count INTEGER NOT NULL DEFAULT 0
           )''');
         }
+        if (oldVersion < 6) {
+          await db.execute(
+              'ALTER TABLE ${TaskModel.tableName} ADD COLUMN is_recurring INTEGER NOT NULL DEFAULT 0');
+          await db.execute(
+              'ALTER TABLE ${TaskModel.tableName} ADD COLUMN rrule TEXT');
+          await db.execute(
+              "ALTER TABLE ${TaskModel.tableName} ADD COLUMN recurrence_exceptions TEXT NOT NULL DEFAULT '[]'");
+          await db.execute(
+              'ALTER TABLE ${TaskModel.tableName} ADD COLUMN parent_recurring_task_id TEXT');
+          await db.execute(
+              'ALTER TABLE ${TaskModel.tableName} ADD COLUMN occurrence_date INTEGER');
+          await db.execute(
+              'ALTER TABLE ${TaskModel.tableName} ADD COLUMN is_occurrence INTEGER NOT NULL DEFAULT 0');
+        }
       },
     );
   }

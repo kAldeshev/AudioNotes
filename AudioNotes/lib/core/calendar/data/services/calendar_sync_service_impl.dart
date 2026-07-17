@@ -219,14 +219,26 @@ class CalendarSyncServiceImpl implements CalendarSyncService {
             event.summary?.isNotEmpty == true ? event.summary! : task.title;
         final newReminderAt = event.start?.dateTime;
 
-        await _taskRepository.updateTask(
-          task.copyWith(
-            title: newTitle,
-            reminderAt: newReminderAt ?? task.reminderAt,
-            calendarSyncState: CalendarSyncState.synced,
-            lastSynced: DateTime.now(),
-          ),
+        var updatedTask = task.copyWith(
+          title: newTitle,
+          reminderAt: newReminderAt ?? task.reminderAt,
+          calendarSyncState: CalendarSyncState.synced,
+          lastSynced: DateTime.now(),
         );
+
+        // Pull RRULE changes from the calendar event
+        final eventRrule = event.recurrence
+            ?.where((r) => r.startsWith('RRULE:'))
+            .map((r) => r.substring(6))
+            .firstOrNull;
+        if (eventRrule != null && eventRrule != task.rrule) {
+          updatedTask = updatedTask.copyWith(
+            isRecurring: true,
+            rrule: eventRrule,
+          );
+        }
+
+        await _taskRepository.updateTask(updatedTask);
       }
     }
   }

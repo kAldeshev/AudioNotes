@@ -9,7 +9,7 @@ enum AppLanguage {
   russian;
 
   String get displayName => switch (this) {
-        AppLanguage.system  => 'System',
+        AppLanguage.system => 'System',
         AppLanguage.english => 'English',
         AppLanguage.russian => 'Russian',
       };

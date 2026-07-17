@@ -52,7 +52,8 @@ class _WaveformVisualizerState extends State<WaveformVisualizer>
               final phase = (_controller.value + i / _barCount) % 1.0;
               final base = widget.isActive ? widget.soundLevel / 10.0 : 0.15;
               final sineHeight = math.sin(phase * math.pi * 2);
-              final height = math.max(4.0, (base + sineHeight * base * 0.5) * 50);
+              final height =
+                  math.max(4.0, (base + sineHeight * base * 0.5) * 50);
 
               return AnimatedContainer(
                 duration: const Duration(milliseconds: 80),

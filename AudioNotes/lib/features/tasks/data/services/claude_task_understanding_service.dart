@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/recurrence/domain/entities/recurrence_frequency.dart';
+import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
+import '../../../../core/recurrence/domain/entities/rrule_weekday.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/task_category.dart';
 import '../../domain/services/task_understanding_service.dart';
@@ -21,7 +24,7 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
       },
       body: jsonEncode({
         'model': 'claude-haiku-4-5-20251001',
-        'max_tokens': 400,
+        'max_tokens': 500,
         'system': _systemPrompt(now),
         'messages': [
           {'role': 'user', 'content': text},
@@ -67,9 +70,60 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
         reminderAt: reminderAt,
         subtasks: _parseSubtasks(map['subtasks']),
         projectName: (projectName?.isEmpty ?? true) ? null : projectName,
+        recurrenceRule: _parseRecurrence(map['recurrence']),
       );
     } catch (_) {
       return TaskUnderstanding(title: fallbackTitle);
+    }
+  }
+
+  RecurrenceRule? _parseRecurrence(dynamic raw) {
+    if (raw == null || raw is! Map<String, dynamic>) return null;
+    try {
+      final freqStr = (raw['frequency'] as String?)?.toUpperCase();
+      if (freqStr == null) return null;
+      RecurrenceFrequency? freq;
+      for (final f in RecurrenceFrequency.values) {
+        if (f.rruleValue == freqStr) {
+          freq = f;
+          break;
+        }
+      }
+      if (freq == null) return null;
+
+      final interval = (raw['interval'] as int?) ?? 1;
+
+      final byWeekDays = <RRuleWeekday>[];
+      final rawDays = raw['byWeekDays'];
+      if (rawDays is List) {
+        for (final d in rawDays) {
+          final day = RRuleWeekday.fromCode(d.toString().toUpperCase());
+          if (day != null) byWeekDays.add(day);
+        }
+      }
+
+      final byMonthDay = raw['byMonthDay'] as int?;
+      final byMonth = raw['byMonth'] as int?;
+      final bySetPos = raw['bySetPos'] as int?;
+
+      RRuleWeekday? bySetPosDay;
+      final rawSetPosDay = raw['bySetPosDay'] as String?;
+      if (rawSetPosDay != null) {
+        bySetPosDay = RRuleWeekday.fromCode(rawSetPosDay.toUpperCase());
+      }
+
+      return RecurrenceRule(
+        frequency: freq,
+        interval: interval < 1 ? 1 : interval,
+        byWeekDays: bySetPos != null && bySetPosDay != null
+            ? [bySetPosDay]
+            : byWeekDays,
+        byMonthDay: byMonthDay,
+        bySetPos: bySetPos,
+        byMonth: byMonth,
+      );
+    } catch (_) {
+      return null;
     }
   }
 
@@ -124,7 +178,16 @@ JSON schema (return exactly this structure):
   "reminderDate": null | "YYYY-MM-DD",
   "reminderTime": null | "HH:mm",
   "subtasks": [] | [{"title": "item"}],
-  "projectName": null | "string"
+  "projectName": null | "string",
+  "recurrence": null | {
+    "frequency": "daily" | "weekly" | "monthly" | "yearly",
+    "interval": 1,
+    "byWeekDays": null | ["MO","TU","WE","TH","FR","SA","SU"] subset,
+    "byMonthDay": null | 1-31,
+    "bySetPos": null | -1 | 1-5,
+    "bySetPosDay": null | "MO"|"TU"|"WE"|"TH"|"FR"|"SA"|"SU",
+    "byMonth": null | 1-12
+  }
 }
 
 Rules:
@@ -132,9 +195,19 @@ Rules:
 - category: classify by content. shopping=buy/купить; work=tasks/работа; health=medical/здоровье; finance=money/деньги; home=house/дом; family=семья; travel=trip/поездка; education=study/учёба; personal=personal matters; other=default
 - priority: high for urgent/critical/срочно; medium for important/важно; low otherwise; none if unspecified
 - dueDate: compute from current date. No time → T00:00:00. No date → null.
-- reminderDate + reminderTime: extract when/if input mentions a specific time to act (e.g. "tomorrow at 10", "on Friday"). Compute from current date. No time given → reminderTime null. No date → both null.
+- reminderDate + reminderTime: extract when/if input mentions a specific time to act. Compute from current date. No time → reminderTime null. No date → both null.
 - subtasks: if input is a list (buy milk, eggs) set title to the action and list each as subtask.
-- projectName: if user explicitly names a project or list (e.g. "add to Work", "in Home project", "добавить в Работу"), extract that name; otherwise null.
+- projectName: if user explicitly names a project, extract; otherwise null.
+- recurrence: detect recurring patterns. Examples:
+  "every Monday at 9 AM" → frequency=weekly, byWeekDays=["MO"]
+  "every weekday" → frequency=weekly, byWeekDays=["MO","TU","WE","TH","FR"]
+  "every two weeks" → frequency=weekly, interval=2
+  "every day" → frequency=daily
+  "quarterly"/"every 3 months" → frequency=monthly, interval=3
+  "first Monday of each month" → frequency=monthly, bySetPos=1, bySetPosDay="MO"
+  "last Friday" → frequency=monthly, bySetPos=-1, bySetPosDay="FR"
+  "every March 8" → frequency=yearly, byMonth=3, byMonthDay=8
+  Return null when no recurrence pattern detected.
 - Return ONLY the raw JSON, no markdown fences, no extra text.
 ''';
   }

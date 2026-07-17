@@ -27,7 +27,8 @@ class ProjectModel {
   factory ProjectModel.fromMap(Map<String, dynamic> map) => ProjectModel(
         id: map['id'] as String,
         name: map['name'] as String,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
+        createdAt:
+            DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
         color: map['color'] as int? ?? 0,
       );
 

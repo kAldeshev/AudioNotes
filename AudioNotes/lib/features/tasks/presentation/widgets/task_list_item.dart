@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/recurrence/presentation/widgets/recurrence_summary.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/subtask.dart';
@@ -115,7 +116,8 @@ class _MainRow extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: _TaskCheckbox(isCompleted: task.isCompleted, onToggle: onToggle),
+          child:
+              _TaskCheckbox(isCompleted: task.isCompleted, onToggle: onToggle),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -137,8 +139,9 @@ class _MainRow extends StatelessWidget {
                         color: task.isCompleted
                             ? theme.colorScheme.onSurface.withValues(alpha: 0.4)
                             : theme.colorScheme.onSurface,
-                        decoration:
-                            task.isCompleted ? TextDecoration.lineThrough : null,
+                        decoration: task.isCompleted
+                            ? TextDecoration.lineThrough
+                            : null,
                       ),
                     ),
                   ),
@@ -146,6 +149,10 @@ class _MainRow extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               _CategoryChip(category: task.category, theme: theme),
+              if (task.isRecurring || task.isOccurrence) ...[
+                const SizedBox(height: 3),
+                RecurrenceSummary(rrule: task.rrule ?? ''),
+              ],
               if (task.reminderAt != null) ...[
                 const SizedBox(height: 3),
                 _ReminderRow(reminderAt: task.reminderAt!, theme: theme),
@@ -235,8 +242,12 @@ class _ReminderRow extends StatelessWidget {
 
     return Row(
       children: [
-        Icon(isPast ? Icons.notifications_off_outlined : Icons.notifications_outlined,
-            size: 11, color: color),
+        Icon(
+            isPast
+                ? Icons.notifications_off_outlined
+                : Icons.notifications_outlined,
+            size: 11,
+            color: color),
         const SizedBox(width: 3),
         Text(
           DateFormatter.formatDueDate(reminderAt),
@@ -283,7 +294,8 @@ class _DueDateRow extends StatelessWidget {
           style: GoogleFonts.inter(
             fontSize: 11,
             color: color,
-            fontWeight: isOverdue || isToday ? FontWeight.w600 : FontWeight.w400,
+            fontWeight:
+                isOverdue || isToday ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
       ],
@@ -377,7 +389,8 @@ class _SmallCheckbox extends StatelessWidget {
         ),
       ),
       child: isCompleted
-          ? Icon(Icons.check_rounded, size: 9, color: theme.colorScheme.onPrimary)
+          ? Icon(Icons.check_rounded,
+              size: 9, color: theme.colorScheme.onPrimary)
           : null,
     );
   }

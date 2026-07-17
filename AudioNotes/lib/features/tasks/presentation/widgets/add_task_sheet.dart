@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
+import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
+import '../../../../core/recurrence/presentation/widgets/recurrence_editor_sheet.dart';
+import '../../../../core/recurrence/presentation/widgets/recurrence_summary.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../domain/entities/project.dart';
 import '../providers/providers.dart';
@@ -18,6 +22,7 @@ class _AddTaskSheetState extends ConsumerState<AddTaskSheet> {
   DateTime? _reminderDate;
   TimeOfDay? _reminderTime;
   String? _selectedProjectId;
+  RecurrenceRule? _recurrenceRule;
 
   @override
   void dispose() {
@@ -63,6 +68,8 @@ class _AddTaskSheetState extends ConsumerState<AddTaskSheet> {
               const SizedBox(height: 16),
             ],
             _buildReminderSection(theme),
+            const SizedBox(height: 12),
+            _buildRepeatSection(theme),
             const SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -142,7 +149,8 @@ class _AddTaskSheetState extends ConsumerState<AddTaskSheet> {
                       ? DateFormatter.formatDueDate(_reminderDate!)
                       : 'No reminder',
                 ),
-                style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                style:
+                    OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
                 onPressed: _pickReminderDate,
               ),
             ),
@@ -169,7 +177,8 @@ class _AddTaskSheetState extends ConsumerState<AddTaskSheet> {
                         ? _reminderTime!.format(context)
                         : 'No time set',
                   ),
-                  style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                  style:
+                      OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
                   onPressed: _pickReminderTime,
                 ),
               ),
@@ -183,6 +192,59 @@ class _AddTaskSheetState extends ConsumerState<AddTaskSheet> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildRepeatSection(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Repeat',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.repeat_rounded, size: 16),
+                label: Text(_recurrenceRule == null ? 'No repeat' : 'Repeats'),
+                style:
+                    OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                onPressed: _openRecurrenceEditor,
+              ),
+            ),
+            if (_recurrenceRule != null)
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18),
+                tooltip: 'Clear recurrence',
+                onPressed: () => setState(() => _recurrenceRule = null),
+              ),
+          ],
+        ),
+        if (_recurrenceRule != null) ...[
+          const SizedBox(height: 4),
+          RecurrenceSummary(
+              rrule:
+                  ref.read(rruleGeneratorProvider).generate(_recurrenceRule!)),
+        ],
+      ],
+    );
+  }
+
+  void _openRecurrenceEditor() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => RecurrenceEditorSheet(
+        initial: _recurrenceRule,
+        onSave: (rule) => setState(() => _recurrenceRule = rule),
+      ),
     );
   }
 
@@ -230,6 +292,7 @@ class _AddTaskSheetState extends ConsumerState<AddTaskSheet> {
           text,
           manualReminderAt: _manualReminderAt,
           projectIdOverride: _selectedProjectId,
+          recurrenceRule: _recurrenceRule,
         );
     Navigator.pop(context);
   }

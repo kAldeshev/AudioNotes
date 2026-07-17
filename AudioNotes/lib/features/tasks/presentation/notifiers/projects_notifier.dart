@@ -69,14 +69,17 @@ class ProjectsNotifier extends StateNotifier<ProjectsState> {
 
     final updated = project.copyWith(name: trimmed);
     state = state.copyWith(
-      projects: state.projects.map((p) => p.id == project.id ? updated : p).toList(),
+      projects:
+          state.projects.map((p) => p.id == project.id ? updated : p).toList(),
     );
 
     try {
       await _updateProject(updated);
     } catch (_) {
       state = state.copyWith(
-        projects: state.projects.map((p) => p.id == project.id ? project : p).toList(),
+        projects: state.projects
+            .map((p) => p.id == project.id ? project : p)
+            .toList(),
       );
     }
   }

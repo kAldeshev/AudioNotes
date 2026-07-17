@@ -60,5 +60,6 @@ class AppUser extends Equatable {
       AppUser.fromMap(jsonDecode(source) as Map<String, dynamic>);
 
   @override
-  List<Object?> get props => [id, displayName, email, photoUrl, provider, createdAt];
+  List<Object?> get props =>
+      [id, displayName, email, photoUrl, provider, createdAt];
 }

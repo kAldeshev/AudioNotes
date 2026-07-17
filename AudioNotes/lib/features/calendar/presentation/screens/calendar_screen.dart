@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:table_calendar/table_calendar.dart';
 
+import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
 import '../../../../features/tasks/domain/entities/task.dart';
 import '../../../../features/tasks/presentation/providers/providers.dart';
 import '../widgets/calendar_task_list.dart';
@@ -28,17 +29,38 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   Map<DateTime, List<Task>> _buildEventMap(List<Task> tasks) {
     final map = <DateTime, List<Task>>{};
+    final occGen = ref.read(occurrenceGeneratorProvider);
+
+    // Window: ±2 months around focused day
+    final windowStart = DateTime(_focusedDay.year, _focusedDay.month - 2);
+    final windowEnd = DateTime(_focusedDay.year, _focusedDay.month + 3, 0);
+    final window = DateTimeRange(start: windowStart, end: windowEnd);
+
     for (final task in tasks) {
-      if (task.reminderAt == null) continue;
-      final key = DateTime(
-        task.reminderAt!.year,
-        task.reminderAt!.month,
-        task.reminderAt!.day,
-      );
-      map.putIfAbsent(key, () => []).add(task);
+      if (task.isOccurrence && task.occurrenceDate != null) {
+        // Stored exception occurrence — key by its explicit occurrence date
+        final key = _dateKey(task.occurrenceDate!);
+        map.putIfAbsent(key, () => []).add(task);
+        continue;
+      }
+
+      if (task.isRecurring) {
+        final occurrences = occGen.generate(task, window);
+        for (final occ in occurrences) {
+          map.putIfAbsent(_dateKey(occ), () => []).add(task);
+        }
+        continue;
+      }
+
+      if (task.reminderAt != null) {
+        map.putIfAbsent(_dateKey(task.reminderAt!), () => []).add(task);
+      }
     }
+
     return map;
   }
+
+  DateTime _dateKey(DateTime d) => DateTime(d.year, d.month, d.day);
 
   @override
   Widget build(BuildContext context) {
@@ -46,9 +68,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final allTasks = ref.watch(tasksProvider).tasks;
     final eventMap = _buildEventMap(allTasks);
 
-    final selectedDayKey = _selectedDay != null
-        ? DateTime(_selectedDay!.year, _selectedDay!.month, _selectedDay!.day)
-        : null;
+    final selectedDayKey =
+        _selectedDay != null ? _dateKey(_selectedDay!) : null;
     final selectedTasks =
         (selectedDayKey != null ? eventMap[selectedDayKey] : null) ?? [];
 
@@ -68,7 +89,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
             availableCalendarFormats: const {CalendarFormat.month: 'Month'},
             eventLoader: (day) {
-              final key = DateTime(day.year, day.month, day.day);
+              final key = _dateKey(day);
               return eventMap[key] ?? [];
             },
             onDaySelected: (selectedDay, focusedDay) {
@@ -78,7 +99,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               });
             },
             onPageChanged: (focusedDay) {
-              _focusedDay = focusedDay;
+              setState(() => _focusedDay = focusedDay);
             },
             calendarStyle: CalendarStyle(
               todayDecoration: BoxDecoration(

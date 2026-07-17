@@ -1,3 +1,4 @@
+import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
 import '../entities/priority.dart';
 import '../entities/task_category.dart';
 
@@ -14,6 +15,7 @@ class TaskUnderstanding {
   final TaskCategory category;
   final DateTime? reminderAt;
   final String? projectName;
+  final RecurrenceRule? recurrenceRule;
 
   const TaskUnderstanding({
     required this.title,
@@ -23,6 +25,7 @@ class TaskUnderstanding {
     this.category = TaskCategory.other,
     this.reminderAt,
     this.projectName,
+    this.recurrenceRule,
   });
 }
 

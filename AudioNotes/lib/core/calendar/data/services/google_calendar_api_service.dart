@@ -78,6 +78,8 @@ class GoogleCalendarApiService {
             'application': AppConstants.calendarAppTag,
           });
 
+      _applyRecurrence(event, task);
+
       final result = await api.events.insert(event, calendarId);
       return result.id;
     } catch (_) {
@@ -100,6 +102,8 @@ class GoogleCalendarApiService {
         ..description = _buildDescription(task)
         ..start = (EventDateTime()..dateTime = start)
         ..end = (EventDateTime()..dateTime = end);
+
+      _applyRecurrence(existing, task);
 
       await api.events.patch(existing, calendarId, eventId);
       return true;
@@ -137,7 +141,7 @@ class GoogleCalendarApiService {
           'application=${AppConstants.calendarAppTag}',
         ],
         showDeleted: true,
-        singleEvents: true,
+        singleEvents: false,
         updatedMin: updatedMin?.toUtc(),
         maxResults: 500,
       );
@@ -145,6 +149,21 @@ class GoogleCalendarApiService {
     } catch (_) {
       return [];
     }
+  }
+
+  void _applyRecurrence(Event event, Task task) {
+    if (task.rrule == null || task.rrule!.isEmpty) {
+      event.recurrence = null;
+      return;
+    }
+    final lines = <String>['RRULE:${task.rrule}'];
+    for (final ex in task.recurrenceExceptions) {
+      final d = ex.toUtc();
+      final formatted =
+          '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}T000000Z';
+      lines.add('EXDATE;TZID=UTC:$formatted');
+    }
+    event.recurrence = lines;
   }
 
   String _buildDescription(Task task) {

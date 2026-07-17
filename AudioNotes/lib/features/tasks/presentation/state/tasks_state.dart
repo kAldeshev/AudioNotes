@@ -84,13 +84,15 @@ class TasksState extends Equatable {
         tasks: tasks ?? this.tasks,
         isLoading: isLoading ?? this.isLoading,
         isAddingTask: isAddingTask ?? this.isAddingTask,
-        errorMessage:
-            identical(errorMessage, _keep) ? this.errorMessage : errorMessage as String?,
+        errorMessage: identical(errorMessage, _keep)
+            ? this.errorMessage
+            : errorMessage as String?,
         sort: sort ?? this.sort,
         filter: filter ?? this.filter,
         currentProjectId: currentProjectId ?? this.currentProjectId,
-        pendingTask:
-            identical(pendingTask, _keep) ? this.pendingTask : pendingTask as Task?,
+        pendingTask: identical(pendingTask, _keep)
+            ? this.pendingTask
+            : pendingTask as Task?,
         pendingProjectName: identical(pendingProjectName, _keep)
             ? this.pendingProjectName
             : pendingProjectName as String?,

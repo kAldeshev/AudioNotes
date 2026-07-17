@@ -32,7 +32,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             content: Text(next.errorMessage!),
             action: SnackBarAction(
               label: 'OK',
-              onPressed: () => ref.read(authStateProvider.notifier).clearError(),
+              onPressed: () =>
+                  ref.read(authStateProvider.notifier).clearError(),
             ),
           ),
         );
@@ -65,9 +66,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           Icons.mic_rounded,
           size: 80,
           color: theme.colorScheme.primary,
-        )
-            .animate(onPlay: (c) => c.repeat(reverse: true))
-            .scaleXY(
+        ).animate(onPlay: (c) => c.repeat(reverse: true)).scaleXY(
               begin: 1.0,
               end: 1.08,
               duration: 1800.ms,

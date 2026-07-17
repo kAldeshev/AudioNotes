@@ -25,7 +25,13 @@ class TaskModel {
       calendar_event_id TEXT,
       calendar_sync_state TEXT NOT NULL DEFAULT 'noCalendarEvent',
       last_modified INTEGER NOT NULL DEFAULT 0,
-      last_synced INTEGER
+      last_synced INTEGER,
+      is_recurring INTEGER NOT NULL DEFAULT 0,
+      rrule TEXT,
+      recurrence_exceptions TEXT NOT NULL DEFAULT '[]',
+      parent_recurring_task_id TEXT,
+      occurrence_date INTEGER,
+      is_occurrence INTEGER NOT NULL DEFAULT 0
     )
   ''';
 
@@ -43,6 +49,12 @@ class TaskModel {
   final CalendarSyncState calendarSyncState;
   final DateTime lastModified;
   final DateTime? lastSynced;
+  final bool isRecurring;
+  final String? rrule;
+  final List<DateTime> recurrenceExceptions;
+  final String? parentRecurringTaskId;
+  final DateTime? occurrenceDate;
+  final bool isOccurrence;
 
   TaskModel({
     required this.id,
@@ -59,6 +71,12 @@ class TaskModel {
     this.calendarSyncState = CalendarSyncState.noCalendarEvent,
     DateTime? lastModified,
     this.lastSynced,
+    this.isRecurring = false,
+    this.rrule,
+    this.recurrenceExceptions = const [],
+    this.parentRecurringTaskId,
+    this.occurrenceDate,
+    this.isOccurrence = false,
   }) : lastModified = lastModified ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   factory TaskModel.fromMap(Map<String, dynamic> map) {
@@ -86,6 +104,15 @@ class TaskModel {
       lastSynced: map['last_synced'] != null
           ? DateTime.fromMillisecondsSinceEpoch(map['last_synced'] as int)
           : null,
+      isRecurring: (map['is_recurring'] as int? ?? 0) == 1,
+      rrule: map['rrule'] as String?,
+      recurrenceExceptions:
+          _exceptionsFrom(map['recurrence_exceptions'] as String? ?? '[]'),
+      parentRecurringTaskId: map['parent_recurring_task_id'] as String?,
+      occurrenceDate: map['occurrence_date'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(map['occurrence_date'] as int)
+          : null,
+      isOccurrence: (map['is_occurrence'] as int? ?? 0) == 1,
     );
   }
 
@@ -110,6 +137,13 @@ class TaskModel {
         'calendar_sync_state': calendarSyncState.name,
         'last_modified': lastModified.millisecondsSinceEpoch,
         'last_synced': lastSynced?.millisecondsSinceEpoch,
+        'is_recurring': isRecurring ? 1 : 0,
+        'rrule': rrule,
+        'recurrence_exceptions': jsonEncode(
+            recurrenceExceptions.map((d) => d.millisecondsSinceEpoch).toList()),
+        'parent_recurring_task_id': parentRecurringTaskId,
+        'occurrence_date': occurrenceDate?.millisecondsSinceEpoch,
+        'is_occurrence': isOccurrence ? 1 : 0,
       };
 
   factory TaskModel.fromEntity(Task task) => TaskModel(
@@ -127,6 +161,12 @@ class TaskModel {
         calendarSyncState: task.calendarSyncState,
         lastModified: task.lastModified,
         lastSynced: task.lastSynced,
+        isRecurring: task.isRecurring,
+        rrule: task.rrule,
+        recurrenceExceptions: task.recurrenceExceptions,
+        parentRecurringTaskId: task.parentRecurringTaskId,
+        occurrenceDate: task.occurrenceDate,
+        isOccurrence: task.isOccurrence,
       );
 
   Task toEntity() => Task(
@@ -144,6 +184,12 @@ class TaskModel {
         calendarSyncState: calendarSyncState,
         lastModified: lastModified,
         lastSynced: lastSynced,
+        isRecurring: isRecurring,
+        rrule: rrule,
+        recurrenceExceptions: recurrenceExceptions,
+        parentRecurringTaskId: parentRecurringTaskId,
+        occurrenceDate: occurrenceDate,
+        isOccurrence: isOccurrence,
       );
 
   static TaskPriority _priorityFrom(String name) {
@@ -165,6 +211,18 @@ class TaskModel {
                 isCompleted: (m['is_completed'] as int? ?? 0) == 1,
               ))
           .where((s) => s.id.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static List<DateTime> _exceptionsFrom(String json) {
+    try {
+      final raw = jsonDecode(json) as List<dynamic>;
+      return raw
+          .whereType<int>()
+          .map(DateTime.fromMillisecondsSinceEpoch)
           .toList();
     } catch (_) {
       return const [];

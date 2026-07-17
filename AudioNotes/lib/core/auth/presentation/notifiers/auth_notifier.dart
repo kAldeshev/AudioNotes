@@ -21,7 +21,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> _initialize() async {
     try {
-      final isOfflineMode = _prefs.getBool(AppConstants.offlineModeKey) ?? false;
+      final isOfflineMode =
+          _prefs.getBool(AppConstants.offlineModeKey) ?? false;
 
       if (isOfflineMode) {
         final cachedUser = await _repository.getCachedUser();

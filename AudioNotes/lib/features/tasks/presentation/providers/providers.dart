@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
 import '../../data/datasources/project_local_datasource.dart';
 import '../../data/datasources/task_local_datasource.dart';
 import '../../data/repositories/project_repository_impl.dart';
@@ -139,6 +140,8 @@ final tasksProvider = StateNotifierProvider<TasksNotifier, TasksState>((ref) {
     prefs: ref.watch(sharedPreferencesProvider),
     projectRepository: ref.watch(projectRepositoryProvider),
     calendarSync: ref.watch(calendarSyncServiceProvider),
+    rruleGenerator: ref.watch(rruleGeneratorProvider),
+    occurrenceGenerator: ref.watch(occurrenceGeneratorProvider),
   );
 });
 

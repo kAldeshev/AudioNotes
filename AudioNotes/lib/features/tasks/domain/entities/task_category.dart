@@ -26,8 +26,7 @@ enum TaskCategory {
   static TaskCategory fromString(String? s) {
     if (s == null) return TaskCategory.other;
     try {
-      return TaskCategory.values
-          .firstWhere((c) => c.name == s.toLowerCase());
+      return TaskCategory.values.firstWhere((c) => c.name == s.toLowerCase());
     } catch (_) {
       return TaskCategory.other;
     }

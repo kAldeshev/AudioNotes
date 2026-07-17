@@ -3,6 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/recurrence/domain/entities/recurrence_edit_scope.dart';
+import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
+import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
+import '../../../../core/recurrence/presentation/widgets/recurrence_editor_sheet.dart';
+import '../../../../core/recurrence/presentation/widgets/recurrence_summary.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/subtask.dart';
@@ -29,6 +34,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   DateTime? _reminderDate;
   TimeOfDay? _reminderTime;
   late List<_EditableSubtask> _subtasks;
+  RecurrenceRule? _recurrenceRule;
   bool _saving = false;
 
   @override
@@ -62,6 +68,14 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
               isCompleted: s.isCompleted,
             ))
         .toList();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_recurrenceRule == null && widget.task.rrule != null) {
+      _recurrenceRule = ref.read(rruleParserProvider).parse(widget.task.rrule);
+    }
   }
 
   @override
@@ -99,6 +113,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
             _buildPrioritySection(theme),
             const SizedBox(height: 16),
             _buildReminderSection(theme),
+            const SizedBox(height: 16),
+            _buildRepeatSection(theme),
             const SizedBox(height: 16),
             _buildDateSection(),
             const SizedBox(height: 16),
@@ -246,7 +262,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                       ? DateFormatter.formatDueDate(_reminderDate!)
                       : 'No reminder',
                 ),
-                style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                style:
+                    OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
                 onPressed: _pickReminderDate,
               ),
             ),
@@ -273,7 +290,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                         ? _reminderTime!.format(context)
                         : 'No time set',
                   ),
-                  style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                  style:
+                      OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
                   onPressed: _pickReminderTime,
                 ),
               ),
@@ -304,7 +322,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                       ? DateFormatter.formatDueDate(_dueDate!)
                       : 'No due date',
                 ),
-                style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                style:
+                    OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
                 onPressed: _pickDate,
               ),
             ),
@@ -331,7 +350,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                         ? _dueTime!.format(context)
                         : 'No time set',
                   ),
-                  style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                  style:
+                      OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
                   onPressed: _pickTime,
                 ),
               ),
@@ -417,7 +437,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
               ),
             ),
             child: s.isCompleted
-                ? Icon(Icons.check_rounded, size: 9, color: theme.colorScheme.onPrimary)
+                ? Icon(Icons.check_rounded,
+                    size: 9, color: theme.colorScheme.onPrimary)
                 : null,
           ),
         ),
@@ -446,6 +467,59 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
           visualDensity: VisualDensity.compact,
         ),
       ],
+    );
+  }
+
+  Widget _buildRepeatSection(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Repeat',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.repeat_rounded, size: 16),
+                label: Text(_recurrenceRule == null ? 'No repeat' : 'Repeats'),
+                style:
+                    OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                onPressed: _openRecurrenceEditor,
+              ),
+            ),
+            if (_recurrenceRule != null)
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18),
+                tooltip: 'Clear recurrence',
+                onPressed: () => setState(() => _recurrenceRule = null),
+              ),
+          ],
+        ),
+        if (_recurrenceRule != null) ...[
+          const SizedBox(height: 4),
+          RecurrenceSummary(
+              rrule:
+                  ref.read(rruleGeneratorProvider).generate(_recurrenceRule!)),
+        ],
+      ],
+    );
+  }
+
+  void _openRecurrenceEditor() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => RecurrenceEditorSheet(
+        initial: _recurrenceRule,
+        onSave: (rule) => setState(() => _recurrenceRule = rule),
+      ),
     );
   }
 
@@ -524,7 +598,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   }
 
   void _toggleSubtask(int index) {
-    setState(() => _subtasks[index].isCompleted = !_subtasks[index].isCompleted);
+    setState(
+        () => _subtasks[index].isCompleted = !_subtasks[index].isCompleted);
   }
 
   void _reorderSubtask(int index, int newIndex) {
@@ -556,7 +631,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     if (_dueDate != null) {
       final t = _dueTime;
       finalDueDate = t != null
-          ? DateTime(_dueDate!.year, _dueDate!.month, _dueDate!.day, t.hour, t.minute)
+          ? DateTime(
+              _dueDate!.year, _dueDate!.month, _dueDate!.day, t.hour, t.minute)
           : _dueDate;
     }
 
@@ -564,9 +640,10 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     if (_reminderDate != null) {
       final t = _reminderTime;
       finalReminderAt = t != null
-          ? DateTime(
-              _reminderDate!.year, _reminderDate!.month, _reminderDate!.day, t.hour, t.minute)
-          : DateTime(_reminderDate!.year, _reminderDate!.month, _reminderDate!.day);
+          ? DateTime(_reminderDate!.year, _reminderDate!.month,
+              _reminderDate!.day, t.hour, t.minute)
+          : DateTime(
+              _reminderDate!.year, _reminderDate!.month, _reminderDate!.day);
     }
 
     final subtasks = _subtasks
@@ -577,7 +654,13 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
             ))
         .toList();
 
-    final updated = widget.task.copyWith(
+    // Build rrule string from the current _recurrenceRule
+    final rruleGenerator = ref.read(rruleGeneratorProvider);
+    final newRrule = _recurrenceRule != null
+        ? rruleGenerator.generate(_recurrenceRule!)
+        : null;
+
+    var updated = widget.task.copyWith(
       title: title,
       category: _category,
       priority: _priority,
@@ -585,11 +668,59 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       reminderAt: finalReminderAt,
       subtasks: subtasks,
       projectId: _selectedProjectId,
+      isRecurring: _recurrenceRule != null,
+      rrule: newRrule,
     );
 
+    // Clear recurrence fields if rule was removed
+    if (_recurrenceRule == null && widget.task.isRecurring) {
+      updated = updated.copyWith(
+        isRecurring: false,
+        rrule: null,
+        recurrenceExceptions: [],
+      );
+    }
+
+    RecurrenceEditScope? editScope;
+    if (widget.task.isRecurring || widget.task.isOccurrence) {
+      editScope = await _showEditScopeDialog();
+      if (editScope == null) {
+        setState(() => _saving = false);
+        return;
+      }
+    }
+
     setState(() => _saving = true);
-    await ref.read(tasksProvider.notifier).saveTask(updated);
+    await ref
+        .read(tasksProvider.notifier)
+        .saveTask(updated, editScope: editScope);
     if (mounted) Navigator.pop(context);
+  }
+
+  Future<RecurrenceEditScope?> _showEditScopeDialog() {
+    return showDialog<RecurrenceEditScope>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit recurring task'),
+        content: const Text('Which occurrences do you want to change?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(ctx, RecurrenceEditScope.thisOccurrence),
+            child: const Text('This occurrence'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(ctx, RecurrenceEditScope.entireSeries),
+            child: const Text('Entire series'),
+          ),
+        ],
+      ),
+    );
   }
 }
 

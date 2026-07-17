@@ -35,5 +35,6 @@ class VoiceInputState extends Equatable {
   }
 
   @override
-  List<Object?> get props => [status, transcribedText, errorMessage, soundLevel];
+  List<Object?> get props =>
+      [status, transcribedText, errorMessage, soundLevel];
 }

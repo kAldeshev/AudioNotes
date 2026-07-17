@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -7,6 +8,10 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/calendar/domain/entities/sync_queue_entry.dart';
 import '../../../../core/calendar/domain/services/calendar_sync_service.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/recurrence/domain/entities/recurrence_edit_scope.dart';
+import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
+import '../../../../core/recurrence/domain/services/occurrence_generator.dart';
+import '../../../../core/recurrence/domain/services/rrule_generator.dart';
 import '../../domain/entities/project.dart';
 import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
@@ -29,6 +34,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
   final SharedPreferences _prefs;
   final ProjectRepository _projectRepository;
   final CalendarSyncService? _calendarSync;
+  final RRuleGenerator? _rruleGenerator;
+  final OccurrenceGenerator? _occurrenceGenerator;
   final Uuid _uuid;
 
   TasksNotifier({
@@ -41,6 +48,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
     required SharedPreferences prefs,
     required ProjectRepository projectRepository,
     CalendarSyncService? calendarSync,
+    RRuleGenerator? rruleGenerator,
+    OccurrenceGenerator? occurrenceGenerator,
   })  : _getTasks = getTasks,
         _addTask = addTask,
         _deleteTask = deleteTask,
@@ -50,6 +59,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
         _prefs = prefs,
         _projectRepository = projectRepository,
         _calendarSync = calendarSync,
+        _rruleGenerator = rruleGenerator,
+        _occurrenceGenerator = occurrenceGenerator,
         _uuid = const Uuid(),
         super(TasksState(
           sort: _loadSort(prefs),
@@ -78,6 +89,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     String rawText, {
     DateTime? manualReminderAt,
     String? projectIdOverride,
+    RecurrenceRule? recurrenceRule,
   }) async {
     final trimmed = rawText.trim();
     if (trimmed.isEmpty) return;
@@ -95,6 +107,9 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
 
     final reminderAt = manualReminderAt ?? understanding.reminderAt;
+
+    // Prefer explicitly passed rule over AI-detected one
+    final effectiveRule = recurrenceRule ?? understanding.recurrenceRule;
 
     // Resolve project: override → AI match → current project
     String resolvedProjectId = projectIdOverride ?? state.currentProjectId;
@@ -144,6 +159,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
       understanding: understanding,
       reminderAt: reminderAt,
       projectId: resolvedProjectId,
+      recurrenceRule: effectiveRule,
     );
   }
 
@@ -154,7 +170,6 @@ class TasksNotifier extends StateNotifier<TasksState> {
     final pending = state.pendingTask;
     if (pending == null) return;
 
-    // Create the new project
     final project = Project(
       id: _uuid.v4(),
       name: projectName.trim(),
@@ -163,9 +178,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     );
     try {
       await _projectRepository.addProject(project);
-    } catch (_) {
-      // Creation failed; save task to current project anyway
-    }
+    } catch (_) {}
 
     final task = pending.copyWith(projectId: project.id);
     state = state.copyWith(
@@ -188,14 +201,14 @@ class TasksNotifier extends StateNotifier<TasksState> {
     await _persistTask(pending);
   }
 
-  // Shared helper: optimistic-add + persist + schedule reminder
   Future<void> _createAndSaveTask({
     required TaskUnderstanding understanding,
     required DateTime? reminderAt,
     required String projectId,
+    RecurrenceRule? recurrenceRule,
   }) async {
     final now = DateTime.now();
-    final task = Task(
+    var task = Task(
       id: _uuid.v4(),
       title: understanding.title,
       isCompleted: false,
@@ -210,6 +223,13 @@ class TasksNotifier extends StateNotifier<TasksState> {
       projectId: projectId,
       lastModified: now,
     );
+
+    if (recurrenceRule != null && _rruleGenerator != null) {
+      task = task.copyWith(
+        isRecurring: true,
+        rrule: _rruleGenerator.generate(recurrenceRule),
+      );
+    }
 
     state = state.copyWith(
       tasks: [task, ...state.tasks],
@@ -231,7 +251,9 @@ class TasksNotifier extends StateNotifier<TasksState> {
       return;
     }
 
-    if (task.reminderAt != null) {
+    if (task.isRecurring && task.reminderAt != null) {
+      _scheduleRecurringNotifications(task);
+    } else if (task.reminderAt != null) {
       try {
         await _reminderService.schedule(task.id, task.title, task.reminderAt!);
       } catch (_) {
@@ -240,12 +262,25 @@ class TasksNotifier extends StateNotifier<TasksState> {
               'Grant "Alarms & Reminders" in Settings → Apps → AudioNotes.',
         );
       }
-      unawaited(
-        _calendarSync
-            ?.enqueueTask(task, SyncOperation.create)
-            .catchError((_) {}),
-      );
     }
+
+    unawaited(
+      _calendarSync?.enqueueTask(task, SyncOperation.create).catchError((_) {}),
+    );
+  }
+
+  void _scheduleRecurringNotifications(Task task) {
+    if (_occurrenceGenerator == null) return;
+    final window = DateTimeRange(
+      start: DateTime.now(),
+      end: DateTime.now().add(const Duration(days: 365)),
+    );
+    final times = _occurrenceGenerator.generate(task, window);
+    unawaited(
+      _reminderService
+          .scheduleRecurringOccurrences(task.id, task.title, times)
+          .catchError((_) {}),
+    );
   }
 
   Future<void> toggleTask(Task task) async {
@@ -268,7 +303,6 @@ class TasksNotifier extends StateNotifier<TasksState> {
   }
 
   Future<void> deleteTask(Task task) async {
-    // Enqueue calendar delete BEFORE DB removal so payload preserves calendarEventId
     if (task.calendarEventId != null) {
       unawaited(
         _calendarSync
@@ -281,6 +315,34 @@ class TasksNotifier extends StateNotifier<TasksState> {
     state = state.copyWith(
       tasks: state.tasks.where((t) => t.id != task.id).toList(),
     );
+
+    if (task.isOccurrence && task.occurrenceDate != null) {
+      // Add the occurrence date to the parent's exceptions
+      final parentId = task.parentRecurringTaskId;
+      if (parentId != null) {
+        final parentIdx = state.tasks.indexWhere((t) => t.id == parentId);
+        if (parentIdx >= 0) {
+          final parent = state.tasks[parentIdx];
+          final updatedParent = parent.copyWith(
+            recurrenceExceptions: [
+              ...parent.recurrenceExceptions,
+              task.occurrenceDate!,
+            ],
+            lastModified: DateTime.now(),
+          );
+          state = state.copyWith(
+            tasks: state.tasks
+                .map((t) => t.id == parentId ? updatedParent : t)
+                .toList(),
+          );
+          try {
+            await _updateTask(updatedParent);
+          } catch (_) {}
+        }
+      }
+    } else if (task.isRecurring) {
+      unawaited(_reminderService.cancelRecurring(task.id).catchError((_) {}));
+    }
 
     try {
       await _deleteTask(task.id);
@@ -297,8 +359,18 @@ class TasksNotifier extends StateNotifier<TasksState> {
     } catch (_) {}
   }
 
-  Future<void> saveTask(Task task) async {
+  Future<void> saveTask(
+    Task task, {
+    RecurrenceEditScope? editScope,
+  }) async {
     final updated = task.copyWith(lastModified: DateTime.now());
+
+    if (editScope == RecurrenceEditScope.thisOccurrence) {
+      await _saveAsOccurrence(updated);
+      return;
+    }
+
+    // entireSeries, thisAndFuture (treated as entireSeries for now), or null
     final prev = state;
     state = state.copyWith(
       tasks: state.tasks.map((t) => t.id == task.id ? updated : t).toList(),
@@ -312,10 +384,17 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
 
     try {
-      await _reminderService.cancel(updated.id);
-      if (updated.reminderAt != null) {
-        await _reminderService.schedule(
-            updated.id, updated.title, updated.reminderAt!);
+      if (updated.isRecurring) {
+        await _reminderService.cancelRecurring(updated.id);
+        if (updated.reminderAt != null) {
+          _scheduleRecurringNotifications(updated);
+        }
+      } else {
+        await _reminderService.cancel(updated.id);
+        if (updated.reminderAt != null) {
+          await _reminderService.schedule(
+              updated.id, updated.title, updated.reminderAt!);
+        }
       }
     } catch (e) {
       if (updated.reminderAt != null) {
@@ -331,6 +410,75 @@ class TasksNotifier extends StateNotifier<TasksState> {
           ?.enqueueTask(updated, SyncOperation.update)
           .catchError((_) {}),
     );
+  }
+
+  Future<void> _saveAsOccurrence(Task updated) async {
+    // Find the master task (either updated itself or its parent)
+    final masterId = updated.isOccurrence
+        ? updated.parentRecurringTaskId ?? updated.id
+        : updated.id;
+
+    final masterIdx = state.tasks.indexWhere((t) => t.id == masterId);
+    if (masterIdx < 0) return;
+
+    final master = state.tasks[masterIdx];
+    final occurrenceDate =
+        updated.occurrenceDate ?? updated.reminderAt ?? updated.createdAt;
+
+    // Create exception occurrence row
+    final occurrence = updated
+        .copyWith(
+            // New ID for the exception row
+            )
+        .copyWith(
+          isOccurrence: true,
+          isRecurring: false,
+          rrule: null,
+          parentRecurringTaskId: masterId,
+          occurrenceDate: occurrenceDate,
+        );
+    // Use a fresh id for the stored occurrence
+    final storedOccurrence = Task(
+      id: _uuid.v4(),
+      title: occurrence.title,
+      isCompleted: occurrence.isCompleted,
+      createdAt: occurrence.createdAt,
+      dueDate: occurrence.dueDate,
+      priority: occurrence.priority,
+      subtasks: occurrence.subtasks,
+      category: occurrence.category,
+      reminderAt: occurrence.reminderAt,
+      projectId: occurrence.projectId,
+      calendarEventId: occurrence.calendarEventId,
+      calendarSyncState: occurrence.calendarSyncState,
+      lastModified: DateTime.now(),
+      isOccurrence: true,
+      parentRecurringTaskId: masterId,
+      occurrenceDate: occurrenceDate,
+    );
+
+    // Add occurrenceDate to master's exceptions so the virtual occurrence is hidden
+    final updatedMaster = master.copyWith(
+      recurrenceExceptions: [
+        ...master.recurrenceExceptions,
+        occurrenceDate,
+      ],
+      lastModified: DateTime.now(),
+    );
+
+    state = state.copyWith(
+      tasks: [
+        storedOccurrence,
+        ...state.tasks.map((t) => t.id == masterId ? updatedMaster : t),
+      ],
+    );
+
+    try {
+      await _addTask(storedOccurrence);
+      await _updateTask(updatedMaster);
+    } catch (_) {
+      state = state.copyWith(errorMessage: 'Could not save occurrence.');
+    }
   }
 
   Future<void> editTask(Task task, String newTitle) async {

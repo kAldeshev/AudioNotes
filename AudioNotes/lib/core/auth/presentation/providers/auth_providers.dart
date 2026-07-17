@@ -57,13 +57,15 @@ final authStateProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
 
 // ── Theme ─────────────────────────────────────────────────────────────────────
 
-final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>((ref) {
+final themeModeProvider =
+    StateNotifierProvider<ThemeModeNotifier, ThemeMode>((ref) {
   return ThemeModeNotifier(ref.watch(sharedPreferencesProvider));
 });
 
 // ── Language ──────────────────────────────────────────────────────────────────
 
-final languageProvider = StateNotifierProvider<LanguageNotifier, AppLanguage>((ref) {
+final languageProvider =
+    StateNotifierProvider<LanguageNotifier, AppLanguage>((ref) {
   return LanguageNotifier(ref.watch(sharedPreferencesProvider));
 });
 

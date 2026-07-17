@@ -22,6 +22,14 @@ class Task extends Equatable {
   final DateTime lastModified;
   final DateTime? lastSynced;
 
+  // Recurrence fields
+  final bool isRecurring;
+  final String? rrule;
+  final List<DateTime> recurrenceExceptions;
+  final String? parentRecurringTaskId;
+  final DateTime? occurrenceDate;
+  final bool isOccurrence;
+
   Task({
     required this.id,
     required this.title,
@@ -37,6 +45,12 @@ class Task extends Equatable {
     this.calendarSyncState = CalendarSyncState.noCalendarEvent,
     DateTime? lastModified,
     this.lastSynced,
+    this.isRecurring = false,
+    this.rrule,
+    this.recurrenceExceptions = const [],
+    this.parentRecurringTaskId,
+    this.occurrenceDate,
+    this.isOccurrence = false,
   }) : lastModified = lastModified ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   // Sentinel: distinguishes "not passed" from "explicitly null" for nullable fields.
@@ -57,6 +71,12 @@ class Task extends Equatable {
     CalendarSyncState? calendarSyncState,
     DateTime? lastModified,
     Object? lastSynced = _keep,
+    bool? isRecurring,
+    Object? rrule = _keep,
+    List<DateTime>? recurrenceExceptions,
+    Object? parentRecurringTaskId = _keep,
+    Object? occurrenceDate = _keep,
+    bool? isOccurrence,
   }) =>
       Task(
         id: id ?? this.id,
@@ -80,6 +100,16 @@ class Task extends Equatable {
         lastSynced: identical(lastSynced, _keep)
             ? this.lastSynced
             : lastSynced as DateTime?,
+        isRecurring: isRecurring ?? this.isRecurring,
+        rrule: identical(rrule, _keep) ? this.rrule : rrule as String?,
+        recurrenceExceptions: recurrenceExceptions ?? this.recurrenceExceptions,
+        parentRecurringTaskId: identical(parentRecurringTaskId, _keep)
+            ? this.parentRecurringTaskId
+            : parentRecurringTaskId as String?,
+        occurrenceDate: identical(occurrenceDate, _keep)
+            ? this.occurrenceDate
+            : occurrenceDate as DateTime?,
+        isOccurrence: isOccurrence ?? this.isOccurrence,
       );
 
   @override
@@ -98,9 +128,15 @@ class Task extends Equatable {
         calendarSyncState,
         lastModified,
         lastSynced,
+        isRecurring,
+        rrule,
+        recurrenceExceptions,
+        parentRecurringTaskId,
+        occurrenceDate,
+        isOccurrence,
       ];
 
   @override
   String toString() =>
-      'Task(id: $id, title: $title, priority: ${priority.name}, category: ${category.name}, projectId: $projectId)';
+      'Task(id: $id, title: $title, priority: ${priority.name}, category: ${category.name}, projectId: $projectId, isRecurring: $isRecurring)';
 }
