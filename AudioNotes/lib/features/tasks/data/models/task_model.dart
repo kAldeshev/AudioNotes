@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
@@ -18,7 +19,8 @@ class TaskModel {
       priority TEXT NOT NULL DEFAULT 'none',
       subtasks TEXT NOT NULL DEFAULT '[]',
       category TEXT NOT NULL DEFAULT 'other',
-      reminder_at INTEGER
+      reminder_at INTEGER,
+      project_id TEXT NOT NULL DEFAULT 'inbox'
     )
   ''';
 
@@ -31,6 +33,7 @@ class TaskModel {
   final List<Subtask> subtasks;
   final TaskCategory category;
   final DateTime? reminderAt;
+  final String projectId;
 
   const TaskModel({
     required this.id,
@@ -42,6 +45,7 @@ class TaskModel {
     this.subtasks = const [],
     this.category = TaskCategory.other,
     this.reminderAt,
+    this.projectId = AppConstants.inboxProjectId,
   });
 
   factory TaskModel.fromMap(Map<String, dynamic> map) {
@@ -59,6 +63,7 @@ class TaskModel {
       reminderAt: map['reminder_at'] != null
           ? DateTime.fromMillisecondsSinceEpoch(map['reminder_at'] as int)
           : null,
+      projectId: map['project_id'] as String? ?? AppConstants.inboxProjectId,
     );
   }
 
@@ -78,6 +83,7 @@ class TaskModel {
             .toList()),
         'category': category.name,
         'reminder_at': reminderAt?.millisecondsSinceEpoch,
+        'project_id': projectId,
       };
 
   factory TaskModel.fromEntity(Task task) => TaskModel(
@@ -90,6 +96,7 @@ class TaskModel {
         subtasks: task.subtasks,
         category: task.category,
         reminderAt: task.reminderAt,
+        projectId: task.projectId,
       );
 
   Task toEntity() => Task(
@@ -102,6 +109,7 @@ class TaskModel {
         subtasks: subtasks,
         category: category,
         reminderAt: reminderAt,
+        projectId: projectId,
       );
 
   static TaskPriority _priorityFrom(String name) {

@@ -2,21 +2,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../data/datasources/project_local_datasource.dart';
 import '../../data/datasources/task_local_datasource.dart';
+import '../../data/repositories/project_repository_impl.dart';
 import '../../data/repositories/task_repository_impl.dart';
 import '../../data/services/claude_task_understanding_service.dart';
 import '../../data/services/fallback_task_understanding_service.dart';
 import '../../data/services/openai_task_understanding_service.dart';
+import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/task_repository.dart';
 import '../../domain/services/reminder_service.dart';
 import '../../domain/services/task_understanding_service.dart';
+import '../../domain/usecases/add_project_usecase.dart';
 import '../../domain/usecases/add_task_usecase.dart';
+import '../../domain/usecases/delete_project_usecase.dart';
 import '../../domain/usecases/delete_task_usecase.dart';
+import '../../domain/usecases/get_projects_usecase.dart';
 import '../../domain/usecases/get_tasks_usecase.dart';
 import '../../domain/usecases/toggle_task_usecase.dart';
+import '../../domain/usecases/update_project_usecase.dart';
 import '../../domain/usecases/update_task_usecase.dart';
+import '../notifiers/projects_notifier.dart';
 import '../notifiers/tasks_notifier.dart';
 import '../notifiers/voice_input_notifier.dart';
+import '../state/projects_state.dart';
 import '../state/tasks_state.dart';
 import '../state/voice_input_state.dart';
 
@@ -30,7 +39,7 @@ final reminderServiceProvider = Provider<ReminderService>((ref) {
   throw UnimplementedError('Override reminderServiceProvider in ProviderScope');
 });
 
-// ── Data layer ────────────────────────────────────────────────────────────────
+// ── Data layer — tasks ────────────────────────────────────────────────────────
 
 final taskLocalDatasourceProvider = Provider<TaskLocalDatasource>((ref) {
   return TaskLocalDatasourceImpl();
@@ -41,7 +50,18 @@ final taskRepositoryProvider = Provider<TaskRepository>((ref) {
   return TaskRepositoryImpl(datasource);
 });
 
-// ── Use cases ─────────────────────────────────────────────────────────────────
+// ── Data layer — projects ─────────────────────────────────────────────────────
+
+final projectLocalDatasourceProvider = Provider<ProjectLocalDatasource>((ref) {
+  return ProjectLocalDatasourceImpl();
+});
+
+final projectRepositoryProvider = Provider<ProjectRepository>((ref) {
+  final datasource = ref.watch(projectLocalDatasourceProvider);
+  return ProjectRepositoryImpl(datasource);
+});
+
+// ── Use cases — tasks ─────────────────────────────────────────────────────────
 
 final getTasksUseCaseProvider = Provider<GetTasksUseCase>((ref) {
   return GetTasksUseCase(ref.watch(taskRepositoryProvider));
@@ -63,6 +83,24 @@ final updateTaskUseCaseProvider = Provider<UpdateTaskUseCase>((ref) {
   return UpdateTaskUseCase(ref.watch(taskRepositoryProvider));
 });
 
+// ── Use cases — projects ──────────────────────────────────────────────────────
+
+final getProjectsUseCaseProvider = Provider<GetProjectsUseCase>((ref) {
+  return GetProjectsUseCase(ref.watch(projectRepositoryProvider));
+});
+
+final addProjectUseCaseProvider = Provider<AddProjectUseCase>((ref) {
+  return AddProjectUseCase(ref.watch(projectRepositoryProvider));
+});
+
+final updateProjectUseCaseProvider = Provider<UpdateProjectUseCase>((ref) {
+  return UpdateProjectUseCase(ref.watch(projectRepositoryProvider));
+});
+
+final deleteProjectUseCaseProvider = Provider<DeleteProjectUseCase>((ref) {
+  return DeleteProjectUseCase(ref.watch(projectRepositoryProvider));
+});
+
 // ── AI service ────────────────────────────────────────────────────────────────
 
 final taskUnderstandingServiceProvider = Provider<TaskUnderstandingService>((ref) {
@@ -77,6 +115,16 @@ final taskUnderstandingServiceProvider = Provider<TaskUnderstandingService>((ref
 
 // ── Presentation ──────────────────────────────────────────────────────────────
 
+final projectsProvider =
+    StateNotifierProvider<ProjectsNotifier, ProjectsState>((ref) {
+  return ProjectsNotifier(
+    getProjects: ref.watch(getProjectsUseCaseProvider),
+    addProject: ref.watch(addProjectUseCaseProvider),
+    updateProject: ref.watch(updateProjectUseCaseProvider),
+    deleteProject: ref.watch(deleteProjectUseCaseProvider),
+  );
+});
+
 final tasksProvider = StateNotifierProvider<TasksNotifier, TasksState>((ref) {
   return TasksNotifier(
     getTasks: ref.watch(getTasksUseCaseProvider),
@@ -87,6 +135,7 @@ final tasksProvider = StateNotifierProvider<TasksNotifier, TasksState>((ref) {
     understandingService: ref.watch(taskUnderstandingServiceProvider),
     reminderService: ref.watch(reminderServiceProvider),
     prefs: ref.watch(sharedPreferencesProvider),
+    projectRepository: ref.watch(projectRepositoryProvider),
   );
 });
 

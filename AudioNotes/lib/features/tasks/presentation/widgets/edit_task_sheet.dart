@@ -23,6 +23,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   late final TextEditingController _titleController;
   late TaskPriority _priority;
   late TaskCategory _category;
+  late String _selectedProjectId;
   DateTime? _dueDate;
   TimeOfDay? _dueTime;
   DateTime? _reminderDate;
@@ -36,6 +37,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     _titleController = TextEditingController(text: widget.task.title);
     _priority = widget.task.priority;
     _category = widget.task.category;
+    _selectedProjectId = widget.task.projectId;
 
     final d = widget.task.dueDate;
     if (d != null) {
@@ -90,6 +92,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
             const SizedBox(height: 16),
             _buildTitleField(),
             const SizedBox(height: 16),
+            _buildProjectSection(theme),
+            const SizedBox(height: 16),
             _buildCategorySection(theme),
             const SizedBox(height: 16),
             _buildPrioritySection(theme),
@@ -117,6 +121,43 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
         labelText: 'Title',
         border: OutlineInputBorder(),
       ),
+    );
+  }
+
+  Widget _buildProjectSection(ThemeData theme) {
+    final projects = ref.watch(projectsProvider).projects;
+    if (projects.length <= 1) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Project',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        InputDecorator(
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          ),
+          child: DropdownButton<String>(
+            value: _selectedProjectId,
+            isExpanded: true,
+            underline: const SizedBox.shrink(),
+            items: projects
+                .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
+                .toList(),
+            onChanged: (id) {
+              if (id != null) setState(() => _selectedProjectId = id);
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -543,6 +584,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       dueDate: finalDueDate,
       reminderAt: finalReminderAt,
       subtasks: subtasks,
+      projectId: _selectedProjectId,
     );
 
     setState(() => _saving = true);

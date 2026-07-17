@@ -1,7 +1,9 @@
 abstract class AppConstants {
   static const String appName = 'AudioNotes';
   static const String dbName = 'audionotes.db';
-  static const int dbVersion = 3;
+  static const int dbVersion = 4;
+  static const String inboxProjectId = 'inbox';
+  static const String currentProjectPrefKey = 'current_project_id';
 
   // AI (pass via --dart-define=OPENAI_API_KEY=sk-... or --dart-define=ANTHROPIC_API_KEY=sk-ant-...)
   static const String openAiApiKey =

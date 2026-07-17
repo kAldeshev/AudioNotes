@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/task.dart';
 
@@ -50,6 +51,9 @@ class TasksState extends Equatable {
   final String? errorMessage;
   final TaskSort sort;
   final TaskFilter filter;
+  final String currentProjectId;
+  final Task? pendingTask;
+  final String? pendingProjectName;
 
   const TasksState({
     this.tasks = const [],
@@ -58,9 +62,11 @@ class TasksState extends Equatable {
     this.errorMessage,
     this.sort = TaskSort.newestFirst,
     this.filter = TaskFilter.all,
+    this.currentProjectId = AppConstants.inboxProjectId,
+    this.pendingTask,
+    this.pendingProjectName,
   });
 
-  // Sentinel so errorMessage can be explicitly set to null via copyWith(errorMessage: null).
   static const Object _keep = Object();
 
   TasksState copyWith({
@@ -70,6 +76,9 @@ class TasksState extends Equatable {
     Object? errorMessage = _keep,
     TaskSort? sort,
     TaskFilter? filter,
+    String? currentProjectId,
+    Object? pendingTask = _keep,
+    Object? pendingProjectName = _keep,
   }) =>
       TasksState(
         tasks: tasks ?? this.tasks,
@@ -79,9 +88,19 @@ class TasksState extends Equatable {
             identical(errorMessage, _keep) ? this.errorMessage : errorMessage as String?,
         sort: sort ?? this.sort,
         filter: filter ?? this.filter,
+        currentProjectId: currentProjectId ?? this.currentProjectId,
+        pendingTask:
+            identical(pendingTask, _keep) ? this.pendingTask : pendingTask as Task?,
+        pendingProjectName: identical(pendingProjectName, _keep)
+            ? this.pendingProjectName
+            : pendingProjectName as String?,
       );
 
-  List<Task> get displayedTasks => _applySort(_applyFilter(tasks));
+  List<Task> get displayedTasks =>
+      _applySort(_applyFilter(_tasksInCurrentProject));
+
+  List<Task> get _tasksInCurrentProject =>
+      tasks.where((t) => t.projectId == currentProjectId).toList();
 
   List<Task> _applyFilter(List<Task> all) {
     final now = DateTime.now();
@@ -127,8 +146,7 @@ class TasksState extends Equatable {
           return a.dueDate!.compareTo(b.dueDate!);
         });
       case TaskSort.priority:
-        result.sort(
-            (a, b) => b.priority.index.compareTo(a.priority.index));
+        result.sort((a, b) => b.priority.index.compareTo(a.priority.index));
       case TaskSort.alphabetical:
         result.sort(
             (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
@@ -137,6 +155,15 @@ class TasksState extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [tasks, isLoading, isAddingTask, errorMessage, sort, filter];
+  List<Object?> get props => [
+        tasks,
+        isLoading,
+        isAddingTask,
+        errorMessage,
+        sort,
+        filter,
+        currentProjectId,
+        pendingTask,
+        pendingProjectName,
+      ];
 }

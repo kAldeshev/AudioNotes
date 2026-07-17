@@ -2,8 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/constants/app_constants.dart';
+import '../../domain/entities/project.dart';
 import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
+import '../../domain/repositories/project_repository.dart';
 import '../../domain/services/reminder_service.dart';
 import '../../domain/services/task_understanding_service.dart';
 import '../../domain/usecases/add_task_usecase.dart';
@@ -22,6 +25,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
   final TaskUnderstandingService _understandingService;
   final ReminderService _reminderService;
   final SharedPreferences _prefs;
+  final ProjectRepository _projectRepository;
   final Uuid _uuid;
 
   TasksNotifier({
@@ -33,6 +37,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     required TaskUnderstandingService understandingService,
     required ReminderService reminderService,
     required SharedPreferences prefs,
+    required ProjectRepository projectRepository,
   })  : _getTasks = getTasks,
         _addTask = addTask,
         _toggleTask = toggleTask,
@@ -41,10 +46,13 @@ class TasksNotifier extends StateNotifier<TasksState> {
         _understandingService = understandingService,
         _reminderService = reminderService,
         _prefs = prefs,
+        _projectRepository = projectRepository,
         _uuid = const Uuid(),
         super(TasksState(
           sort: _loadSort(prefs),
           filter: _loadFilter(prefs),
+          currentProjectId: prefs.getString(AppConstants.currentProjectPrefKey) ??
+              AppConstants.inboxProjectId,
         )) {
     loadTasks();
   }
@@ -62,7 +70,11 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
   }
 
-  Future<void> addTask(String rawText, {DateTime? manualReminderAt}) async {
+  Future<void> addTask(
+    String rawText, {
+    DateTime? manualReminderAt,
+    String? projectIdOverride,
+  }) async {
     final trimmed = rawText.trim();
     if (trimmed.isEmpty) return;
 
@@ -80,6 +92,103 @@ class TasksNotifier extends StateNotifier<TasksState> {
 
     final reminderAt = manualReminderAt ?? understanding.reminderAt;
 
+    // Resolve project: override → AI match → current project
+    String resolvedProjectId = projectIdOverride ?? state.currentProjectId;
+
+    if (projectIdOverride == null && understanding.projectName != null) {
+      try {
+        final projects = await _projectRepository.getProjects();
+        Project? match;
+        for (final p in projects) {
+          if (p.name.toLowerCase() == understanding.projectName!.toLowerCase()) {
+            match = p;
+            break;
+          }
+        }
+        if (match != null) {
+          resolvedProjectId = match.id;
+        } else {
+          // Suspend: store pending task; screen will show create-project dialog
+          final pending = Task(
+            id: _uuid.v4(),
+            title: understanding.title,
+            isCompleted: false,
+            createdAt: DateTime.now(),
+            dueDate: understanding.dueDate,
+            priority: understanding.priority,
+            subtasks: understanding.subtasks
+                .map((s) => Subtask(id: _uuid.v4(), title: s.title))
+                .toList(),
+            category: understanding.category,
+            reminderAt: reminderAt,
+            projectId: state.currentProjectId,
+          );
+          state = state.copyWith(
+            pendingTask: pending,
+            pendingProjectName: understanding.projectName,
+            isAddingTask: false,
+          );
+          return;
+        }
+      } catch (_) {
+        // On error resolving projects, fall back to current project
+      }
+    }
+
+    await _createAndSaveTask(
+      understanding: understanding,
+      reminderAt: reminderAt,
+      projectId: resolvedProjectId,
+    );
+  }
+
+  Future<void> confirmPendingTaskCreateProject(
+    String projectName,
+    int color,
+  ) async {
+    final pending = state.pendingTask;
+    if (pending == null) return;
+
+    // Create the new project
+    final project = Project(
+      id: _uuid.v4(),
+      name: projectName.trim(),
+      createdAt: DateTime.now(),
+      color: color,
+    );
+    try {
+      await _projectRepository.addProject(project);
+    } catch (_) {
+      // Creation failed; save task to current project anyway
+    }
+
+    final task = pending.copyWith(projectId: project.id);
+    state = state.copyWith(
+      pendingTask: null,
+      pendingProjectName: null,
+    );
+
+    await _persistTask(task);
+  }
+
+  Future<void> dismissPendingTask() async {
+    final pending = state.pendingTask;
+    if (pending == null) return;
+
+    state = state.copyWith(
+      pendingTask: null,
+      pendingProjectName: null,
+    );
+
+    await _persistTask(pending);
+  }
+
+  // Shared helper: optimistic-add + persist + schedule reminder
+  Future<void> _createAndSaveTask({
+    required TaskUnderstanding understanding,
+    required DateTime? reminderAt,
+    required String projectId,
+  }) async {
     final task = Task(
       id: _uuid.v4(),
       title: understanding.title,
@@ -92,6 +201,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
           .toList(),
       category: understanding.category,
       reminderAt: reminderAt,
+      projectId: projectId,
     );
 
     state = state.copyWith(
@@ -99,6 +209,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
       isAddingTask: false,
     );
 
+    await _persistTask(task);
+  }
+
+  Future<void> _persistTask(Task task) async {
     try {
       await _addTask(task);
     } catch (_) {
@@ -110,9 +224,9 @@ class TasksNotifier extends StateNotifier<TasksState> {
       return;
     }
 
-    if (reminderAt != null) {
+    if (task.reminderAt != null) {
       try {
-        await _reminderService.schedule(task.id, task.title, reminderAt);
+        await _reminderService.schedule(task.id, task.title, task.reminderAt!);
       } catch (_) {
         state = state.copyWith(
           errorMessage: 'Task saved, but reminder failed. '
@@ -210,6 +324,15 @@ class TasksNotifier extends StateNotifier<TasksState> {
       state = prev;
       state = state.copyWith(errorMessage: 'Could not update subtask.');
     }
+  }
+
+  void setCurrentProject(String id) {
+    _prefs.setString(AppConstants.currentProjectPrefKey, id);
+    state = state.copyWith(
+      currentProjectId: id,
+      pendingTask: null,
+      pendingProjectName: null,
+    );
   }
 
   void setSort(TaskSort sort) {

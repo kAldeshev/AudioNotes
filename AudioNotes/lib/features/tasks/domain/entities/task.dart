@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import 'priority.dart';
 import 'subtask.dart';
 import 'task_category.dart';
@@ -14,6 +15,7 @@ class Task extends Equatable {
   final List<Subtask> subtasks;
   final TaskCategory category;
   final DateTime? reminderAt;
+  final String projectId;
 
   const Task({
     required this.id,
@@ -25,6 +27,7 @@ class Task extends Equatable {
     this.subtasks = const [],
     this.category = TaskCategory.other,
     this.reminderAt,
+    this.projectId = AppConstants.inboxProjectId,
   });
 
   // Sentinel: distinguishes "not passed" from "explicitly null" for nullable fields.
@@ -40,6 +43,7 @@ class Task extends Equatable {
     List<Subtask>? subtasks,
     TaskCategory? category,
     Object? reminderAt = _keep,
+    String? projectId,
   }) =>
       Task(
         id: id ?? this.id,
@@ -52,6 +56,7 @@ class Task extends Equatable {
         category: category ?? this.category,
         reminderAt:
             identical(reminderAt, _keep) ? this.reminderAt : reminderAt as DateTime?,
+        projectId: projectId ?? this.projectId,
       );
 
   @override
@@ -65,9 +70,10 @@ class Task extends Equatable {
         subtasks,
         category,
         reminderAt,
+        projectId,
       ];
 
   @override
   String toString() =>
-      'Task(id: $id, title: $title, priority: ${priority.name}, category: ${category.name})';
+      'Task(id: $id, title: $title, priority: ${priority.name}, category: ${category.name}, projectId: $projectId)';
 }

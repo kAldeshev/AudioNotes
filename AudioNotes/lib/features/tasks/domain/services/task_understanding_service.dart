@@ -13,6 +13,7 @@ class TaskUnderstanding {
   final List<SubtaskDraft> subtasks;
   final TaskCategory category;
   final DateTime? reminderAt;
+  final String? projectName;
 
   const TaskUnderstanding({
     required this.title,
@@ -21,6 +22,7 @@ class TaskUnderstanding {
     this.subtasks = const [],
     this.category = TaskCategory.other,
     this.reminderAt,
+    this.projectName,
   });
 }
 

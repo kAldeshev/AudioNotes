@@ -2,6 +2,7 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../models/project_model.dart';
 import '../models/task_model.dart';
 
 abstract class TaskLocalDatasource {
@@ -28,6 +29,13 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
       version: AppConstants.dbVersion,
       onCreate: (db, version) async {
         await db.execute(TaskModel.createTableSQL);
+        await db.execute(ProjectModel.createTableSQL);
+        await db.insert(ProjectModel.tableName, {
+          'id': AppConstants.inboxProjectId,
+          'name': 'Inbox',
+          'created_at': 0,
+          'color': 0,
+        });
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -43,6 +51,17 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
               "ALTER TABLE ${TaskModel.tableName} ADD COLUMN category TEXT NOT NULL DEFAULT 'other'");
           await db.execute(
               'ALTER TABLE ${TaskModel.tableName} ADD COLUMN reminder_at INTEGER');
+        }
+        if (oldVersion < 4) {
+          await db.execute(ProjectModel.createTableSQL);
+          await db.insert(ProjectModel.tableName, {
+            'id': AppConstants.inboxProjectId,
+            'name': 'Inbox',
+            'created_at': 0,
+            'color': 0,
+          });
+          await db.execute(
+              "ALTER TABLE ${TaskModel.tableName} ADD COLUMN project_id TEXT NOT NULL DEFAULT '${AppConstants.inboxProjectId}'");
         }
       },
     );

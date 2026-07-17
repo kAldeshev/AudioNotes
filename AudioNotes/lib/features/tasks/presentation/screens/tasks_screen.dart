@@ -10,6 +10,7 @@ import '../state/tasks_state.dart';
 import '../widgets/add_task_sheet.dart';
 import '../widgets/edit_task_sheet.dart';
 import '../widgets/empty_tasks_widget.dart';
+import '../widgets/project_selector_sheet.dart';
 import '../widgets/sort_filter_bar.dart';
 import '../widgets/task_list_item.dart';
 import '../widgets/voice_overlay.dart';
@@ -41,6 +42,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           ),
         );
       }
+
+      // AI detected an unknown project name — show create dialog
+      if (next.pendingProjectName != null &&
+          next.pendingProjectName != prev?.pendingProjectName &&
+          mounted) {
+        _showPendingProjectDialog(next.pendingProjectName!);
+      }
     });
 
     return Scaffold(
@@ -55,14 +63,39 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 
   PreferredSizeWidget _buildAppBar(ThemeData theme, TasksState state) {
-    final completed = state.tasks.where((t) => t.isCompleted).length;
-    final total = state.tasks.length;
+    final projects = ref.watch(projectsProvider).projects;
+    final currentProject = projects.isEmpty
+        ? null
+        : projects.where((p) => p.id == state.currentProjectId).firstOrNull ??
+            projects.first;
+
+    final completed =
+        state.tasks.where((t) => t.isCompleted && t.projectId == state.currentProjectId).length;
+    final total =
+        state.tasks.where((t) => t.projectId == state.currentProjectId).length;
 
     return AppBar(
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('AudioNotes'),
+          GestureDetector(
+            onTap: () => _openProjectSelector(context),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  currentProject?.name ?? 'AudioNotes',
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.expand_more_rounded,
+                  size: 20,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                ),
+              ],
+            ),
+          ),
           if (total > 0)
             Text(
               '$completed / $total completed',
@@ -93,8 +126,19 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    final currentProjectTasks =
+        state.tasks.where((t) => t.projectId == state.currentProjectId).toList();
+
+    // Truly empty (no tasks at all)
     if (state.tasks.isEmpty) {
       return const EmptyTasksWidget();
+    }
+
+    // No tasks in this project
+    if (currentProjectTasks.isEmpty) {
+      return _EmptyProjectWidget(
+        onAddTask: () => _openManualInput(context),
+      );
     }
 
     final displayed = state.displayedTasks;
@@ -130,6 +174,19 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     );
   }
 
+  void _openProjectSelector(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => const ProjectSelectorSheet(),
+    );
+  }
+
   void _openVoiceInput(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
@@ -159,6 +216,39 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (_) => const AddTaskSheet(),
+    );
+  }
+
+  Future<void> _showPendingProjectDialog(String projectName) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New project detected'),
+        content: Text('Add «$projectName» as a new project?'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ref.read(tasksProvider.notifier).dismissPendingTask();
+            },
+            child: const Text('Use current'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ref.read(tasksProvider.notifier).confirmPendingTaskCreateProject(
+                    projectName,
+                    0,
+                  );
+              // Reload projects list so new project appears
+              ref.read(projectsProvider.notifier).loadProjects();
+            },
+            child: Text('Create «$projectName»'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -205,6 +295,43 @@ class _TaskList extends ConsumerWidget {
         );
       },
     );
+  }
+}
+
+class _EmptyProjectWidget extends StatelessWidget {
+  final VoidCallback onAddTask;
+
+  const _EmptyProjectWidget({required this.onAddTask});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.folder_open_rounded,
+            size: 64,
+            color: theme.colorScheme.outline.withValues(alpha: 0.4),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'No tasks in this project',
+            style: GoogleFonts.inter(
+              fontSize: 16,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            ),
+          ),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: onAddTask,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Add task'),
+          ),
+        ],
+      ),
+    ).animate().fadeIn(duration: 300.ms);
   }
 }
 

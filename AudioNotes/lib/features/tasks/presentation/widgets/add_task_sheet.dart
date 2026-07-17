@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/utils/date_formatter.dart';
+import '../../domain/entities/project.dart';
 import '../providers/providers.dart';
 
 class AddTaskSheet extends ConsumerStatefulWidget {
@@ -16,6 +17,7 @@ class _AddTaskSheetState extends ConsumerState<AddTaskSheet> {
   final _titleController = TextEditingController();
   DateTime? _reminderDate;
   TimeOfDay? _reminderTime;
+  String? _selectedProjectId;
 
   @override
   void dispose() {
@@ -26,6 +28,9 @@ class _AddTaskSheetState extends ConsumerState<AddTaskSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final projects = ref.watch(projectsProvider).projects;
+    _selectedProjectId ??= ref.read(tasksProvider).currentProjectId;
+
     return Padding(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -53,6 +58,10 @@ class _AddTaskSheetState extends ConsumerState<AddTaskSheet> {
               onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: 16),
+            if (projects.length > 1) ...[
+              _buildProjectSection(theme, projects),
+              const SizedBox(height: 16),
+            ],
             _buildReminderSection(theme),
             const SizedBox(height: 24),
             Row(
@@ -72,6 +81,41 @@ class _AddTaskSheetState extends ConsumerState<AddTaskSheet> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildProjectSection(ThemeData theme, List<Project> projects) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Project',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        InputDecorator(
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          ),
+          child: DropdownButton<String>(
+            value: _selectedProjectId,
+            isExpanded: true,
+            underline: const SizedBox.shrink(),
+            items: projects
+                .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
+                .toList(),
+            onChanged: (id) {
+              if (id != null) setState(() => _selectedProjectId = id);
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -182,7 +226,11 @@ class _AddTaskSheetState extends ConsumerState<AddTaskSheet> {
   void _submit() {
     final text = _titleController.text.trim();
     if (text.isEmpty) return;
-    ref.read(tasksProvider.notifier).addTask(text, manualReminderAt: _manualReminderAt);
+    ref.read(tasksProvider.notifier).addTask(
+          text,
+          manualReminderAt: _manualReminderAt,
+          projectIdOverride: _selectedProjectId,
+        );
     Navigator.pop(context);
   }
 }

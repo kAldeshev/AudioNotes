@@ -54,6 +54,8 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
       final reminderAt = _parseReminder(map['reminderDate'], map['reminderTime']);
       final dueDate = _parseDueDate(map['dueDate']) ?? reminderAt;
 
+      final projectName = (map['projectName'] as String?)?.trim();
+
       return TaskUnderstanding(
         title: title,
         category: TaskCategory.fromString(map['category'] as String?),
@@ -61,6 +63,7 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
         dueDate: dueDate,
         reminderAt: reminderAt,
         subtasks: _parseSubtasks(map['subtasks']),
+        projectName: (projectName?.isEmpty ?? true) ? null : projectName,
       );
     } catch (_) {
       return TaskUnderstanding(title: fallbackTitle);
@@ -117,7 +120,8 @@ JSON schema (return exactly this structure):
   "dueDate": null | "YYYY-MM-DDTHH:mm:ss",
   "reminderDate": null | "YYYY-MM-DD",
   "reminderTime": null | "HH:mm",
-  "subtasks": [] | [{"title": "item"}]
+  "subtasks": [] | [{"title": "item"}],
+  "projectName": null | "string"
 }
 
 Rules:
@@ -127,6 +131,7 @@ Rules:
 - dueDate: compute from current date. No time → T00:00:00. No date → null.
 - reminderDate + reminderTime: extract when/if input mentions a specific time to act (e.g. "tomorrow at 10", "on Friday"). Compute from current date. No time given → reminderTime null. No date → both null.
 - subtasks: if input is a list (buy milk, eggs) set title to the action and list each as subtask.
+- projectName: if user explicitly names a project or list (e.g. "add to Work", "in Home project", "добавить в Работу"), extract that name; otherwise null.
 - Return ONLY the raw JSON, no markdown fences, no extra text.
 ''';
   }
