@@ -10,6 +10,7 @@ import '../../../../core/calendar/presentation/providers/calendar_providers.dart
 import '../../../../core/constants/app_constants.dart';
 import '../../../../features/calendar/presentation/screens/calendar_screen.dart';
 import '../../../../features/settings/presentation/screens/settings_screen.dart';
+import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../domain/entities/task.dart';
 import '../providers/providers.dart';
 import '../state/tasks_state.dart';
@@ -46,6 +47,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(tasksProvider.notifier).triggerCalendarSync();
+      ref.read(backupProvider.notifier).maybeAutoBackup();
     }
   }
 

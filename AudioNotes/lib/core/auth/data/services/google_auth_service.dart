@@ -105,4 +105,13 @@ class GoogleAuthService implements AuthenticationService {
       return false;
     }
   }
+
+  Future<bool> requestDriveScope() async {
+    try {
+      if (_googleSignIn.currentUser == null) return false;
+      return await _googleSignIn.requestScopes([AppConstants.driveScope]);
+    } catch (_) {
+      return false;
+    }
+  }
 }

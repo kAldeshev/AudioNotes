@@ -32,6 +32,25 @@ abstract class AppConstants {
   static const Duration pauseTimeout = Duration(seconds: 3);
   static const String defaultLocale = 'ru_RU';
 
+  // Google Drive backup
+  static const String driveScope = 'https://www.googleapis.com/auth/drive.file';
+  static const String driveFolderRoot = 'VoiceToDo';
+  static const String driveFolderBackups = 'Backups';
+  static const String driveFolderExports = 'Exports';
+  static const String driveFolderLogs = 'Logs';
+  static const int backupRetentionCount = 30;
+
+  // Backup SharedPreferences keys
+  static const String backupEnabledKey = 'backup_enabled';
+  static const String backupFrequencyKey = 'backup_frequency';
+  static const String backupEncryptionEnabledKey = 'backup_encryption_enabled';
+  static const String backupDriveAuthorizedKey = 'backup_drive_authorized';
+  static const String lastBackupTimeKey = 'last_backup_time';
+  static const String lastDataHashKey = 'last_data_hash';
+  static const String driveRootFolderIdKey = 'drive_root_folder_id';
+  static const String driveBackupsFolderIdKey = 'drive_backups_folder_id';
+  static const String driveExportsFolderIdKey = 'drive_exports_folder_id';
+
   // UI
   static const double fabSize = 72.0;
   static const Duration animationFast = Duration(milliseconds: 200);

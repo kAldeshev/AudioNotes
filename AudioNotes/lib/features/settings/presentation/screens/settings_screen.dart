@@ -9,6 +9,9 @@ import '../../../../core/auth/presentation/state/auth_state.dart';
 import '../../../../core/calendar/domain/entities/sync_mode.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/calendar/presentation/state/calendar_settings_state.dart';
+import '../../../backup/presentation/providers/backup_providers.dart';
+import '../../../backup/presentation/screens/backup_screen.dart';
+import '../../../backup/presentation/state/backup_state.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -20,6 +23,7 @@ class SettingsScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final language = ref.watch(languageProvider);
     final calendarSettings = ref.watch(calendarSettingsProvider);
+    final backupState = ref.watch(backupProvider);
 
     ref.listen<AuthState>(authStateProvider, (_, next) {
       if (next.errorMessage != null) {
@@ -45,6 +49,15 @@ class SettingsScreen extends ConsumerWidget {
       }
     });
 
+    ref.listen<BackupState>(backupProvider, (_, next) {
+      if (next.errorMessage != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(next.errorMessage!)),
+        );
+        ref.read(backupProvider.notifier).clearMessages();
+      }
+    });
+
     return Scaffold(
       appBar: AppBar(
         title: Text('Settings', style: theme.textTheme.titleLarge),
@@ -64,6 +77,9 @@ class SettingsScreen extends ConsumerWidget {
             const Divider(height: 32),
             _buildSectionHeader(theme, 'Calendar Sync'),
             _buildCalendarSection(context, ref, calendarSettings, theme),
+            const Divider(height: 32),
+            _buildSectionHeader(theme, 'Backup & Restore'),
+            _buildBackupSection(context, backupState, theme),
           ],
           const Divider(height: 32),
           _buildSectionHeader(theme, 'About'),
@@ -323,6 +339,34 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildBackupSection(
+    BuildContext context,
+    BackupState backupState,
+    ThemeData theme,
+  ) {
+    final lastBackup = backupState.settings.lastBackupAt;
+    final subtitle = lastBackup != null
+        ? 'Last backup: ${lastBackup.year}-${lastBackup.month.toString().padLeft(2, '0')}-${lastBackup.day.toString().padLeft(2, '0')}'
+        : 'No backups yet';
+
+    return ListTile(
+      leading: const Icon(Icons.backup_outlined),
+      title: Text('Backup & Restore', style: GoogleFonts.inter()),
+      subtitle: Text(
+        subtitle,
+        style: GoogleFonts.inter(
+          fontSize: 12,
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
+      ),
     );
   }
 

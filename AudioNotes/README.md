@@ -13,6 +13,8 @@ A voice-first Android task manager. Dictate tasks, organise by project, and let 
 - **Edit & delete** — full task editing with subtasks, due dates, and priority
 - **Offline-first** — all data stored locally in SQLite; no account required
 - **Google Sign-In** — optional authentication foundation for future cloud features
+- **Backup & Restore** — encrypted Google Drive backups with Replace/Merge restore strategies
+- **Export** — share tasks as JSON, CSV, or PDF; import JSON/CSV files
 - **Theme** — System / Light / Dark with persistence
 - **Language** — preference stored; full localisation in a future release
 
@@ -124,11 +126,40 @@ The following abstractions are in place for future cloud features:
 | `CloudRepository` | `core/cloud/domain/repositories/` | Future: sync, backup, sharing |
 
 Planned future features:
-- **Google Calendar integration** — voice tasks with due dates sync to Calendar
-- **Google Drive backup** — encrypted local DB backup
 - **Shared projects** — collaborate on task lists via Google account
 - **Multi-device sync** — Firestore real-time sync
 - **Push notifications** — FCM task reminders
+
+---
+
+## Backup & Restore
+
+AudioNotes can back up all tasks and projects to a dedicated `VoiceToDo/Backups` folder in the signed-in user's Google Drive.
+
+### Features
+
+| Feature | Detail |
+|---|---|
+| Automatic backup | Daily / Weekly / Monthly — triggered silently on app resume |
+| Manual backup | "Backup Now" button in Settings → Backup & Restore |
+| Encryption | AES-256-CBC with PBKDF2 key derivation; password never stored |
+| Deduplication | SHA-256 hash check — skips upload if data is unchanged |
+| Retention | Keeps the last 30 backups; older ones are deleted automatically |
+| Restore strategies | **Replace** (full overwrite) or **Merge** (add newer, keep existing) |
+| Calendar preservation | Merge restore preserves local `calendarEventId` when available |
+
+### Export
+
+From Settings → Backup & Restore → Export:
+
+- **JSON** — full machine-readable export of all tasks and projects
+- **CSV** — spreadsheet-compatible with columns: ID, Title, Completed, Priority, Category, Project, Due Date, Created At
+- **PDF** — formatted report grouped by project, shareable via any app
+
+### Import
+
+Accepts `.json`, `.csv`, and `.gz` (encrypted or plain) backup files.  
+A preview screen shows new/updated/skipped counts before any data is changed.
 
 ---
 
@@ -147,8 +178,9 @@ lib/
 │
 ├── features/
 │   ├── tasks/         # Voice + manual task management (domain → data → presentation)
+│   ├── backup/        # Backup, restore, export, and import (Drive + local files)
 │   ├── welcome/       # First-launch onboarding screen
-│   └── settings/      # Account, theme, language, about
+│   └── settings/      # Account, theme, language, backup, about
 │
 ├── app.dart           # MaterialApp + reactive routing
 └── main.dart          # Initialisation (timezone, notifications, prefs)
@@ -171,6 +203,12 @@ Dependency rule: `presentation` → `domain` ← `data`
 | Preferences | `shared_preferences ^2.3` | Settings persistence |
 | App info | `package_info_plus ^8.3` | Version string |
 | Animations | `flutter_animate ^4.5` | Declarative animations |
+| Drive | `googleapis ^14` | Google Drive API v3 |
+| Encryption | `encrypt ^5.0` | AES-256-CBC backup encryption |
+| PDF | `pdf ^3.11` | PDF export |
+| File picker | `file_picker ^8.1` | Import file selection |
+| Share | `share_plus ^10.1` | Export sharing |
+| Crypto | `crypto ^3.0` | SHA-256 checksums + PBKDF2 |
 
 ---
 
