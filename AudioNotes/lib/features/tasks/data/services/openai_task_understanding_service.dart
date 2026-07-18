@@ -11,14 +11,17 @@ import '../../domain/entities/task_category.dart';
 import '../../domain/services/task_understanding_service.dart';
 
 class OpenAITaskUnderstandingService implements TaskUnderstandingService {
-  const OpenAITaskUnderstandingService();
+  const OpenAITaskUnderstandingService(
+      {this.apiKey = AppConstants.openAiApiKey});
+
+  final String apiKey;
 
   @override
   Future<TaskUnderstanding> understand(String text, DateTime now) async {
     final response = await http.post(
       Uri.parse('https://api.openai.com/v1/chat/completions'),
       headers: {
-        'Authorization': 'Bearer ${AppConstants.openAiApiKey}',
+        'Authorization': 'Bearer $apiKey',
         'Content-Type': 'application/json',
       },
       body: jsonEncode({

@@ -112,11 +112,26 @@ final deleteProjectUseCaseProvider = Provider<DeleteProjectUseCase>((ref) {
 
 final taskUnderstandingServiceProvider =
     Provider<TaskUnderstandingService>((ref) {
-  if (AppConstants.openAiApiKey.isNotEmpty) {
-    return const OpenAITaskUnderstandingService();
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final keyOverride = prefs.getString(AppConstants.aiApiKeyOverrideKey) ?? '';
+  final providerName =
+      prefs.getString(AppConstants.aiProviderTypeKey) ?? 'openai';
+  final isAnthropic = providerName == 'anthropic';
+
+  // Runtime key from Settings wins over compile-time --dart-define key.
+  final openAiKey =
+      (!isAnthropic && keyOverride.isNotEmpty) ? keyOverride : AppConstants.openAiApiKey;
+  final anthropicKey =
+      (isAnthropic && keyOverride.isNotEmpty) ? keyOverride : AppConstants.anthropicApiKey;
+
+  if (isAnthropic && anthropicKey.isNotEmpty) {
+    return ClaudeTaskUnderstandingService(apiKey: anthropicKey);
   }
-  if (AppConstants.anthropicApiKey.isNotEmpty) {
-    return const ClaudeTaskUnderstandingService();
+  if (openAiKey.isNotEmpty) {
+    return OpenAITaskUnderstandingService(apiKey: openAiKey);
+  }
+  if (anthropicKey.isNotEmpty) {
+    return ClaudeTaskUnderstandingService(apiKey: anthropicKey);
   }
   return const FallbackTaskUnderstandingService();
 });

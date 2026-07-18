@@ -11,14 +11,17 @@ import '../../domain/entities/task_category.dart';
 import '../../domain/services/task_understanding_service.dart';
 
 class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
-  const ClaudeTaskUnderstandingService();
+  const ClaudeTaskUnderstandingService(
+      {this.apiKey = AppConstants.anthropicApiKey});
+
+  final String apiKey;
 
   @override
   Future<TaskUnderstanding> understand(String text, DateTime now) async {
     final response = await http.post(
       Uri.parse('https://api.anthropic.com/v1/messages'),
       headers: {
-        'x-api-key': AppConstants.anthropicApiKey,
+        'x-api-key': apiKey,
         'anthropic-version': '2023-06-01',
         'content-type': 'application/json',
       },
