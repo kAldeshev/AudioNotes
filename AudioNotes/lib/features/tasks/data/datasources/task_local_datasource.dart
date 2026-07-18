@@ -103,6 +103,17 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
           await db.execute(
               'ALTER TABLE ${TaskModel.tableName} ADD COLUMN is_occurrence INTEGER NOT NULL DEFAULT 0');
         }
+        if (oldVersion < 7) {
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS ai_conversations (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              messages TEXT NOT NULL DEFAULT '[]',
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+        }
       },
     );
   }

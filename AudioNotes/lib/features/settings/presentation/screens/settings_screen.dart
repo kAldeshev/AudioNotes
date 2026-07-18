@@ -9,6 +9,9 @@ import '../../../../core/auth/presentation/state/auth_state.dart';
 import '../../../../core/calendar/domain/entities/sync_mode.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/calendar/presentation/state/calendar_settings_state.dart';
+import '../../../ai_insights/domain/entities/ai_settings.dart';
+import '../../../ai_insights/presentation/providers/ai_insights_providers.dart';
+import '../../../ai_insights/presentation/screens/ai_history_screen.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../../backup/presentation/screens/backup_screen.dart';
 import '../../../backup/presentation/state/backup_state.dart';
@@ -81,6 +84,9 @@ class SettingsScreen extends ConsumerWidget {
             _buildSectionHeader(theme, 'Backup & Restore'),
             _buildBackupSection(context, backupState, theme),
           ],
+          const Divider(height: 32),
+          _buildSectionHeader(theme, 'AI Insights'),
+          const _AIInsightsSection(),
           const Divider(height: 32),
           _buildSectionHeader(theme, 'About'),
           _buildAboutSection(context, ref, theme),
@@ -406,4 +412,178 @@ class SettingsScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+// ─── AI Insights settings section ────────────────────────────────────────────
+
+class _AIInsightsSection extends ConsumerStatefulWidget {
+  const _AIInsightsSection();
+
+  @override
+  ConsumerState<_AIInsightsSection> createState() => _AIInsightsSectionState();
+}
+
+class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
+  late TextEditingController _keyController;
+  bool _obscureKey = true;
+
+  static const _openAiModels = ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo'];
+  static const _anthropicModels = [
+    'claude-haiku-4-5-20251001',
+    'claude-sonnet-5',
+  ];
+  static const _mockModels = ['mock'];
+
+  List<String> _modelsFor(AIProviderType type) => switch (type) {
+        AIProviderType.openai => _openAiModels,
+        AIProviderType.anthropic => _anthropicModels,
+        AIProviderType.mock => _mockModels,
+      };
+
+  @override
+  void initState() {
+    super.initState();
+    final key = ref.read(aiSettingsProvider).apiKeyOverride ?? '';
+    _keyController = TextEditingController(text: key);
+  }
+
+  @override
+  void dispose() {
+    _keyController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = ref.watch(aiSettingsProvider);
+    final theme = Theme.of(context);
+    final models = _modelsFor(settings.providerType);
+    final safeModel =
+        models.contains(settings.model) ? settings.model : models.first;
+
+    return Column(
+      children: [
+        SwitchListTile(
+          title: const Text('Enable AI Insights'),
+          subtitle: const Text('Ask questions about your tasks'),
+          value: settings.isEnabled,
+          onChanged: (v) => _update(settings.copyWith(isEnabled: v)),
+        ),
+        ListTile(
+          title: const Text('Provider'),
+          trailing: DropdownButton<AIProviderType>(
+            value: settings.providerType,
+            underline: const SizedBox.shrink(),
+            items: AIProviderType.values
+                .map((t) => DropdownMenuItem(
+                      value: t,
+                      child: Text(_providerLabel(t)),
+                    ))
+                .toList(),
+            onChanged: (t) {
+              if (t == null) return;
+              final newModels = _modelsFor(t);
+              _update(settings.copyWith(
+                providerType: t,
+                model: newModels.first,
+              ));
+            },
+          ),
+        ),
+        ListTile(
+          title: const Text('Model'),
+          trailing: DropdownButton<String>(
+            value: safeModel,
+            underline: const SizedBox.shrink(),
+            items: models
+                .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                .toList(),
+            onChanged: (m) {
+              if (m != null) _update(settings.copyWith(model: m));
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: TextField(
+            controller: _keyController,
+            obscureText: _obscureKey,
+            decoration: InputDecoration(
+              labelText: 'API key override (optional)',
+              helperText: 'Leave empty to use the --dart-define key',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                icon: Icon(_obscureKey
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined),
+                onPressed: () => setState(() => _obscureKey = !_obscureKey),
+              ),
+            ),
+            onChanged: (v) => _update(settings.copyWith(apiKeyOverride: v)),
+          ),
+        ),
+        const SizedBox(height: 4),
+        SwitchListTile(
+          title: const Text('Save conversation history'),
+          value: settings.historyEnabled,
+          onChanged: (v) => _update(settings.copyWith(historyEnabled: v)),
+        ),
+        if (settings.historyEnabled) ...[
+          ListTile(
+            leading: const Icon(Icons.history_outlined),
+            title: const Text('View history'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const AIHistoryScreen(),
+              ),
+            ),
+          ),
+          ListTile(
+            leading: Icon(Icons.delete_sweep_outlined,
+                color: theme.colorScheme.error),
+            title: Text('Clear all history',
+                style: TextStyle(color: theme.colorScheme.error)),
+            onTap: () => _confirmClearHistory(context),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _confirmClearHistory(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Clear all AI history?'),
+        content:
+            const Text('This will permanently delete all saved conversations.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(aiConversationRepositoryProvider).deleteAll();
+      ref.invalidate(aiConversationsProvider);
+    }
+  }
+
+  void _update(AISettings updated) {
+    ref.read(aiSettingsProvider.notifier).update(updated);
+  }
+
+  String _providerLabel(AIProviderType type) => switch (type) {
+        AIProviderType.openai => 'OpenAI',
+        AIProviderType.anthropic => 'Anthropic',
+        AIProviderType.mock => 'Mock (offline)',
+      };
 }

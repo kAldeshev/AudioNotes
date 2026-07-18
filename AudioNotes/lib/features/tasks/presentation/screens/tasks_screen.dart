@@ -10,6 +10,7 @@ import '../../../../core/calendar/presentation/providers/calendar_providers.dart
 import '../../../../core/constants/app_constants.dart';
 import '../../../../features/calendar/presentation/screens/calendar_screen.dart';
 import '../../../../features/settings/presentation/screens/settings_screen.dart';
+import '../../../ai_insights/presentation/screens/ai_insights_screen.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../domain/entities/task.dart';
 import '../providers/providers.dart';
@@ -161,6 +162,16 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             context,
             MaterialPageRoute<void>(
               builder: (_) => const CalendarScreen(),
+            ),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.auto_awesome_outlined),
+          tooltip: 'AI Insights',
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const AIInsightsScreen(),
             ),
           ),
         ),

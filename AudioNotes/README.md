@@ -15,6 +15,7 @@ A voice-first Android task manager. Dictate tasks, organise by project, and let 
 - **Google Sign-In** — optional authentication foundation for future cloud features
 - **Backup & Restore** — encrypted Google Drive backups with Replace/Merge restore strategies
 - **Export** — share tasks as JSON, CSV, or PDF; import JSON/CSV files
+- **AI Insights** — ask natural-language questions about your tasks; works with OpenAI, Anthropic, or offline mock
 - **Theme** — System / Light / Dark with persistence
 - **Language** — preference stored; full localisation in a future release
 
@@ -47,6 +48,31 @@ flutter run --dart-define=ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 > **Security:** API keys are passed at build time only and never stored in source files or git-tracked files.
+
+---
+
+## AI Insights
+
+Tap the sparkle icon (✨) in the AppBar to open the AI Insights chat. Ask questions about your tasks in plain language:
+
+- "What tasks are due today?"
+- "Do I have any overdue items?"
+- "What are my high-priority tasks this week?"
+- "Give me a summary of everything"
+
+### Privacy
+
+The AI only receives task titles, project names, priorities, categories, due dates, and completion status — never IDs, OAuth tokens, calendar sync state, or any app internals.
+
+### Providers
+
+| Provider | Model | How to enable |
+|---|---|---|
+| OpenAI (default) | `gpt-4o-mini` | `--dart-define=OPENAI_API_KEY=sk-...` |
+| Anthropic | `claude-haiku-4-5-20251001` | `--dart-define=ANTHROPIC_API_KEY=sk-ant-...` |
+| Mock (offline) | — | Select in Settings → AI Insights |
+
+Switch provider, model, and API key override in **Settings → AI Insights**. Conversation history is saved locally (SQLite) and can be cleared at any time.
 
 ---
 
@@ -179,8 +205,9 @@ lib/
 ├── features/
 │   ├── tasks/         # Voice + manual task management (domain → data → presentation)
 │   ├── backup/        # Backup, restore, export, and import (Drive + local files)
+│   ├── ai_insights/   # AI chat — domain/data/presentation (OpenAI / Anthropic / mock)
 │   ├── welcome/       # First-launch onboarding screen
-│   └── settings/      # Account, theme, language, backup, about
+│   └── settings/      # Account, theme, language, backup, AI, about
 │
 ├── app.dart           # MaterialApp + reactive routing
 └── main.dart          # Initialisation (timezone, notifications, prefs)

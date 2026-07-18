@@ -1,7 +1,7 @@
 abstract class AppConstants {
   static const String appName = 'AudioNotes';
   static const String dbName = 'audionotes.db';
-  static const int dbVersion = 6;
+  static const int dbVersion = 7;
   static const String inboxProjectId = 'inbox';
   static const String currentProjectPrefKey = 'current_project_id';
 
@@ -50,6 +50,13 @@ abstract class AppConstants {
   static const String driveRootFolderIdKey = 'drive_root_folder_id';
   static const String driveBackupsFolderIdKey = 'drive_backups_folder_id';
   static const String driveExportsFolderIdKey = 'drive_exports_folder_id';
+
+  // AI Insights SharedPreferences keys
+  static const String aiEnabledKey = 'ai_insights_enabled';
+  static const String aiProviderTypeKey = 'ai_provider_type';
+  static const String aiModelKey = 'ai_model';
+  static const String aiHistoryEnabledKey = 'ai_history_enabled';
+  static const String aiApiKeyOverrideKey = 'ai_api_key_override';
 
   // UI
   static const double fabSize = 72.0;
