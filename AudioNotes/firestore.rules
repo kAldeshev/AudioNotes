@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Users ──────────────────────────────────────────────────────────────────
+    // Any authenticated user can read any user document (needed for email lookup).
+    // Only the owner can write their own document.
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // ── Shared projects ────────────────────────────────────────────────────────
+    match /shared_projects/{pid} {
+      // Any member can read and update project metadata (tasks, name, color).
+      allow read, update: if request.auth != null
+                          && request.auth.uid in resource.data.memberIds;
+
+      // Any authenticated user can create a shared project (owner bootstraps it).
+      allow create: if request.auth != null;
+
+      // Only the owner can delete (stop sharing).
+      allow delete: if request.auth != null
+                    && request.auth.uid == resource.data.ownerId;
+
+      // ── Tasks subcollection ──────────────────────────────────────────────────
+      match /tasks/{tid} {
+        allow read, write: if request.auth != null
+          && request.auth.uid in get(
+               /databases/$(database)/documents/shared_projects/$(pid)
+             ).data.memberIds;
+      }
+    }
+
+    // ── Invitations ────────────────────────────────────────────────────────────
+    match /invitations/{iid} {
+      // Owner or invitee can read.
+      allow read: if request.auth != null && (
+        request.auth.uid == resource.data.ownerId ||
+        request.auth.token.email == resource.data.inviteeEmail
+      );
+
+      // Only the owner (project sharer) can create invitations.
+      allow create: if request.auth != null
+                    && request.auth.uid == request.resource.data.ownerId;
+
+      // Owner or invitee can update (accept/decline/cancel).
+      allow update: if request.auth != null && (
+        request.auth.uid == resource.data.ownerId ||
+        request.auth.token.email == resource.data.inviteeEmail
+      );
+    }
+  }
+}

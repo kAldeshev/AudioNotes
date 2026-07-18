@@ -12,6 +12,7 @@ import '../../../../core/recurrence/domain/entities/recurrence_edit_scope.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
 import '../../../../core/recurrence/domain/services/occurrence_generator.dart';
 import '../../../../core/recurrence/domain/services/rrule_generator.dart';
+import '../../../shared_projects/domain/repositories/shared_project_repository.dart';
 import '../../domain/entities/project.dart';
 import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
@@ -38,6 +39,11 @@ class TasksNotifier extends StateNotifier<TasksState> {
   final OccurrenceGenerator? _occurrenceGenerator;
   final Uuid _uuid;
 
+  // Shared project sync — all nullable; Firestore not required for local operation.
+  final SharedProjectRepository? _sharedRepo;
+  final String? Function()? _getFirebaseUid;
+  final Set<String> Function()? _getSharedProjectIds;
+
   TasksNotifier({
     required GetTasksUseCase getTasks,
     required AddTaskUseCase addTask,
@@ -50,6 +56,9 @@ class TasksNotifier extends StateNotifier<TasksState> {
     CalendarSyncService? calendarSync,
     RRuleGenerator? rruleGenerator,
     OccurrenceGenerator? occurrenceGenerator,
+    SharedProjectRepository? sharedRepo,
+    String? Function()? getFirebaseUid,
+    Set<String> Function()? getSharedProjectIds,
   })  : _getTasks = getTasks,
         _addTask = addTask,
         _deleteTask = deleteTask,
@@ -61,6 +70,9 @@ class TasksNotifier extends StateNotifier<TasksState> {
         _calendarSync = calendarSync,
         _rruleGenerator = rruleGenerator,
         _occurrenceGenerator = occurrenceGenerator,
+        _sharedRepo = sharedRepo,
+        _getFirebaseUid = getFirebaseUid,
+        _getSharedProjectIds = getSharedProjectIds,
         _uuid = const Uuid(),
         super(TasksState(
           sort: _loadSort(prefs),
@@ -267,6 +279,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
     unawaited(
       _calendarSync?.enqueueTask(task, SyncOperation.create).catchError((_) {}),
     );
+
+    _syncTaskToFirestore(task);
   }
 
   void _scheduleRecurringNotifications(Task task) {
@@ -294,6 +308,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
 
     try {
       await _updateTask(updated);
+      _syncTaskToFirestore(updated);
     } catch (_) {
       state = state.copyWith(
         tasks: state.tasks.map((t) => t.id == task.id ? task : t).toList(),
@@ -357,6 +372,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
     try {
       await _reminderService.cancel(task.id);
     } catch (_) {}
+
+    _deleteTaskFromFirestore(task.id, task.projectId);
   }
 
   Future<void> saveTask(
@@ -377,6 +394,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     );
     try {
       await _updateTask(updated);
+      _syncTaskToFirestore(updated);
     } catch (_) {
       state = prev;
       state = state.copyWith(errorMessage: 'Could not save changes.');
@@ -500,6 +518,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     );
     try {
       await _updateTask(updated);
+      _syncTaskToFirestore(updated);
     } catch (_) {
       state = prev;
       state = state.copyWith(errorMessage: 'Could not update subtask.');
@@ -532,6 +551,30 @@ class TasksNotifier extends StateNotifier<TasksState> {
 
   void clearError() {
     state = state.copyWith(errorMessage: null);
+  }
+
+  // ── Firestore sync helpers ─────────────────────────────────────────────────
+
+  void _syncTaskToFirestore(Task task) {
+    if (_sharedRepo == null || _getFirebaseUid == null) return;
+    final uid = _getFirebaseUid();
+    if (uid == null) return;
+    final sharedIds = _getSharedProjectIds?.call() ?? {};
+    if (!sharedIds.contains(task.projectId)) return;
+    unawaited(
+      _sharedRepo.syncTask(task, task.projectId, uid).catchError((_) {}),
+    );
+  }
+
+  void _deleteTaskFromFirestore(String taskId, String projectId) {
+    if (_sharedRepo == null || _getFirebaseUid == null) return;
+    final uid = _getFirebaseUid();
+    if (uid == null) return;
+    final sharedIds = _getSharedProjectIds?.call() ?? {};
+    if (!sharedIds.contains(projectId)) return;
+    unawaited(
+      _sharedRepo.deleteTask(taskId, projectId).catchError((_) {}),
+    );
   }
 
   static TaskSort _loadSort(SharedPreferences prefs) {

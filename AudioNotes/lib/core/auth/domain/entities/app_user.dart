@@ -3,13 +3,6 @@ import 'dart:convert';
 import 'package:equatable/equatable.dart';
 
 class AppUser extends Equatable {
-  final String id;
-  final String displayName;
-  final String email;
-  final String? photoUrl;
-  final String provider;
-  final DateTime createdAt;
-
   const AppUser({
     required this.id,
     required this.displayName,
@@ -17,23 +10,40 @@ class AppUser extends Equatable {
     this.photoUrl,
     required this.provider,
     required this.createdAt,
+    this.firebaseUid,
   });
+
+  final String id;
+  final String displayName;
+  final String email;
+  final String? photoUrl;
+  final String provider;
+  final DateTime createdAt;
+
+  /// Firebase Auth UID — set after first Firebase sign-in.
+  /// Null in offline mode or before Firebase is configured.
+  final String? firebaseUid;
+
+  static const _keep = Object();
 
   AppUser copyWith({
     String? id,
     String? displayName,
     String? email,
-    String? photoUrl,
+    Object? photoUrl = _keep,
     String? provider,
     DateTime? createdAt,
+    Object? firebaseUid = _keep,
   }) =>
       AppUser(
         id: id ?? this.id,
         displayName: displayName ?? this.displayName,
         email: email ?? this.email,
-        photoUrl: photoUrl ?? this.photoUrl,
+        photoUrl: photoUrl == _keep ? this.photoUrl : photoUrl as String?,
         provider: provider ?? this.provider,
         createdAt: createdAt ?? this.createdAt,
+        firebaseUid:
+            firebaseUid == _keep ? this.firebaseUid : firebaseUid as String?,
       );
 
   Map<String, dynamic> toMap() => {
@@ -43,6 +53,7 @@ class AppUser extends Equatable {
         'photoUrl': photoUrl,
         'provider': provider,
         'createdAt': createdAt.millisecondsSinceEpoch,
+        'firebase_uid': firebaseUid,
       };
 
   factory AppUser.fromMap(Map<String, dynamic> map) => AppUser(
@@ -52,6 +63,7 @@ class AppUser extends Equatable {
         photoUrl: map['photoUrl'] as String?,
         provider: map['provider'] as String,
         createdAt: DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int),
+        firebaseUid: map['firebase_uid'] as String?,
       );
 
   String toJson() => jsonEncode(toMap());
@@ -61,5 +73,5 @@ class AppUser extends Equatable {
 
   @override
   List<Object?> get props =>
-      [id, displayName, email, photoUrl, provider, createdAt];
+      [id, displayName, email, photoUrl, provider, createdAt, firebaseUid];
 }

@@ -1,7 +1,7 @@
 abstract class AppConstants {
   static const String appName = 'AudioNotes';
   static const String dbName = 'audionotes.db';
-  static const int dbVersion = 7;
+  static const int dbVersion = 8;
   static const String inboxProjectId = 'inbox';
   static const String currentProjectPrefKey = 'current_project_id';
 
@@ -50,6 +50,12 @@ abstract class AppConstants {
   static const String driveRootFolderIdKey = 'drive_root_folder_id';
   static const String driveBackupsFolderIdKey = 'drive_backups_folder_id';
   static const String driveExportsFolderIdKey = 'drive_exports_folder_id';
+
+  // Firestore — Shared Projects
+  static const String firestoreUsersCollection = 'users';
+  static const String firestoreSharedProjectsCollection = 'shared_projects';
+  static const String firestoreInvitationsCollection = 'invitations';
+  static const int invitationExpiryDays = 30;
 
   // AI Insights SharedPreferences keys
   static const String aiEnabledKey = 'ai_insights_enabled';

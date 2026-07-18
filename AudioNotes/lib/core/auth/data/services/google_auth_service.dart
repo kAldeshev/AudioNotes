@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -25,7 +26,6 @@ class GoogleAuthService implements AuthenticationService {
 
       final auth = await account.authentication;
 
-      // Store tokens securely; ignore failure (non-blocking)
       try {
         if (auth.accessToken != null) {
           await _secureStorage.write(
@@ -36,6 +36,8 @@ class GoogleAuthService implements AuthenticationService {
         }
       } catch (_) {}
 
+      final firebaseUid = await _signIntoFirebase(auth);
+
       return AppUser(
         id: account.id,
         displayName: account.displayName ?? account.email.split('@').first,
@@ -43,6 +45,7 @@ class GoogleAuthService implements AuthenticationService {
         photoUrl: account.photoUrl,
         provider: 'google',
         createdAt: DateTime.now(),
+        firebaseUid: firebaseUid,
       );
     } on AuthCancelledException {
       rethrow;
@@ -71,6 +74,8 @@ class GoogleAuthService implements AuthenticationService {
         }
       } catch (_) {}
 
+      final firebaseUid = await _signIntoFirebase(auth);
+
       return AppUser(
         id: account.id,
         displayName: account.displayName ?? account.email.split('@').first,
@@ -78,6 +83,7 @@ class GoogleAuthService implements AuthenticationService {
         photoUrl: account.photoUrl,
         provider: 'google',
         createdAt: DateTime.now(),
+        firebaseUid: firebaseUid,
       );
     } catch (_) {
       return null;
@@ -86,6 +92,9 @@ class GoogleAuthService implements AuthenticationService {
 
   @override
   Future<void> signOut() async {
+    try {
+      await fb_auth.FirebaseAuth.instance.signOut();
+    } catch (_) {}
     try {
       await _googleSignIn.signOut();
     } catch (_) {}
@@ -112,6 +121,22 @@ class GoogleAuthService implements AuthenticationService {
       return await _googleSignIn.requestScopes([AppConstants.driveScope]);
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Signs into Firebase Auth with Google credentials and returns the Firebase UID.
+  /// Returns null if Firebase is not configured or the exchange fails.
+  Future<String?> _signIntoFirebase(GoogleSignInAuthentication auth) async {
+    try {
+      final credential = fb_auth.GoogleAuthProvider.credential(
+        accessToken: auth.accessToken,
+        idToken: auth.idToken,
+      );
+      final result =
+          await fb_auth.FirebaseAuth.instance.signInWithCredential(credential);
+      return result.user?.uid;
+    } catch (_) {
+      return null;
     }
   }
 }

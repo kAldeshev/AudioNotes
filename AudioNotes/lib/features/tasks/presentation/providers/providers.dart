@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
+import '../../../shared_projects/presentation/providers/shared_repo_provider.dart';
 import '../../data/datasources/project_local_datasource.dart';
 import '../../data/datasources/task_local_datasource.dart';
 import '../../data/repositories/project_repository_impl.dart';
@@ -37,6 +38,9 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError(
       'Override sharedPreferencesProvider in ProviderScope');
 });
+
+/// Holds the current Firebase UID; updated by sharedProjectsProvider on auth change.
+final currentFirebaseUidProvider = StateProvider<String?>((ref) => null);
 
 final reminderServiceProvider = Provider<ReminderService>((ref) {
   throw UnimplementedError('Override reminderServiceProvider in ProviderScope');
@@ -130,6 +134,7 @@ final projectsProvider =
 });
 
 final tasksProvider = StateNotifierProvider<TasksNotifier, TasksState>((ref) {
+  final sharedRepo = ref.read(sharedProjectRepositoryProvider);
   return TasksNotifier(
     getTasks: ref.watch(getTasksUseCaseProvider),
     addTask: ref.watch(addTaskUseCaseProvider),
@@ -142,6 +147,14 @@ final tasksProvider = StateNotifierProvider<TasksNotifier, TasksState>((ref) {
     calendarSync: ref.watch(calendarSyncServiceProvider),
     rruleGenerator: ref.watch(rruleGeneratorProvider),
     occurrenceGenerator: ref.watch(occurrenceGeneratorProvider),
+    sharedRepo: sharedRepo,
+    getFirebaseUid: () => ref.read(currentFirebaseUidProvider),
+    getSharedProjectIds: () => ref
+        .read(projectsProvider)
+        .projects
+        .where((p) => p.isShared)
+        .map((p) => p.id)
+        .toSet(),
   );
 });
 

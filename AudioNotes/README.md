@@ -16,6 +16,7 @@ A voice-first Android task manager. Dictate tasks, organise by project, and let 
 - **Backup & Restore** — encrypted Google Drive backups with Replace/Merge restore strategies
 - **Export** — share tasks as JSON, CSV, or PDF; import JSON/CSV files
 - **AI Insights** — ask natural-language questions about your tasks; works with OpenAI, Anthropic, or offline mock
+- **Shared Projects** — share any project with other registered users by email; real-time bi-directional sync via Firestore with full offline support
 - **Theme** — System / Light / Dark with persistence
 - **Language** — preference stored; full localisation in a future release
 
@@ -151,10 +152,53 @@ The following abstractions are in place for future cloud features:
 | `UserRepository` | `core/auth/domain/repositories/` | Local user profile storage |
 | `CloudRepository` | `core/cloud/domain/repositories/` | Future: sync, backup, sharing |
 
+Live features using the cloud foundation:
+- **Shared Projects** (v1.8.0) — collaborate on task lists in real time via Firestore
+
 Planned future features:
-- **Shared projects** — collaborate on task lists via Google account
-- **Multi-device sync** — Firestore real-time sync
+- **Multi-device sync** — Firestore real-time sync across all personal devices
 - **Push notifications** — FCM task reminders
+
+---
+
+## Shared Projects (v1.8.0)
+
+Share any project with other registered Voice ToDo users. Both users work on the same project with real-time, bi-directional task synchronisation and full offline support.
+
+### Features
+
+| Feature | Detail |
+|---|---|
+| Share by email | Invite any registered user via their Google account email |
+| Invitation flow | Recipient sees a badge + Invitations screen; can Accept or Decline |
+| Real-time sync | Firestore snapshots push task changes to all members instantly |
+| Offline support | Firestore offline persistence queues edits; syncs on reconnect |
+| Ownership model | Only the owner can Share, remove members, or Stop Sharing |
+| Shared badge | Group icon on shared projects in the project selector |
+| Members screen | View all members, join dates, and remove individual members (owner only) |
+
+### Firebase setup (required for Shared Projects)
+
+1. Create a Firebase project at https://console.firebase.google.com
+2. Add an **Android** app — package name: `com.audionotes.audio_notes`
+3. Download `google-services.json` → place it at `android/app/google-services.json` (replaces the placeholder)
+4. Enable **Cloud Firestore** (Native mode) in the Firebase Console
+5. Enable **Authentication → Sign-in method → Google**
+6. Deploy security rules:
+   ```bash
+   firebase deploy --only firestore:rules
+   ```
+7. Run `flutterfire configure` to regenerate `lib/firebase_options.dart` with real values
+
+Without a real Firebase configuration the app compiles and runs normally — Shared Projects features are silently disabled.
+
+### Security rules
+
+See `firestore.rules` in the project root. Rules enforce:
+- Users can only write to their own `users/` document
+- Only project members can read/write tasks in `shared_projects/{pid}/tasks/`
+- Only the project owner can delete the shared project document
+- Invitations can only be created by the project owner; accepted/declined by owner or invitee
 
 ---
 
@@ -231,6 +275,9 @@ Dependency rule: `presentation` → `domain` ← `data`
 | App info | `package_info_plus ^8.3` | Version string |
 | Animations | `flutter_animate ^4.5` | Declarative animations |
 | Drive | `googleapis ^14` | Google Drive API v3 |
+| Firebase Core | `firebase_core ^3.8` | Firebase initialisation |
+| Firebase Auth | `firebase_auth ^5.3` | Firebase UID exchange for Shared Projects |
+| Firestore | `cloud_firestore ^5.5` | Real-time task sync + invitations |
 | Encryption | `encrypt ^5.0` | AES-256-CBC backup encryption |
 | PDF | `pdf ^3.11` | PDF export |
 | File picker | `file_picker ^8.1` | Import file selection |

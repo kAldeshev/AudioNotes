@@ -10,6 +10,7 @@ abstract class TaskLocalDatasource {
   Future<void> insertTask(TaskModel task);
   Future<void> updateTask(TaskModel task);
   Future<void> deleteTask(String id);
+  Future<void> upsertTask(TaskModel task);
 }
 
 class TaskLocalDatasourceImpl implements TaskLocalDatasource {
@@ -114,6 +115,20 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
             )
           ''');
         }
+        if (oldVersion < 8) {
+          await db.execute(
+              'ALTER TABLE ${ProjectModel.tableName} ADD COLUMN owner_id TEXT');
+          await db.execute(
+              'ALTER TABLE ${ProjectModel.tableName} ADD COLUMN owner_email TEXT');
+          await db.execute(
+              'ALTER TABLE ${ProjectModel.tableName} ADD COLUMN owner_display_name TEXT');
+          await db.execute(
+              'ALTER TABLE ${ProjectModel.tableName} ADD COLUMN is_shared INTEGER NOT NULL DEFAULT 0');
+          await db.execute(
+              "ALTER TABLE ${ProjectModel.tableName} ADD COLUMN member_ids TEXT NOT NULL DEFAULT '[]'");
+          await db.execute(
+              'ALTER TABLE ${ProjectModel.tableName} ADD COLUMN last_modified INTEGER');
+        }
       },
     );
   }
@@ -156,6 +171,16 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
       TaskModel.tableName,
       where: 'id = ?',
       whereArgs: [id],
+    );
+  }
+
+  @override
+  Future<void> upsertTask(TaskModel task) async {
+    final db = await _database;
+    await db.insert(
+      TaskModel.tableName,
+      task.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 }

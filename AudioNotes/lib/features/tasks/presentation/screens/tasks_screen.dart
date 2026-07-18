@@ -12,6 +12,8 @@ import '../../../../features/calendar/presentation/screens/calendar_screen.dart'
 import '../../../../features/settings/presentation/screens/settings_screen.dart';
 import '../../../ai_insights/presentation/screens/ai_insights_screen.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
+import '../../../shared_projects/presentation/providers/shared_projects_providers.dart';
+import '../../../shared_projects/presentation/screens/invitations_screen.dart';
 import '../../domain/entities/task.dart';
 import '../providers/providers.dart';
 import '../state/tasks_state.dart';
@@ -109,6 +111,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   }
 
   PreferredSizeWidget _buildAppBar(ThemeData theme, TasksState state) {
+    // Keep sharedProjectsProvider alive for invitation listening + task sync.
+    final pendingInvitationsCount = ref.watch(
+      sharedProjectsProvider.select((s) => s.pendingInvitations.length),
+    );
+
     final projects = ref.watch(projectsProvider).projects;
     final currentProject = projects.isEmpty
         ? null
@@ -172,6 +179,20 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             context,
             MaterialPageRoute<void>(
               builder: (_) => const AIInsightsScreen(),
+            ),
+          ),
+        ),
+        Badge(
+          isLabelVisible: pendingInvitationsCount > 0,
+          label: Text('$pendingInvitationsCount'),
+          child: IconButton(
+            icon: const Icon(Icons.mail_outline_rounded),
+            tooltip: 'Invitations',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const InvitationsScreen(),
+              ),
             ),
           ),
         ),
