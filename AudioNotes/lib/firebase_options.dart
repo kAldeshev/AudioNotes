@@ -24,10 +24,10 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_YOUR_FIREBASE_API_KEY',
-    appId: '1:000000000000:android:0000000000000000000000',
-    messagingSenderId: '000000000000',
-    projectId: 'your-firebase-project-id',
-    storageBucket: 'your-firebase-project-id.appspot.com',
+    apiKey: 'AIzaSyBxfE0ec3zB4fzO8tCxe4c8q1x5yhp-b6A',
+    appId: '1:45235317547:android:9871e0723bd788da98f36e',
+    messagingSenderId: '45235317547',
+    projectId: 'audionotes-c53e1',
+    storageBucket: 'audionotes-c53e1.firebasestorage.app',
   );
 }

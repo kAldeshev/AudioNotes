@@ -1,26 +1,36 @@
 {
   "project_info": {
-    "project_number": "000000000000",
-    "project_id": "your-firebase-project-id",
-    "storage_bucket": "your-firebase-project-id.appspot.com"
+    "project_number": "45235317547",
+    "project_id": "audionotes-c53e1",
+    "storage_bucket": "audionotes-c53e1.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+        "mobilesdk_app_id": "1:45235317547:android:9871e0723bd788da98f36e",
         "android_client_info": {
           "package_name": "com.audionotes.audio_notes"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "45235317547-p4t99uqgjel5e7i3erojreqt9fm6qaec.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "REPLACE_WITH_YOUR_FIREBASE_API_KEY"
+          "current_key": "AIzaSyBxfE0ec3zB4fzO8tCxe4c8q1x5yhp-b6A"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "45235317547-p4t99uqgjel5e7i3erojreqt9fm6qaec.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
