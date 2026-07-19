@@ -12,6 +12,7 @@ import '../../../../core/recurrence/domain/entities/recurrence_edit_scope.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
 import '../../../../core/recurrence/domain/services/occurrence_generator.dart';
 import '../../../../core/recurrence/domain/services/rrule_generator.dart';
+import '../../../../core/widget/widget_sync_service.dart';
 import '../../../shared_projects/domain/repositories/shared_project_repository.dart';
 import '../../domain/entities/project.dart';
 import '../../domain/entities/subtask.dart';
@@ -43,6 +44,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
   final SharedProjectRepository? _sharedRepo;
   final String? Function()? _getFirebaseUid;
   final Set<String> Function()? _getSharedProjectIds;
+
+  late final WidgetSyncService _widgetSync;
 
   TasksNotifier({
     required GetTasksUseCase getTasks,
@@ -81,6 +84,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
               prefs.getString(AppConstants.currentProjectPrefKey) ??
                   AppConstants.inboxProjectId,
         )) {
+    _widgetSync = WidgetSyncService(prefs);
     loadTasks();
   }
 
@@ -281,6 +285,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     );
 
     _syncTaskToFirestore(task);
+    _pushWidgetCount();
   }
 
   void _scheduleRecurringNotifications(Task task) {
@@ -309,6 +314,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     try {
       await _updateTask(updated);
       _syncTaskToFirestore(updated);
+      _pushWidgetCount();
     } catch (_) {
       state = state.copyWith(
         tasks: state.tasks.map((t) => t.id == task.id ? task : t).toList(),
@@ -374,6 +380,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     } catch (_) {}
 
     _deleteTaskFromFirestore(task.id, task.projectId);
+    _pushWidgetCount();
   }
 
   Future<void> saveTask(
@@ -554,6 +561,19 @@ class TasksNotifier extends StateNotifier<TasksState> {
   }
 
   // ── Firestore sync helpers ─────────────────────────────────────────────────
+
+  void _pushWidgetCount() {
+    final today = DateTime.now();
+    final todayStart = DateTime(today.year, today.month, today.day);
+    final todayEnd = todayStart.add(const Duration(days: 1));
+    final count = state.tasks.where((t) {
+      if (t.isCompleted) return false;
+      final due = t.dueDate;
+      if (due == null) return false;
+      return due.isAfter(todayStart) && due.isBefore(todayEnd);
+    }).length;
+    unawaited(_widgetSync.updateTodayCount(count).catchError((_) {}));
+  }
 
   void _syncTaskToFirestore(Task task) {
     if (_sharedRepo == null || _getFirebaseUid == null) return;

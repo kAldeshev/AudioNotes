@@ -64,6 +64,11 @@ abstract class AppConstants {
   static const String aiHistoryEnabledKey = 'ai_history_enabled';
   static const String aiApiKeyOverrideKey = 'ai_api_key_override';
 
+  // Home screen widget
+  static const String widgetTodayCountKey = 'widget_today_count';
+  static const String widgetSyncEnabledKey = 'widget_sync_enabled';
+  static const String widgetAndroidName = 'AudioNotesMediumWidget';
+
   // UI
   static const double fabSize = 72.0;
   static const Duration animationFast = Duration(milliseconds: 200);

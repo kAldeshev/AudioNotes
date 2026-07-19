@@ -42,6 +42,35 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
 /// Holds the current Firebase UID; updated by sharedProjectsProvider on auth change.
 final currentFirebaseUidProvider = StateProvider<String?>((ref) => null);
 
+/// Set to true when the app is launched / resumed from a home screen widget tap.
+/// TasksScreen reads and resets this flag to auto-open the voice recording overlay.
+final widgetLaunchProvider = StateProvider<bool>((ref) => false);
+
+/// Whether the home screen widget data sync is enabled (persisted in SharedPreferences).
+final widgetSyncEnabledProvider = StateNotifierProvider<_BoolPrefNotifier, bool>(
+  (ref) {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    return _BoolPrefNotifier(
+      prefs,
+      AppConstants.widgetSyncEnabledKey,
+      defaultValue: true,
+    );
+  },
+);
+
+class _BoolPrefNotifier extends StateNotifier<bool> {
+  _BoolPrefNotifier(this._prefs, this._key, {required bool defaultValue})
+      : super(_prefs.getBool(_key) ?? defaultValue);
+
+  final SharedPreferences _prefs;
+  final String _key;
+
+  Future<void> setValue(bool v) async {
+    await _prefs.setBool(_key, v);
+    state = v;
+  }
+}
+
 final reminderServiceProvider = Provider<ReminderService>((ref) {
   throw UnimplementedError('Override reminderServiceProvider in ProviderScope');
 });
@@ -119,10 +148,12 @@ final taskUnderstandingServiceProvider =
   final isAnthropic = providerName == 'anthropic';
 
   // Runtime key from Settings wins over compile-time --dart-define key.
-  final openAiKey =
-      (!isAnthropic && keyOverride.isNotEmpty) ? keyOverride : AppConstants.openAiApiKey;
-  final anthropicKey =
-      (isAnthropic && keyOverride.isNotEmpty) ? keyOverride : AppConstants.anthropicApiKey;
+  final openAiKey = (!isAnthropic && keyOverride.isNotEmpty)
+      ? keyOverride
+      : AppConstants.openAiApiKey;
+  final anthropicKey = (isAnthropic && keyOverride.isNotEmpty)
+      ? keyOverride
+      : AppConstants.anthropicApiKey;
 
   if (isAnthropic && anthropicKey.isNotEmpty) {
     return ClaudeTaskUnderstandingService(apiKey: anthropicKey);

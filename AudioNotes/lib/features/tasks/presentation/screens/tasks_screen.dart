@@ -38,6 +38,16 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Open voice overlay if launched from home screen widget
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkWidgetLaunch());
+  }
+
+  void _checkWidgetLaunch() {
+    final launched = ref.read(widgetLaunchProvider);
+    if (launched && mounted) {
+      ref.read(widgetLaunchProvider.notifier).state = false;
+      _openVoiceInput(context);
+    }
   }
 
   @override
@@ -51,6 +61,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     if (state == AppLifecycleState.resumed) {
       ref.read(tasksProvider.notifier).triggerCalendarSync();
       ref.read(backupProvider.notifier).maybeAutoBackup();
+      // Widget tap while app was backgrounded sets this flag
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkWidgetLaunch());
     }
   }
 

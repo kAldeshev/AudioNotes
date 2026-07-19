@@ -9,12 +9,14 @@ import '../../../../core/auth/presentation/state/auth_state.dart';
 import '../../../../core/calendar/domain/entities/sync_mode.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/calendar/presentation/state/calendar_settings_state.dart';
+
 import '../../../ai_insights/domain/entities/ai_settings.dart';
 import '../../../ai_insights/presentation/providers/ai_insights_providers.dart';
 import '../../../ai_insights/presentation/screens/ai_history_screen.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../../backup/presentation/screens/backup_screen.dart';
 import '../../../backup/presentation/state/backup_state.dart';
+import '../../../tasks/presentation/providers/providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -87,6 +89,9 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(height: 32),
           _buildSectionHeader(theme, 'AI Insights'),
           const _AIInsightsSection(),
+          const Divider(height: 32),
+          _buildSectionHeader(theme, 'Home Screen Widget'),
+          _buildWidgetSection(ref, theme),
           const Divider(height: 32),
           _buildSectionHeader(theme, 'About'),
           _buildAboutSection(context, ref, theme),
@@ -373,6 +378,38 @@ class SettingsScreen extends ConsumerWidget {
         context,
         MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
       ),
+    );
+  }
+
+  Widget _buildWidgetSection(WidgetRef ref, ThemeData theme) {
+    final enabled = ref.watch(widgetSyncEnabledProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          title: Text('Enable widget data sync', style: GoogleFonts.inter()),
+          subtitle: Text(
+            'Updates the task count shown on the widget',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+            ),
+          ),
+          value: enabled,
+          onChanged: (v) =>
+              ref.read(widgetSyncEnabledProvider.notifier).setValue(v),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(
+            'Long-press your home screen → Widgets → AudioNotes to add the widget.',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

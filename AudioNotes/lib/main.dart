@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -14,6 +15,9 @@ import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Widget tap: register app group so HomeWidget.widgetClicked fires on launch
+  await HomeWidget.setAppGroupId('group.com.audionotes.audio_notes');
 
   // Firebase — Shared Projects backend. Gracefully skipped if placeholder config.
   try {
@@ -46,12 +50,29 @@ void main() async {
 
   final prefs = await SharedPreferences.getInstance();
 
+  // Check whether the app was cold-started by a widget tap
+  final launchUri = await HomeWidget.initiallyLaunchedFromHomeWidget();
+  final launchedFromWidget = launchUri != null;
+
+  final container = ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      reminderServiceProvider.overrideWithValue(reminderService),
+    ],
+  );
+
+  // Listen for widget taps while the app is running (resume from background)
+  HomeWidget.widgetClicked.listen((_) {
+    container.read(widgetLaunchProvider.notifier).state = true;
+  });
+
+  if (launchedFromWidget) {
+    container.read(widgetLaunchProvider.notifier).state = true;
+  }
+
   runApp(
-    ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        reminderServiceProvider.overrideWithValue(reminderService),
-      ],
+    UncontrolledProviderScope(
+      container: container,
       child: const AudioNotesApp(),
     ),
   );
