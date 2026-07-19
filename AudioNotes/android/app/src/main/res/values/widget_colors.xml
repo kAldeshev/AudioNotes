@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Light theme widget colors -->
-    <color name="widget_background_color">#6750A4</color>
-    <color name="widget_text_color">#FFFFFF</color>
-    <color name="widget_text_secondary">#CCE3FF</color>
+    <color name="widget_bg_start">#FAFAFA</color>
+    <color name="widget_bg_end">#EDE7F6</color>
+    <color name="widget_text_color">#1C1B1F</color>
+    <color name="widget_text_secondary">#49454F</color>
+    <color name="widget_mic_color">#6750A4</color>
     <string name="widget_description">AudioNotes — tap to add a voice task</string>
 </resources>

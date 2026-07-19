@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark theme widget colors -->
-    <color name="widget_background_color">#4F378B</color>
-    <color name="widget_text_color">#EADDFF</color>
-    <color name="widget_text_secondary">#CCC2DC</color>
+    <color name="widget_bg_start">#1E1A2E</color>
+    <color name="widget_bg_end">#111018</color>
+    <color name="widget_text_color">#E6E0E9</color>
+    <color name="widget_text_secondary">#CAC4D0</color>
+    <color name="widget_mic_color">#D0BCFF</color>
 </resources>
