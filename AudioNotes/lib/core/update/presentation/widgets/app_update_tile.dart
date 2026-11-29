@@ -120,7 +120,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _status = 'Update check failed. Check your connection and Firebase setup.';
+          _status = 'Update check failed. Check your connection and GitHub Releases setup.';
           _progress = null;
         });
       }
