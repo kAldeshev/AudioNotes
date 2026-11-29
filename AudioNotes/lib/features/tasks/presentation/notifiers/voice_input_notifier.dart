@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -6,34 +8,35 @@ import '../../../../core/constants/app_constants.dart';
 import '../state/voice_input_state.dart';
 
 class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
+  static const _restartDelay = Duration(milliseconds: 1000);
+
   final SpeechToText _speech;
+  final List<String> _completedSegments = [];
+  Stopwatch _stopwatch = Stopwatch();
+  Timer? _durationTimer;
+  Timer? _restartTimer;
+  String _currentSegment = '';
+  bool _stopRequested = false;
+  bool _disposed = false;
 
   VoiceInputNotifier()
       : _speech = SpeechToText(),
         super(const VoiceInputState());
 
   Future<void> startListening() async {
-    state = state.copyWith(
-      status: VoiceInputStatus.initializing,
-      transcribedText: '',
-      soundLevel: 0.0,
-    );
+    _cancelTimers();
+    _completedSegments.clear();
+    _currentSegment = '';
+    _stopRequested = false;
+    _stopwatch = Stopwatch();
+    state = const VoiceInputState(status: VoiceInputStatus.initializing);
 
     final available = await _speech.initialize(
-      onError: (error) {
-        state = state.copyWith(
-          status: VoiceInputStatus.error,
-          errorMessage: _friendlyError(error.errorMsg),
-        );
-      },
-      onStatus: (status) {
-        if ((status == 'done' || status == 'notListening') &&
-            state.status == VoiceInputStatus.listening) {
-          state = state.copyWith(status: VoiceInputStatus.done);
-        }
-      },
+      onError: (error) => _handleError(error.errorMsg),
+      onStatus: _handleStatus,
     );
 
+    if (_disposed) return;
     if (!available) {
       state = state.copyWith(
         status: VoiceInputStatus.error,
@@ -42,37 +45,182 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
       return;
     }
 
-    await _speech.listen(
-      onResult: _onResult,
-      onSoundLevelChange: (level) {
-        state = state.copyWith(soundLevel: level.clamp(0.0, 10.0));
-      },
-      listenOptions: SpeechListenOptions(
-        listenFor: AppConstants.listenTimeout,
-        pauseFor: AppConstants.pauseTimeout,
-        localeId: AppConstants.defaultLocale,
-      ),
-    );
-
+    _stopwatch.start();
     state = state.copyWith(status: VoiceInputStatus.listening);
+    _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final elapsed = _stopwatch.elapsed;
+      state = state.copyWith(
+        elapsed: elapsed < AppConstants.maxRecordingDuration
+            ? elapsed
+            : AppConstants.maxRecordingDuration,
+      );
+      if (elapsed >= AppConstants.maxRecordingDuration) {
+        unawaited(stopListening());
+      }
+    });
+
+    await _startRecognitionSession();
+  }
+
+  Future<void> _startRecognitionSession() async {
+    if (_disposed ||
+        _stopRequested ||
+        !state.isListening ||
+        !_stopwatch.isRunning) {
+      return;
+    }
+
+    final remaining = AppConstants.maxRecordingDuration - _stopwatch.elapsed;
+    if (remaining <= Duration.zero) {
+      await stopListening();
+      return;
+    }
+
+    _currentSegment = '';
+    try {
+      await _speech.listen(
+        onResult: _onResult,
+        onSoundLevelChange: (level) {
+          if (!_disposed && state.isListening) {
+            state = state.copyWith(soundLevel: level.clamp(0.0, 10.0));
+          }
+        },
+        listenOptions: SpeechListenOptions(
+          listenFor: remaining < AppConstants.listenTimeout
+              ? remaining
+              : AppConstants.listenTimeout,
+          pauseFor: AppConstants.pauseTimeout,
+          localeId: AppConstants.defaultLocale,
+          partialResults: true,
+          cancelOnError: true,
+          listenMode: ListenMode.dictation,
+        ),
+      );
+    } catch (error) {
+      _handleError(error.toString());
+    }
+  }
+
+  void _handleStatus(String status) {
+    if (status != 'done' && status != 'notListening') return;
+    _scheduleRecognitionRestart();
+  }
+
+  void _scheduleRecognitionRestart() {
+    if (_disposed ||
+        _stopRequested ||
+        !state.isListening ||
+        (_restartTimer?.isActive ?? false)) {
+      return;
+    }
+
+    _restartTimer = Timer(_restartDelay, () {
+      if (_disposed || _stopRequested || !state.isListening) return;
+
+      // Android may report the end of a session before its native recognizer
+      // has fully released the microphone. Wait for it before starting again.
+      if (_speech.isListening) {
+        _scheduleRecognitionRestart();
+        return;
+      }
+
+      _commitCurrentSegment();
+      if (_stopwatch.elapsed >= AppConstants.maxRecordingDuration) {
+        unawaited(stopListening());
+        return;
+      }
+
+      unawaited(_startRecognitionSession());
+    });
   }
 
   Future<void> stopListening() async {
+    if (!state.isListening || _stopRequested) return;
+
+    _stopRequested = true;
+    _restartTimer?.cancel();
     await _speech.stop();
-    state = state.copyWith(status: VoiceInputStatus.done, soundLevel: 0.0);
+    _finishListening();
   }
 
   Future<void> cancelListening() async {
+    _stopRequested = true;
+    _cancelTimers();
+    _stopwatch.stop();
     await _speech.cancel();
     reset();
   }
 
   void reset() {
+    _cancelTimers();
+    _stopwatch.stop();
+    _completedSegments.clear();
+    _currentSegment = '';
+    _stopRequested = false;
     state = const VoiceInputState();
   }
 
   void _onResult(SpeechRecognitionResult result) {
-    state = state.copyWith(transcribedText: result.recognizedWords);
+    if (_disposed || !state.isListening) return;
+
+    final recognizedWords = result.recognizedWords.trim();
+    if (recognizedWords.isEmpty) return;
+
+    _currentSegment = recognizedWords;
+    state = state.copyWith(
+      transcribedText: _combinedText,
+      elapsed: _stopwatch.elapsed < AppConstants.maxRecordingDuration
+          ? _stopwatch.elapsed
+          : AppConstants.maxRecordingDuration,
+    );
+  }
+
+  void _commitCurrentSegment() {
+    final segment = _currentSegment.trim();
+    if (segment.isNotEmpty) _completedSegments.add(segment);
+    _currentSegment = '';
+    state = state.copyWith(transcribedText: _combinedText);
+  }
+
+  String get _combinedText => [
+        ..._completedSegments,
+        if (_currentSegment.trim().isNotEmpty) _currentSegment.trim(),
+      ].join(' ').trim();
+
+  void _handleError(String raw) {
+    if (_disposed || _stopRequested) return;
+
+    _commitCurrentSegment();
+    _stopwatch.stop();
+    _cancelTimers();
+    state = state.copyWith(
+      status: VoiceInputStatus.error,
+      errorMessage: _friendlyError(raw),
+      transcribedText: _combinedText,
+      soundLevel: 0.0,
+    );
+  }
+
+  void _finishListening() {
+    _cancelTimers();
+    _commitCurrentSegment();
+    _stopwatch.stop();
+    final elapsed = _stopwatch.elapsed;
+    state = state.copyWith(
+      status: VoiceInputStatus.done,
+      transcribedText: _combinedText,
+      soundLevel: 0.0,
+      elapsed: elapsed < AppConstants.maxRecordingDuration
+          ? elapsed
+          : AppConstants.maxRecordingDuration,
+    );
+  }
+
+  void _cancelTimers() {
+    _durationTimer?.cancel();
+    _restartTimer?.cancel();
+    _durationTimer = null;
+    _restartTimer = null;
   }
 
   String _friendlyError(String raw) {
@@ -85,7 +233,11 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
 
   @override
   void dispose() {
-    _speech.cancel();
+    _disposed = true;
+    _stopRequested = true;
+    _cancelTimers();
+    _stopwatch.stop();
+    unawaited(_speech.cancel());
     super.dispose();
   }
 }

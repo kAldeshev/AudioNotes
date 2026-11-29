@@ -386,9 +386,11 @@ class BackupRepositoryImpl implements BackupRepository {
     Map<String, dynamic> payload,
     RestoreStrategy strategy,
   ) async {
-    final taskRows =
-        (payload['tasks'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
-            [];
+    final taskRows = (payload['tasks'] as List<dynamic>?)
+            ?.cast<Map<String, dynamic>>()
+            .map(_withCompletionDate)
+            .toList() ??
+        [];
     final projectRows =
         (payload['projects'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
             [];
@@ -556,6 +558,7 @@ class BackupRepositoryImpl implements BackupRepository {
         'id': taskId,
         'title': title,
         'is_completed': isCompleted ? 1 : 0,
+        'completed_at': isCompleted ? now : null,
         'created_at': now,
         'priority': fields.length > 3 ? fields[3].trim() : 'none',
         'category': fields.length > 4 ? fields[4].trim() : 'other',
@@ -609,6 +612,7 @@ class BackupRepositoryImpl implements BackupRepository {
       'id': task.id,
       'title': task.title,
       'is_completed': task.isCompleted ? 1 : 0,
+      'completed_at': task.completedAt?.millisecondsSinceEpoch,
       'created_at': task.createdAt.millisecondsSinceEpoch,
       'due_date': task.dueDate?.millisecondsSinceEpoch,
       'priority': task.priority.name,
@@ -634,6 +638,20 @@ class BackupRepositoryImpl implements BackupRepository {
       'parent_recurring_task_id': task.parentRecurringTaskId,
       'occurrence_date': task.occurrenceDate?.millisecondsSinceEpoch,
       'is_occurrence': task.isOccurrence ? 1 : 0,
+    };
+  }
+
+  Map<String, dynamic> _withCompletionDate(Map<String, dynamic> row) {
+    if (row['completed_at'] != null ||
+        (row['is_completed'] as int? ?? 0) != 1) {
+      return row;
+    }
+
+    final lastModified = row['last_modified'] as int? ?? 0;
+    final createdAt = row['created_at'] as int?;
+    return {
+      ...row,
+      'completed_at': lastModified > 0 ? lastModified : createdAt,
     };
   }
 

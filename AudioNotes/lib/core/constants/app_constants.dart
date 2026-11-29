@@ -1,7 +1,7 @@
 abstract class AppConstants {
   static const String appName = 'AudioNotes';
   static const String dbName = 'audionotes.db';
-  static const int dbVersion = 8;
+  static const int dbVersion = 9;
   static const String inboxProjectId = 'inbox';
   static const String currentProjectPrefKey = 'current_project_id';
 
@@ -28,8 +28,9 @@ abstract class AppConstants {
       String.fromEnvironment('ANTHROPIC_API_KEY');
 
   // Voice recognition
-  static const Duration listenTimeout = Duration(seconds: 30);
-  static const Duration pauseTimeout = Duration(seconds: 3);
+  static const Duration listenTimeout = Duration(seconds: 60);
+  static const Duration pauseTimeout = Duration(seconds: 5);
+  static const Duration maxRecordingDuration = Duration(minutes: 1);
   static const String defaultLocale = 'ru_RU';
 
   // Google Drive backup
