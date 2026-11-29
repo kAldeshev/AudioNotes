@@ -1,0 +1,166 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../../app_update_service.dart';
+
+class AppUpdateTile extends StatefulWidget {
+  final int currentBuild;
+  final String packageName;
+
+  const AppUpdateTile({
+    super.key,
+    required this.currentBuild,
+    required this.packageName,
+  });
+
+  @override
+  State<AppUpdateTile> createState() => _AppUpdateTileState();
+}
+
+class _AppUpdateTileState extends State<AppUpdateTile> {
+  late final AppUpdateService _service;
+  File? _downloadedApk;
+  String? _status;
+  double? _progress;
+  bool _isBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = AppUpdateService();
+  }
+
+  @override
+  void dispose() {
+    _service.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handlePressed() async {
+    if (_isBusy) return;
+    setState(() {
+      _isBusy = true;
+      _progress = null;
+      _status = _downloadedApk == null
+          ? 'Checking for updates…'
+          : 'Opening installer…';
+    });
+
+    try {
+      if (_downloadedApk != null) {
+        final launched = await _service.install(_downloadedApk!);
+        if (mounted) {
+          setState(() {
+            _status = launched
+                ? 'Android installer opened.'
+                : 'Allow installs from AudioNotes, then tap Install update.';
+          });
+        }
+        return;
+      }
+
+      final update = await _service.checkForUpdate(
+        currentBuild: widget.currentBuild,
+        packageName: widget.packageName,
+      );
+      if (update == null) {
+        if (mounted) setState(() => _status = 'You’re using the latest version.');
+        return;
+      }
+
+      if (!mounted) return;
+      final shouldDownload = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Version ${update.versionName} is available'),
+          content: Text(
+            update.releaseNotes.isEmpty
+                ? 'Download and install this update?'
+                : update.releaseNotes,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Later'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Download'),
+            ),
+          ],
+        ),
+      );
+      if (shouldDownload != true || !mounted) return;
+
+      setState(() {
+        _status = 'Downloading update…';
+        _progress = 0;
+      });
+      final apk = await _service.download(
+        update,
+        onProgress: (progress) {
+          if (!mounted) return;
+          setState(() => _progress = progress);
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _downloadedApk = apk;
+        _status = 'Opening Android installer…';
+      });
+      final launched = await _service.install(apk);
+      if (mounted) {
+        setState(() {
+          _status = launched
+              ? 'Android installer opened.'
+              : 'Allow installs from AudioNotes, then tap Install update.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _status = 'Update check failed. Check your connection and GitHub Releases setup.';
+          _progress = null;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        ListTile(
+          leading: Icon(Icons.system_update_alt_rounded, color: colors.primary),
+          title: const Text('App updates'),
+          subtitle: Text(
+            _status ?? 'Check for a newer version',
+            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+          ),
+          trailing: _isBusy && _progress == null
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : FilledButton.tonal(
+                  onPressed: _isBusy ? null : _handlePressed,
+                  child: Text(
+                    _downloadedApk == null ? 'Check' : 'Install update',
+                  ),
+                ),
+        ),
+        if (_isBusy && _progress != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: LinearProgressIndicator(value: _progress),
+          ),
+      ],
+    );
+  }
+}
+
