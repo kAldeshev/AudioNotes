@@ -9,6 +9,7 @@ import '../../../../core/auth/presentation/state/auth_state.dart';
 import '../../../../core/calendar/domain/entities/sync_mode.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/calendar/presentation/state/calendar_settings_state.dart';
+import '../../../../core/update/presentation/widgets/app_update_tile.dart';
 
 import '../../../ai_insights/domain/entities/ai_settings.dart';
 import '../../../ai_insights/presentation/providers/ai_insights_providers.dart';
@@ -436,6 +437,14 @@ class SettingsScreen extends ConsumerWidget {
             error: (_, __) => const Text('—'),
           ),
         ),
+        packageInfo.when(
+          data: (info) => AppUpdateTile(
+            currentBuild: int.tryParse(info.buildNumber) ?? 0,
+            packageName: info.packageName,
+          ),
+          loading: () => const SizedBox.shrink(),
+          error: (_, __) => const SizedBox.shrink(),
+        ),
         ListTile(
           leading: const Icon(Icons.balance_rounded),
           title: const Text('Open Source Licenses'),
@@ -624,3 +633,4 @@ class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
         AIProviderType.mock => 'Mock (offline)',
       };
 }
+

@@ -68,5 +68,11 @@ service cloud.firestore {
                       request.auth.token.email == resource.data.inviteeEmail
                     );
     }
+    // Public, read-only metadata for the Android app's update check.
+    // APKs are downloaded from a public Google Drive link.
+    match /app_updates/{platform} {
+      allow read: if platform == 'android';
+      allow write: if false;
+    }
   }
 }
