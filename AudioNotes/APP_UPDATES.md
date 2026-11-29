@@ -8,42 +8,43 @@ Android's installer.
 
 ## One-time setup
 
-1. Create a **public** GitHub repository named \`AudioNotes-Releases\` under
-   the \`kAldeshev\` account. It should contain release assets only.
-2. Build an APK whose package name and signing certificate match the app
-   installed on the phone.
-3. Calculate its SHA-256 checksum on Windows:
-   \`Get-FileHash .\\build\\app\\outputs\\flutter-apk\\app-release.apk -Algorithm SHA256\`.
-4. Create a GitHub release in \`AudioNotes-Releases\` and attach:
-   - \`app-release.apk\`
-   - \`update.json\`, with this content:
+The workflow in `.github/workflows/android-release.yml` builds and publishes
+updates when a version tag is pushed to the private AudioNotes repository.
 
-\`\`\`json
-{
-  "versionCode": 2,
-  "versionName": "1.0.1",
-  "packageName": "com.audionotes.audio_notes",
-  "apkAsset": "app-release.apk",
-  "sha256": "64-character-lowercase-sha256-of-the-apk",
-  "releaseNotes": "What changed in this version."
-}
-\`\`\`
+1. In **AudioNotes → Settings → Secrets and variables → Actions**, add:
+   - `ANDROID_DEBUG_KEYSTORE_BASE64`: base64 contents of the debug keystore
+     already used to sign the app on your phone. On Windows, run this locally
+     and copy its output directly into the GitHub secret:
+     `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\debug.keystore"))`
+   - `RELEASES_REPO_TOKEN`: a fine-grained GitHub token restricted to
+     `kAldeshev/AudioNotes-Releases` with **Contents: Read and write**.
+2. Keep the keystore secret private. Do not paste its value into chat or commit
+   the keystore file to either repository.
+3. Confirm that `AudioNotes-Releases` is public.
 
-The \`packageName\` must match the app being updated. For the local development
-variant use \`com.audionotes.audio_notes.dev\`. The release must be published,
-not left as a draft, because the app checks the latest published release.
+The signing key must stay the same as the one used by the app already installed
+on the phone. The workflow installs that key on its temporary runner before
+building. Without it, Android will reject an update as signed by a different
+certificate.
 
-## Publishing later updates
+## Publishing updates
 
-1. Increment the build number in \`pubspec.yaml\`, for example
-   \`version: 1.0.1+2\`.
-2. Build the APK with \`flutter build apk --release\`.
-3. Calculate the checksum and create a new GitHub release with the APK and
-   matching \`update.json\`. Increase \`versionCode\` for every release.
-4. Publish the release. The app will find it from Settings → App updates.
+1. Increase the version and build number in `pubspec.yaml`, for example
+   `version: 1.0.1+2`.
+2. Commit and push the change to `master`.
+3. Create and push a matching tag. For version `1.0.1`, run:
+   `git tag v1.0.1`
+   `git push origin v1.0.1`
+4. GitHub Actions builds the signed APK, calculates its SHA-256 checksum,
+   creates `update.json`, and publishes both files as a release in
+   `AudioNotes-Releases`.
 
-This project currently signs release APKs with the local debug keystore.
-Build updates on the same PC and keep that keystore unchanged, or Android will
-reject the update because its signing certificate does not match the installed
-app. Android also requires the user to allow AudioNotes to install unknown
-apps and confirm each installation.
+The package name is read from `android/app/build.gradle`. It must match the
+installed app; the standard package is `com.audionotes.audio_notes`. If the
+phone has a separately installed development variant, that variant must be
+built and published with its own matching package name.
+
+Android still requires the user to allow installs from AudioNotes and confirm
+each installation. Standard GitHub-hosted runners in public repositories are
+free; private repository runs use the included Actions allowance for the
+account plan.
