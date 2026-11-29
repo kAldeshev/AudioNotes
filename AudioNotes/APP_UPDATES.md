@@ -8,7 +8,7 @@ Android's installer.
 
 ## One-time setup
 
-The workflow in `.github/workflows/android-release.yml` builds and publishes
+The workflow at `.github/workflows/android-release.yml` builds and publishes
 updates when a version tag is pushed to the private AudioNotes repository.
 
 1. In **AudioNotes → Settings → Secrets and variables → Actions**, add:
