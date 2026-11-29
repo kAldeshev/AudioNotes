@@ -59,36 +59,32 @@ class TaskListItem extends StatelessWidget {
       ),
       onDismissed: (_) => onDelete(),
       child: Card(
-        child: InkWell(
-          onTap: onToggle,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _MainRow(
-                  task: task,
-                  onToggle: onToggle,
-                  onEdit: onEdit,
-                  theme: theme,
-                ),
-                if (task.subtasks.isNotEmpty) ...[
-                  const Divider(height: 12, thickness: 0.5),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 36),
-                    child: Column(
-                      children: task.subtasks
-                          .map((s) => _SubtaskItem(
-                                subtask: s,
-                                onToggle: () => onToggleSubtask(s),
-                              ))
-                          .toList(),
-                    ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _MainRow(
+                task: task,
+                onToggle: onToggle,
+                onEdit: onEdit,
+                theme: theme,
+              ),
+              if (task.subtasks.isNotEmpty) ...[
+                const Divider(height: 12, thickness: 0.5),
+                Padding(
+                  padding: const EdgeInsets.only(left: 36),
+                  child: Column(
+                    children: task.subtasks
+                        .map((s) => _SubtaskItem(
+                              subtask: s,
+                              onToggle: () => onToggleSubtask(s),
+                            ))
+                        .toList(),
                   ),
-                ],
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -161,18 +157,13 @@ class _MainRow extends StatelessWidget {
                 const SizedBox(height: 3),
                 _DueDateRow(dueDate: task.dueDate!, theme: theme),
               ],
+              if (task.isCompleted && task.completedAt != null) ...[
+                const SizedBox(height: 3),
+                _CompletedAtRow(completedAt: task.completedAt!, theme: theme),
+              ],
             ],
           ),
         ),
-        if (task.isCompleted)
-          Padding(
-            padding: const EdgeInsets.only(right: 4, top: 2),
-            child: Icon(
-              Icons.check_circle_outline_rounded,
-              size: 18,
-              color: theme.colorScheme.primary.withValues(alpha: 0.5),
-            ),
-          ),
         IconButton(
           icon: const Icon(Icons.edit_outlined, size: 18),
           onPressed: onEdit,
@@ -303,6 +294,32 @@ class _DueDateRow extends StatelessWidget {
   }
 }
 
+class _CompletedAtRow extends StatelessWidget {
+  final DateTime completedAt;
+  final ThemeData theme;
+
+  const _CompletedAtRow({required this.completedAt, required this.theme});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = theme.colorScheme.primary.withValues(alpha: 0.76);
+    return Row(
+      children: [
+        Icon(Icons.check_circle_outline_rounded, size: 12, color: color),
+        const SizedBox(width: 4),
+        Text(
+          'Completed ${DateFormatter.formatDueDate(completedAt)}',
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            color: color,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _PriorityDot extends StatelessWidget {
   final TaskPriority priority;
 
@@ -405,29 +422,43 @@ class _TaskCheckbox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return GestureDetector(
-      onTap: onToggle,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: isCompleted ? theme.colorScheme.primary : Colors.transparent,
-          border: Border.all(
-            color: isCompleted
-                ? theme.colorScheme.primary
-                : theme.colorScheme.outline,
-            width: 2,
+    return Semantics(
+      button: true,
+      label: isCompleted ? 'Mark task active' : 'Mark task completed',
+      child: InkResponse(
+        onTap: onToggle,
+        radius: 24,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 23,
+              height: 23,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isCompleted
+                    ? theme.colorScheme.primary
+                    : Colors.transparent,
+                border: Border.all(
+                  color: isCompleted
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline,
+                  width: 2,
+                ),
+              ),
+              child: isCompleted
+                  ? Icon(
+                      Icons.check_rounded,
+                      size: 14,
+                      color: theme.colorScheme.onPrimary,
+                    )
+                  : null,
+            ),
           ),
         ),
-        child: isCompleted
-            ? Icon(
-                Icons.check_rounded,
-                size: 14,
-                color: theme.colorScheme.onPrimary,
-              )
-            : null,
       ),
     );
   }

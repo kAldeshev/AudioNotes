@@ -34,6 +34,8 @@ class TasksScreen extends ConsumerStatefulWidget {
 
 class _TasksScreenState extends ConsumerState<TasksScreen>
     with WidgetsBindingObserver {
+  final TextEditingController _searchController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +55,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -253,6 +256,12 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     }
 
     final displayed = state.displayedTasks;
+    final query = _searchController.text.trim().toLowerCase();
+    final searchedTasks = query.isEmpty
+        ? displayed
+        : displayed
+            .where((task) => task.title.toLowerCase().contains(query))
+            .toList();
 
     return Column(
       children: [
@@ -261,15 +270,62 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             minHeight: 2,
             color: Theme.of(context).colorScheme.primary,
           ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+          child: TextField(
+            controller: _searchController,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Search tasks',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _searchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+              filled: true,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
+              contentPadding: const EdgeInsets.symmetric(vertical: 13),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .outlineVariant
+                      .withValues(alpha: 0.6),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: Theme.of(context).colorScheme.primary,
+                  width: 1.5,
+                ),
+              ),
+            ),
+          ),
+        ),
         SortFilterBar(
           selectedFilter: state.filter,
           onFilterChanged: (f) => ref.read(tasksProvider.notifier).setFilter(f),
         ),
         Expanded(
-          child: displayed.isEmpty
+          child: searchedTasks.isEmpty
               ? Center(
                   child: Text(
-                    'No tasks match this filter',
+                    query.isEmpty
+                        ? 'No tasks match this filter'
+                        : 'No tasks match your search',
                     style: GoogleFonts.inter(
                       color: Theme.of(context)
                           .colorScheme
@@ -278,7 +334,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                     ),
                   ),
                 )
-              : _TaskList(tasks: displayed),
+              : _TaskList(tasks: searchedTasks),
         ),
       ],
     );

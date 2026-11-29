@@ -9,7 +9,8 @@ enum TaskSort {
   oldestFirst,
   dueDate,
   priority,
-  alphabetical;
+  alphabetical,
+  completedAt;
 
   String get label => switch (this) {
         TaskSort.newestFirst => 'Newest first',
@@ -17,6 +18,7 @@ enum TaskSort {
         TaskSort.dueDate => 'By due date',
         TaskSort.priority => 'By priority',
         TaskSort.alphabetical => 'A – Z',
+        TaskSort.completedAt => 'Recently completed',
       };
 }
 
@@ -152,6 +154,16 @@ class TasksState extends Equatable {
       case TaskSort.alphabetical:
         result.sort(
             (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      case TaskSort.completedAt:
+        result.sort((a, b) {
+          if (a.isCompleted != b.isCompleted) {
+            return a.isCompleted ? 1 : -1;
+          }
+          if (!a.isCompleted) return b.createdAt.compareTo(a.createdAt);
+          final aCompletedAt = a.completedAt ?? a.lastModified;
+          final bCompletedAt = b.completedAt ?? b.lastModified;
+          return bCompletedAt.compareTo(aCompletedAt);
+        });
     }
     return result;
   }

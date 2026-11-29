@@ -15,6 +15,7 @@ class TaskModel {
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
       is_completed INTEGER NOT NULL DEFAULT 0,
+      completed_at INTEGER,
       created_at INTEGER NOT NULL,
       due_date INTEGER,
       priority TEXT NOT NULL DEFAULT 'none',
@@ -38,6 +39,7 @@ class TaskModel {
   final String id;
   final String title;
   final bool isCompleted;
+  final DateTime? completedAt;
   final DateTime createdAt;
   final DateTime? dueDate;
   final TaskPriority priority;
@@ -60,6 +62,7 @@ class TaskModel {
     required this.id,
     required this.title,
     required this.isCompleted,
+    this.completedAt,
     required this.createdAt,
     this.dueDate,
     this.priority = TaskPriority.none,
@@ -84,6 +87,7 @@ class TaskModel {
       id: map['id'] as String,
       title: map['title'] as String,
       isCompleted: (map['is_completed'] as int) == 1,
+      completedAt: _completedAtFrom(map),
       createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
       dueDate: map['due_date'] != null
           ? DateTime.fromMillisecondsSinceEpoch(map['due_date'] as int)
@@ -120,6 +124,7 @@ class TaskModel {
         'id': id,
         'title': title,
         'is_completed': isCompleted ? 1 : 0,
+        'completed_at': completedAt?.millisecondsSinceEpoch,
         'created_at': createdAt.millisecondsSinceEpoch,
         'due_date': dueDate?.millisecondsSinceEpoch,
         'priority': priority.name,
@@ -150,6 +155,7 @@ class TaskModel {
         id: task.id,
         title: task.title,
         isCompleted: task.isCompleted,
+        completedAt: task.completedAt,
         createdAt: task.createdAt,
         dueDate: task.dueDate,
         priority: task.priority,
@@ -173,6 +179,7 @@ class TaskModel {
         id: id,
         title: title,
         isCompleted: isCompleted,
+        completedAt: completedAt,
         createdAt: createdAt,
         dueDate: dueDate,
         priority: priority,
@@ -198,6 +205,20 @@ class TaskModel {
     } catch (_) {
       return TaskPriority.none;
     }
+  }
+
+  static DateTime? _completedAtFrom(Map<String, dynamic> map) {
+    final completedAt = map['completed_at'] as int?;
+    if (completedAt != null) {
+      return DateTime.fromMillisecondsSinceEpoch(completedAt);
+    }
+    if ((map['is_completed'] as int? ?? 0) != 1) return null;
+
+    final lastModified = map['last_modified'] as int? ?? 0;
+    final fallback = lastModified > 0
+        ? lastModified
+        : map['created_at'] as int;
+    return DateTime.fromMillisecondsSinceEpoch(fallback);
   }
 
   static List<Subtask> _subtasksFrom(String json) {

@@ -303,9 +303,12 @@ class TasksNotifier extends StateNotifier<TasksState> {
   }
 
   Future<void> toggleTask(Task task) async {
+    final now = DateTime.now();
+    final isCompleting = !task.isCompleted;
     final updated = task.copyWith(
-      isCompleted: !task.isCompleted,
-      lastModified: DateTime.now(),
+      isCompleted: isCompleting,
+      completedAt: isCompleting ? now : null,
+      lastModified: now,
     );
     state = state.copyWith(
       tasks: state.tasks.map((t) => t.id == task.id ? updated : t).toList(),
@@ -467,6 +470,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
       id: _uuid.v4(),
       title: occurrence.title,
       isCompleted: occurrence.isCompleted,
+      completedAt: occurrence.completedAt,
       createdAt: occurrence.createdAt,
       dueDate: occurrence.dueDate,
       priority: occurrence.priority,

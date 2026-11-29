@@ -129,6 +129,19 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
           await db.execute(
               'ALTER TABLE ${ProjectModel.tableName} ADD COLUMN last_modified INTEGER');
         }
+        if (oldVersion < 9) {
+          await db.execute(
+            'ALTER TABLE ${TaskModel.tableName} ADD COLUMN completed_at INTEGER',
+          );
+          await db.execute('''
+            UPDATE ${TaskModel.tableName}
+            SET completed_at = CASE
+              WHEN last_modified > 0 THEN last_modified
+              ELSE created_at
+            END
+            WHERE is_completed = 1 AND completed_at IS NULL
+          ''');
+        }
       },
     );
   }

@@ -60,33 +60,50 @@ class _VoiceOverlayState extends ConsumerState<VoiceOverlay> {
         ],
       ),
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _StatusHeader(status: voiceState.status, theme: theme),
-              const SizedBox(height: 24),
-              WaveformVisualizer(
-                soundLevel: voiceState.soundLevel,
-                isActive: voiceState.isListening,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(height: 24),
-              _TranscriptBox(
-                text: voiceState.transcribedText,
-                theme: theme,
-              ),
-              const SizedBox(height: 24),
-              _ActionRow(
-                voiceState: voiceState,
-                onStop: () =>
-                    ref.read(voiceInputProvider.notifier).stopListening(),
-                onConfirm: () => _confirmTask(voiceState.transcribedText),
-                onCancel: _cancel,
-                theme: theme,
-              ),
-            ],
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _StatusHeader(
+                  status: voiceState.status,
+                  elapsed: voiceState.elapsed,
+                  theme: theme,
+                ),
+                if (voiceState.errorMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    voiceState.errorMessage!,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                WaveformVisualizer(
+                  soundLevel: voiceState.soundLevel,
+                  isActive: voiceState.isListening,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(height: 24),
+                _TranscriptBox(
+                  text: voiceState.transcribedText,
+                  theme: theme,
+                ),
+                const SizedBox(height: 24),
+                _ActionRow(
+                  voiceState: voiceState,
+                  onStop: () =>
+                      ref.read(voiceInputProvider.notifier).stopListening(),
+                  onConfirm: () => _confirmTask(voiceState.transcribedText),
+                  onCancel: _cancel,
+                  theme: theme,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -98,9 +115,14 @@ class _VoiceOverlayState extends ConsumerState<VoiceOverlay> {
 
 class _StatusHeader extends StatelessWidget {
   final VoiceInputStatus status;
+  final Duration elapsed;
   final ThemeData theme;
 
-  const _StatusHeader({required this.status, required this.theme});
+  const _StatusHeader({
+    required this.status,
+    required this.elapsed,
+    required this.theme,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -132,19 +154,57 @@ class _StatusHeader extends StatelessWidget {
         ),
     };
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    final seconds = elapsed.inSeconds.clamp(0, 60);
+    final minutesText = (seconds ~/ 60).toString().padLeft(2, '0');
+    final secondsText = (seconds % 60).toString().padLeft(2, '0');
+
+    return Column(
       children: [
-        Icon(icon, color: color, size: 20),
-        const SizedBox(width: 8),
-        Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+            if (status == VoiceInputStatus.listening) ...[
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Text(
+                  '$minutesText:$secondsText / 01:00',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
+        if (status == VoiceInputStatus.listening) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Short pauses resume automatically. Recording stops after one minute.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              height: 1.35,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ],
     );
   }

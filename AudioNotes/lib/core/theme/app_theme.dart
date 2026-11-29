@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 abstract class AppTheme {
-  static const _seedColor = Color(0xFF6750A4); // Material 3 purple seed
+  static const _seedColor = Color(0xFF356A65); // AudioNotes signal teal
 
   static ThemeData light() {
     final colorScheme = ColorScheme.fromSeed(seedColor: _seedColor);
@@ -20,6 +20,12 @@ abstract class AppTheme {
   static ThemeData _buildTheme(ColorScheme colorScheme) {
     final textTheme = GoogleFonts.interTextTheme(
       ThemeData(brightness: colorScheme.brightness).textTheme,
+    ).copyWith(
+      titleLarge: GoogleFonts.manrope(
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        color: colorScheme.onSurface,
+      ),
     );
 
     return ThemeData(
@@ -30,7 +36,7 @@ abstract class AppTheme {
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 1,
-        titleTextStyle: GoogleFonts.inter(
+        titleTextStyle: GoogleFonts.manrope(
           fontSize: 22,
           fontWeight: FontWeight.w600,
           color: colorScheme.onSurface,

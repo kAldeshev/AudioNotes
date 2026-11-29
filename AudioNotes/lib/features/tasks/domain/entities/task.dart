@@ -10,6 +10,7 @@ class Task extends Equatable {
   final String id;
   final String title;
   final bool isCompleted;
+  final DateTime? completedAt;
   final DateTime createdAt;
   final DateTime? dueDate;
   final TaskPriority priority;
@@ -34,6 +35,7 @@ class Task extends Equatable {
     required this.id,
     required this.title,
     required this.isCompleted,
+    this.completedAt,
     required this.createdAt,
     this.dueDate,
     this.priority = TaskPriority.none,
@@ -60,6 +62,7 @@ class Task extends Equatable {
     String? id,
     String? title,
     bool? isCompleted,
+    Object? completedAt = _keep,
     DateTime? createdAt,
     Object? dueDate = _keep,
     TaskPriority? priority,
@@ -82,6 +85,9 @@ class Task extends Equatable {
         id: id ?? this.id,
         title: title ?? this.title,
         isCompleted: isCompleted ?? this.isCompleted,
+        completedAt: identical(completedAt, _keep)
+            ? this.completedAt
+            : completedAt as DateTime?,
         createdAt: createdAt ?? this.createdAt,
         dueDate:
             identical(dueDate, _keep) ? this.dueDate : dueDate as DateTime?,
@@ -117,6 +123,7 @@ class Task extends Equatable {
         id,
         title,
         isCompleted,
+        completedAt,
         createdAt,
         dueDate,
         priority,

@@ -7,12 +7,14 @@ class VoiceInputState extends Equatable {
   final String transcribedText;
   final String? errorMessage;
   final double soundLevel;
+  final Duration elapsed;
 
   const VoiceInputState({
     this.status = VoiceInputStatus.idle,
     this.transcribedText = '',
     this.errorMessage,
     this.soundLevel = 0.0,
+    this.elapsed = Duration.zero,
   });
 
   bool get isListening => status == VoiceInputStatus.listening;
@@ -25,16 +27,18 @@ class VoiceInputState extends Equatable {
     String? transcribedText,
     String? errorMessage,
     double? soundLevel,
+    Duration? elapsed,
   }) {
     return VoiceInputState(
       status: status ?? this.status,
       transcribedText: transcribedText ?? this.transcribedText,
       errorMessage: errorMessage,
       soundLevel: soundLevel ?? this.soundLevel,
+      elapsed: elapsed ?? this.elapsed,
     );
   }
 
   @override
   List<Object?> get props =>
-      [status, transcribedText, errorMessage, soundLevel];
+      [status, transcribedText, errorMessage, soundLevel, elapsed];
 }
