@@ -142,29 +142,43 @@ final deleteProjectUseCaseProvider = Provider<DeleteProjectUseCase>((ref) {
 final taskUnderstandingServiceProvider =
     Provider<TaskUnderstandingService>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
-  final keyOverride = prefs.getString(AppConstants.aiApiKeyOverrideKey) ?? '';
-  final providerName =
-      prefs.getString(AppConstants.aiProviderTypeKey) ?? 'openai';
-  final isAnthropic = providerName == 'anthropic';
+  // Read settings when each task is submitted. The preference object is
+  // mutable, but Riverpod does not rebuild this provider when a key changes.
+  return _PreferencesTaskUnderstandingService(prefs);
+});
 
-  // Runtime key from Settings wins over compile-time --dart-define key.
-  final openAiKey = (!isAnthropic && keyOverride.isNotEmpty)
-      ? keyOverride
-      : AppConstants.openAiApiKey;
-  final anthropicKey = (isAnthropic && keyOverride.isNotEmpty)
-      ? keyOverride
-      : AppConstants.anthropicApiKey;
+class _PreferencesTaskUnderstandingService implements TaskUnderstandingService {
+  const _PreferencesTaskUnderstandingService(this._prefs);
 
-  if (isAnthropic && anthropicKey.isNotEmpty) {
-    return ClaudeTaskUnderstandingService(apiKey: anthropicKey);
+  final SharedPreferences _prefs;
+
+  @override
+  Future<TaskUnderstanding> understand(String text, DateTime now) {
+    final keyOverride = _prefs.getString(AppConstants.aiApiKeyOverrideKey) ?? '';
+    final providerName =
+        _prefs.getString(AppConstants.aiProviderTypeKey) ?? 'openai';
+    final isAnthropic = providerName == 'anthropic';
+
+    // Runtime key from Settings wins over compile-time --dart-define key.
+    final openAiKey = (!isAnthropic && keyOverride.isNotEmpty)
+        ? keyOverride
+        : AppConstants.openAiApiKey;
+    final anthropicKey = (isAnthropic && keyOverride.isNotEmpty)
+        ? keyOverride
+        : AppConstants.anthropicApiKey;
+
+    final TaskUnderstandingService service;
+    if (isAnthropic && anthropicKey.isNotEmpty) {
+      service = ClaudeTaskUnderstandingService(apiKey: anthropicKey);
+    } else if (openAiKey.isNotEmpty) {
+      service = OpenAITaskUnderstandingService(apiKey: openAiKey);
+    } else if (anthropicKey.isNotEmpty) {
+      service = ClaudeTaskUnderstandingService(apiKey: anthropicKey);
+    } else {
+      service = const FallbackTaskUnderstandingService();
+    }
+    return service.understand(text, now);
   }
-  if (openAiKey.isNotEmpty) {
-    return OpenAITaskUnderstandingService(apiKey: openAiKey);
-  }
-  if (anthropicKey.isNotEmpty) {
-    return ClaudeTaskUnderstandingService(apiKey: anthropicKey);
-  }
-  return const FallbackTaskUnderstandingService();
 });
 
 // ── Presentation ──────────────────────────────────────────────────────────────
