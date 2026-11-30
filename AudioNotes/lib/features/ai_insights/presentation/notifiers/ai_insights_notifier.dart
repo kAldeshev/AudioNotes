@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -19,11 +17,13 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
   AIInsightsNotifier({
     required AIConversationRepository conversationRepo,
     required AISettings initialSettings,
+    this.onHistoryChanged,
   })  : _conversationRepo = conversationRepo,
         _settings = initialSettings,
         super(const AIInsightsState());
 
   final AIConversationRepository _conversationRepo;
+  final void Function()? onHistoryChanged;
   AISettings _settings;
 
   static const _uuid = Uuid();
@@ -40,19 +40,6 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
       return;
     }
 
-    if (!PromptRepository.isTaskRelated(text)) {
-      final offTopicMsg = AIMessage(
-        id: _uuid.v4(),
-        role: AIRole.assistant,
-        content: PromptRepository.offTopicResponse,
-        timestamp: DateTime.now(),
-      );
-      state = state.copyWith(
-        messages: [...state.messages, offTopicMsg],
-      );
-      return;
-    }
-
     final userMsg = AIMessage(
       id: _uuid.v4(),
       role: AIRole.user,
@@ -60,11 +47,30 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
       timestamp: DateTime.now(),
     );
 
+    if (!PromptRepository.isTaskRelated(text)) {
+      final offTopicMsg = AIMessage(
+        id: _uuid.v4(),
+        role: AIRole.assistant,
+        content: PromptRepository.offTopicResponse,
+        timestamp: DateTime.now(),
+      );
+      final updatedMessages = [...state.messages, userMsg, offTopicMsg];
+      state = state.copyWith(messages: updatedMessages);
+      if (_settings.historyEnabled) {
+        await _persistConversationSafely(updatedMessages);
+      }
+      return;
+    }
+
     state = state.copyWith(
       messages: [...state.messages, userMsg],
       isLoading: true,
       errorMessage: null,
     );
+
+    if (_settings.historyEnabled) {
+      await _persistConversationSafely(state.messages);
+    }
 
     try {
       final provider = AIProviderFactory.create(_settings);
@@ -92,12 +98,22 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
       );
 
       if (_settings.historyEnabled) {
-        unawaited(_persistConversation(updatedMessages));
+        await _persistConversationSafely(updatedMessages);
       }
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
         errorMessage: _formatError(e.toString()),
+      );
+    }
+  }
+
+  Future<void> _persistConversationSafely(List<AIMessage> messages) async {
+    try {
+      await _persistConversation(messages);
+    } catch (_) {
+      state = state.copyWith(
+        errorMessage: 'The AI response is ready, but conversation history could not be saved.',
       );
     }
   }
@@ -112,24 +128,33 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
         ? '${firstUserMsg.content.substring(0, 50)}…'
         : firstUserMsg.content;
 
-    if (state.conversationId == null) {
+    final conversationId = state.conversationId;
+    if (conversationId == null) {
       final id = _uuid.v4();
-      final conversation = AIConversation(
+      await _conversationRepo.save(AIConversation(
         id: id,
         title: title,
         messages: messages,
         createdAt: now,
         updatedAt: now,
-      );
-      await _conversationRepo.save(conversation);
+      ));
       state = state.copyWith(conversationId: id);
     } else {
-      final existing = await _conversationRepo.load(state.conversationId!);
-      if (existing != null) {
-        await _conversationRepo
-            .update(existing.copyWith(messages: messages, updatedAt: now));
+      final existing = await _conversationRepo.load(conversationId);
+      final conversation = AIConversation(
+        id: conversationId,
+        title: title,
+        messages: messages,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      );
+      if (existing == null) {
+        await _conversationRepo.save(conversation);
+      } else {
+        await _conversationRepo.update(conversation);
       }
     }
+    onHistoryChanged?.call();
   }
 
   void startNewConversation() {
