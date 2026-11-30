@@ -110,16 +110,20 @@ class TasksNotifier extends StateNotifier<TasksState> {
     final trimmed = rawText.trim();
     if (trimmed.isEmpty) return;
 
-    state = state.copyWith(isAddingTask: true);
+    state = state.copyWith(isAddingTask: true, errorMessage: null);
 
     final callTime = DateTime.now();
     TaskUnderstanding understanding;
     try {
       understanding = await _understandingService
           .understand(trimmed, callTime)
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 30));
     } catch (_) {
       understanding = TaskUnderstanding(title: trimmed);
+      state = state.copyWith(
+        errorMessage: 'AI analysis failed. The task was saved as plain text; '
+            'check the AI key and internet connection.',
+      );
     }
 
     final reminderAt = manualReminderAt ?? understanding.reminderAt;
