@@ -45,10 +45,10 @@ class OpenAITaskUnderstandingService implements TaskUnderstandingService {
     final message = (choices.first as Map<String, dynamic>)['message']
         as Map<String, dynamic>;
     final content = message['content'] as String;
-    return _parse(content.trim(), text);
+    return _parse(content.trim());
   }
 
-  TaskUnderstanding _parse(String jsonText, String fallbackTitle) {
+  TaskUnderstanding _parse(String jsonText) {
     try {
       final map = jsonDecode(jsonText) as Map<String, dynamic>;
 
@@ -74,7 +74,7 @@ class OpenAITaskUnderstandingService implements TaskUnderstandingService {
         recurrenceRule: _parseRecurrence(map['recurrence']),
       );
     } catch (_) {
-      return TaskUnderstanding(title: fallbackTitle);
+      throw const TaskUnderstandingException('AI returned invalid task data.');
     }
   }
 

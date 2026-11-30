@@ -14,6 +14,22 @@
       },
       "oauth_client": [
         {
+          "client_id": "45235317547-kvhpnvqn4pieh138ua3f301tk3g3qc5i.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.audionotes.audio_notes",
+            "certificate_hash": "decc5974243117b45594e13a420f3d050fe4e381"
+          }
+        },
+        {
+          "client_id": "45235317547-uo44d0j5jugh2qsj5ds77mvc0ch46ga4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.audionotes.audio_notes",
+            "certificate_hash": "e3912976aded84f22aec9b9cc016ff3c776f1cc6"
+          }
+        },
+        {
           "client_id": "45235317547-p4t99uqgjel5e7i3erojreqt9fm6qaec.apps.googleusercontent.com",
           "client_type": 3
         }

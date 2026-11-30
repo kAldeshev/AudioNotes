@@ -32,7 +32,15 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
     state = const VoiceInputState(status: VoiceInputStatus.initializing);
 
     final available = await _speech.initialize(
-      onError: (error) => _handleError(error.errorMsg),
+      onError: (error) {
+        if (_isRecoverableRecognitionError(error.errorMsg)) {
+          // Android ends a recognition session after silence/no-match. Treat
+          // this as a segment boundary and continue until the one-minute limit.
+          _scheduleRecognitionRestart();
+          return;
+        }
+        _handleError(error.errorMsg);
+      },
       onStatus: _handleStatus,
     );
 
@@ -186,6 +194,13 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
         ..._completedSegments,
         if (_currentSegment.trim().isNotEmpty) _currentSegment.trim(),
       ].join(' ').trim();
+
+  bool _isRecoverableRecognitionError(String raw) {
+    final message = raw.toLowerCase();
+    return message.contains('error_speech_timeout') ||
+        message.contains('error_no_match') ||
+        message.contains('error_busy');
+  }
 
   void _handleError(String raw) {
     if (_disposed || _stopRequested) return;

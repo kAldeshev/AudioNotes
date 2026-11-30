@@ -29,7 +29,21 @@ class ConversationLocalDatasourceImpl implements ConversationLocalDatasource {
   Future<Database> _openDatabase() async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, AppConstants.dbName);
-    return openDatabase(path, version: AppConstants.dbVersion);
+    return openDatabase(
+      path,
+      version: AppConstants.dbVersion,
+      onOpen: (db) async {
+        // Keep AI history available for databases where the table was skipped
+        // by an earlier create/upgrade path.
+        await db.execute('''CREATE TABLE IF NOT EXISTS ai_conversations (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          messages TEXT NOT NULL DEFAULT '[]',
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        )''');
+      },
+    );
   }
 
   @override
