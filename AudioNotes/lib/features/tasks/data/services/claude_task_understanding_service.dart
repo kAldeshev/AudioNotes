@@ -44,10 +44,10 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
     final contentList = body['content'] as List<dynamic>;
     final rawText =
         (contentList.first as Map<String, dynamic>)['text'] as String;
-    return _parse(rawText.trim(), text);
+    return _parse(rawText.trim());
   }
 
-  TaskUnderstanding _parse(String rawText, String fallbackTitle) {
+  TaskUnderstanding _parse(String rawText) {
     try {
       final match = RegExp(r'\{[\s\S]*\}').firstMatch(rawText);
       if (match == null) throw const FormatException('no JSON object');
@@ -76,7 +76,7 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
         recurrenceRule: _parseRecurrence(map['recurrence']),
       );
     } catch (_) {
-      return TaskUnderstanding(title: fallbackTitle);
+      throw const TaskUnderstandingException('AI returned invalid task data.');
     }
   }
 
