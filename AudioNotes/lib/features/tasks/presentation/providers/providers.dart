@@ -179,7 +179,7 @@ class _PreferencesTaskUnderstandingService implements TaskUnderstandingService {
     }
     return service.understand(text, now);
   }
-});
+}
 
 // ── Presentation ──────────────────────────────────────────────────────────────
 
