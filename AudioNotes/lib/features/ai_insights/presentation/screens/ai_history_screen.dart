@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../domain/entities/ai_conversation.dart';
+import '../../domain/entities/ai_message.dart';
 import '../providers/ai_insights_providers.dart';
 
 class AIHistoryScreen extends ConsumerWidget {
@@ -48,6 +50,11 @@ class AIHistoryScreen extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AIConversationDetailScreen(conversation: c),
+                  ),
+                ),
                 subtitle: Text(
                   DateFormat('MMM d, y · HH:mm').format(c.updatedAt),
                 ),
@@ -91,5 +98,71 @@ class AIHistoryScreen extends ConsumerWidget {
       await ref.read(aiConversationRepositoryProvider).deleteAll();
       ref.invalidate(aiConversationsProvider);
     }
+  }
+}
+
+
+class AIConversationDetailScreen extends StatelessWidget {
+  const AIConversationDetailScreen({super.key, required this.conversation});
+
+  final AIConversation conversation;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(conversation.title)),
+      body: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: conversation.messages.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final message = conversation.messages[index];
+          final isUser = message.role == AIRole.user;
+          return Align(
+            alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.82,
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: isUser
+                      ? theme.colorScheme.primaryContainer
+                      : theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isUser ? 'You' : 'AI Insights',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      SelectableText(message.content),
+                      const SizedBox(height: 4),
+                      Text(
+                        DateFormat('MMM d · HH:mm').format(message.timestamp),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 }
