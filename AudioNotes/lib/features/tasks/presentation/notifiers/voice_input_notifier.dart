@@ -15,6 +15,7 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
   Stopwatch _stopwatch = Stopwatch();
   Timer? _durationTimer;
   Timer? _restartTimer;
+  Timer? _sessionRotationTimer;
   String _currentSegment = '';
   bool _stopRequested = false;
   bool _disposed = false;
@@ -34,8 +35,8 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
     final available = await _speech.initialize(
       onError: (error) {
         if (_isRecoverableRecognitionError(error.errorMsg)) {
-          // Android ends a recognition session after silence/no-match. Treat
-          // this as a segment boundary and continue until the one-minute limit.
+          // Device speech services often terminate their native session early.
+          // Preserve recognized words and start another segment.
           _scheduleRecognitionRestart();
           return;
         }
@@ -104,6 +105,14 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
           listenMode: ListenMode.dictation,
         ),
       );
+      // Several Android speech services cap one recognition session at about
+      // 15–20 seconds. Rotate early so an ongoing one-minute dictation survives
+      // that native limit instead of losing the rest of the utterance.
+      _sessionRotationTimer?.cancel();
+      _sessionRotationTimer = Timer(
+        const Duration(seconds: 12),
+        () => unawaited(_rotateRecognitionSession()),
+      );
     } catch (error) {
       _handleError(error.toString());
     }
@@ -111,6 +120,16 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
 
   void _handleStatus(String status) {
     if (status != 'done' && status != 'notListening') return;
+    _scheduleRecognitionRestart();
+  }
+
+  Future<void> _rotateRecognitionSession() async {
+    if (_disposed || _stopRequested || !state.isListening) return;
+    try {
+      if (_speech.isListening) await _speech.stop();
+    } catch (_) {
+      // The platform may have closed the session between the check and stop.
+    }
     _scheduleRecognitionRestart();
   }
 
@@ -122,6 +141,7 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
       return;
     }
 
+    _sessionRotationTimer?.cancel();
     _restartTimer = Timer(_restartDelay, () {
       if (_disposed || _stopRequested || !state.isListening) return;
 
@@ -147,6 +167,7 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
 
     _stopRequested = true;
     _restartTimer?.cancel();
+    _sessionRotationTimer?.cancel();
     await _speech.stop();
     _finishListening();
   }
@@ -197,9 +218,12 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
 
   bool _isRecoverableRecognitionError(String raw) {
     final message = raw.toLowerCase();
-    return message.contains('error_speech_timeout') ||
-        message.contains('error_no_match') ||
-        message.contains('error_busy');
+    // Keep the overall dictation alive across transient/vendor-specific native
+    // recognizer errors. Permission and missing-service errors need user action.
+    return !message.contains('permission') &&
+        !message.contains('recognizer_not_found') &&
+        !message.contains('recognition service unavailable') &&
+        !message.contains('insufficient_permissions');
   }
 
   void _handleError(String raw) {
@@ -234,8 +258,10 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
   void _cancelTimers() {
     _durationTimer?.cancel();
     _restartTimer?.cancel();
+    _sessionRotationTimer?.cancel();
     _durationTimer = null;
     _restartTimer = null;
+    _sessionRotationTimer = null;
   }
 
   String _friendlyError(String raw) {

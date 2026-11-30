@@ -50,7 +50,15 @@ class GoogleAuthService implements AuthenticationService {
     } on AuthCancelledException {
       rethrow;
     } on PlatformException catch (e) {
-      throw AuthException(e.message ?? 'Google sign-in failed');
+      final details = e.message ?? e.toString();
+      if (details.contains('ApiException: 10') ||
+          details.contains('ApiException: 10:')) {
+        throw const AuthException(
+          'Google Sign-In configuration error (10). The APK signing SHA-1 '
+          'must match an Android OAuth client in Firebase.',
+        );
+      }
+      throw AuthException(details.isEmpty ? 'Google sign-in failed' : details);
     } catch (e) {
       if (e is AuthException) rethrow;
       throw AuthException(e.toString());

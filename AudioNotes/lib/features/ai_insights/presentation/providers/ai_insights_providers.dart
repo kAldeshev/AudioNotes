@@ -94,6 +94,7 @@ final aiInsightsProvider =
   final notifier = AIInsightsNotifier(
     conversationRepo: ref.watch(aiConversationRepositoryProvider),
     initialSettings: settings,
+    onHistoryChanged: () => ref.invalidate(aiConversationsProvider),
   );
   // Keep notifier settings in sync when aiSettingsProvider updates
   ref.listen<AISettings>(aiSettingsProvider, (_, next) {
