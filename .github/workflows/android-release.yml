@@ -53,6 +53,36 @@ jobs:
           printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
           chmod 600 "$HOME/.android/debug.keystore"
 
+          SIGNING_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sed -n 's/^[[:space:]]*SHA1:[[:space:]]*//p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [ -z "$SIGNING_SHA1" ]; then
+            echo "Could not read the APK signing certificate SHA-1."
+            exit 1
+          fi
+          echo "APK signing certificate SHA-1: $SIGNING_SHA1"
+          if ! python3 - "$SIGNING_SHA1" <<'PY'
+          import json
+          import sys
+
+          expected = sys.argv[1].lower()
+          with open("android/app/google-services.json", encoding="utf-8") as source:
+              config = json.load(source)
+          registered = {
+              (oauth.get("android_info") or {}).get("certificate_hash", "").lower()
+              for client in config.get("client", [])
+              if client.get("client_info", {}).get("android_client_info", {}).get("package_name")
+                 == "com.audionotes.audio_notes"
+              for oauth in client.get("oauth_client", [])
+              if oauth.get("client_type") == 1
+          }
+          if expected not in registered:
+              print("ERROR: this APK's signing SHA-1 is not registered as an Android OAuth client in google-services.json.")
+              print("Add the SHA-1 above to the Firebase Android app, download the new google-services.json, and commit it.")
+              sys.exit(1)
+          PY
+          then
+            exit 1
+          fi
+
           VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1 | tr -d "\r\"' ")"
           VERSION_NAME="$(printf '%s' "$VERSION" | cut -d '+' -f 1)"
           VERSION_CODE="$(printf '%s' "$VERSION" | awk -F '+' '{print $2}')"
