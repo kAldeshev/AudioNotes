@@ -113,7 +113,7 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
       await _persistConversation(messages);
     } catch (_) {
       state = state.copyWith(
-        errorMessage: 'The AI response is ready, but conversation history could not be saved.',
+        errorMessage: 'Conversation history could not be saved.',
       );
     }
   }
