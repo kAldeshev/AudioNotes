@@ -45,6 +45,13 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
           created_at INTEGER NOT NULL,
           retry_count INTEGER NOT NULL DEFAULT 0
         )''');
+        await db.execute('''CREATE TABLE IF NOT EXISTS ai_conversations (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          messages TEXT NOT NULL DEFAULT '[]',
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        )''');
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -140,6 +147,17 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
               ELSE created_at
             END
             WHERE is_completed = 1 AND completed_at IS NULL
+          ''');
+        }
+        if (oldVersion < 10) {
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS ai_conversations (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              messages TEXT NOT NULL DEFAULT '[]',
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
           ''');
         }
       },
