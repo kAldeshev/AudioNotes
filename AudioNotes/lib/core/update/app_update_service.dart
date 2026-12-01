@@ -64,6 +64,13 @@ class AppUpdateManifest {
   }
 }
 
+class CachedAppUpdate {
+  final AppUpdateManifest manifest;
+  final File apk;
+
+  const CachedAppUpdate({required this.manifest, required this.apk});
+}
+
 class AppUpdateService {
   static const _installerChannel = MethodChannel(
     'com.audionotes.audio_notes/app_updates',
@@ -186,13 +193,13 @@ class AppUpdateService {
       throw const HttpException('Update package is too large.');
     }
 
-    final directory = await getTemporaryDirectory();
+    final directory = await getApplicationSupportDirectory();
     final file = File(
       '${directory.path}${Platform.pathSeparator}audionotes_update.apk',
     );
-    if (await file.exists()) await file.delete();
+    final partialFile = File('${file.path}.part');
 
-    final sink = file.openWrite();
+    final sink = partialFile.openWrite();
     var received = 0;
     try {
       await for (final chunk
@@ -208,20 +215,86 @@ class AppUpdateService {
       await sink.flush();
     } catch (_) {
       await sink.close();
-      if (await file.exists()) await file.delete();
+      if (await partialFile.exists()) await partialFile.delete();
       rethrow;
     }
     await sink.close();
     onProgress(null);
 
-    final checksum = await sha256.bind(file.openRead()).first;
+    final checksum = await sha256.bind(partialFile.openRead()).first;
     if (checksum.toString() != update.sha256) {
-      await file.delete();
+      await partialFile.delete();
       throw const FormatException(
         'Downloaded update failed its integrity check.',
       );
     }
-    return file;
+
+    if (await file.exists()) await file.delete();
+    final savedFile = await partialFile.rename(file.path);
+    final manifestFile = File('${directory.path}${Platform.pathSeparator}audionotes_update.json');
+    final temporaryManifest = File('${manifestFile.path}.part');
+    await temporaryManifest.writeAsString(jsonEncode({
+      'versionCode': update.versionCode,
+      'versionName': update.versionName,
+      'packageName': update.packageName,
+      'apkAsset': update.apkAsset,
+      'apkUrl': update.apkUrl.toString(),
+      'sha256': update.sha256,
+      'releaseNotes': update.releaseNotes,
+    }), flush: true);
+    if (await manifestFile.exists()) await manifestFile.delete();
+    await temporaryManifest.rename(manifestFile.path);
+    return savedFile;
+  }
+
+  Future<CachedAppUpdate?> loadCachedUpdate({
+    required String packageName,
+    required int currentBuild,
+  }) async {
+    final directory = await getApplicationSupportDirectory();
+    final apk = File(
+      '${directory.path}${Platform.pathSeparator}audionotes_update.apk',
+    );
+    final manifestFile = File(
+      '${directory.path}${Platform.pathSeparator}audionotes_update.json',
+    );
+    if (!await apk.exists() || !await manifestFile.exists()) return null;
+
+    try {
+      final data = jsonDecode(await manifestFile.readAsString());
+      if (data is! Map<String, dynamic>) return null;
+      final rawUrl = data['apkUrl'];
+      if (rawUrl is! String) return null;
+      final uri = Uri.tryParse(rawUrl);
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          uri.host != 'github.com' ||
+          !uri.path.startsWith('/$_releaseRepository/releases/download/')) {
+        return null;
+      }
+      final update = AppUpdateManifest.fromMap(data, apkUrl: uri);
+      if (update.packageName != packageName) return null;
+      if (update.versionCode <= currentBuild) {
+        await _deleteCachedUpdate(apk, manifestFile);
+        return null;
+      }
+
+      final checksum = await sha256.bind(apk.openRead()).first;
+      if (checksum.toString() != update.sha256) {
+        await _deleteCachedUpdate(apk, manifestFile);
+        return null;
+      }
+      return CachedAppUpdate(manifest: update, apk: apk);
+    } on FormatException {
+      return null;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  Future<void> _deleteCachedUpdate(File apk, File manifest) async {
+    if (await apk.exists()) await apk.delete();
+    if (await manifest.exists()) await manifest.delete();
   }
 
   Future<bool> install(File apk) async {
