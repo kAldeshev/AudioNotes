@@ -108,7 +108,9 @@ jobs:
             echo "Could not locate apksigner in the Android SDK."
             exit 1
           fi
-          APK_SIGNING_SHA1="$("$APKSIGNER" verify --print-certs "$APK_PATH" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          APKSIGNER_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK_PATH" 2>&1 || true)"
+          printf '%s\\n' "$APKSIGNER_OUTPUT"
+          APK_SIGNING_SHA1="$(printf '%s\\n' "$APKSIGNER_OUTPUT" | awk -F ': *' '/Signer #1 certificate SHA-1 digest/ {print $NF; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           if [ "$APK_SIGNING_SHA1" != "$SIGNING_SHA1" ]; then
             echo "ERROR: built APK signature does not match the configured release keystore."
             echo "Expected: $SIGNING_SHA1"
