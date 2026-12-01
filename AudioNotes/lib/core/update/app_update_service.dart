@@ -231,17 +231,22 @@ class AppUpdateService {
 
     if (await file.exists()) await file.delete();
     final savedFile = await partialFile.rename(file.path);
-    final manifestFile = File('${directory.path}${Platform.pathSeparator}audionotes_update.json');
+    final manifestFile = File(
+      '${directory.path}${Platform.pathSeparator}audionotes_update.json',
+    );
     final temporaryManifest = File('${manifestFile.path}.part');
-    await temporaryManifest.writeAsString(jsonEncode({
-      'versionCode': update.versionCode,
-      'versionName': update.versionName,
-      'packageName': update.packageName,
-      'apkAsset': update.apkAsset,
-      'apkUrl': update.apkUrl.toString(),
-      'sha256': update.sha256,
-      'releaseNotes': update.releaseNotes,
-    }), flush: true);
+    await temporaryManifest.writeAsString(
+      jsonEncode({
+        'versionCode': update.versionCode,
+        'versionName': update.versionName,
+        'packageName': update.packageName,
+        'apkAsset': update.apkAsset,
+        'apkUrl': update.apkUrl.toString(),
+        'sha256': update.sha256,
+        'releaseNotes': update.releaseNotes,
+      }),
+      flush: true,
+    );
     if (await manifestFile.exists()) await manifestFile.delete();
     await temporaryManifest.rename(manifestFile.path);
     return savedFile;
