@@ -19,6 +19,15 @@ if (flutterVersionCode == null) { flutterVersionCode = "1" }
 def flutterVersionName = localProperties.getProperty("flutter.versionName")
 if (flutterVersionName == null) { flutterVersionName = "1.0" }
 
+def releaseKeystorePath = System.getenv("AUDIONOTES_RELEASE_KEYSTORE")
+def releaseKeystorePassword = System.getenv("AUDIONOTES_RELEASE_STORE_PASSWORD")
+def releaseKeyAlias = System.getenv("AUDIONOTES_RELEASE_KEY_ALIAS")
+def releaseKeyPassword = System.getenv("AUDIONOTES_RELEASE_KEY_PASSWORD")
+def hasReleaseSigning = releaseKeystorePath != null &&
+    releaseKeystorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+
 android {
     namespace "com.audionotes.audio_notes"
     compileSdkVersion flutter.compileSdkVersion
@@ -46,9 +55,22 @@ android {
         versionName flutterVersionName
     }
 
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig signingConfigs.debug
+            // Local builds retain Flutter's debug fallback. CI supplies this
+            // explicit keystore so every published APK has the same signature.
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
         }
     }
