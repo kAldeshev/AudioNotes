@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app_update_service.dart';
 
@@ -21,6 +22,7 @@ class AppUpdateTile extends StatefulWidget {
 class _AppUpdateTileState extends State<AppUpdateTile> {
   late final AppUpdateService _service;
   File? _downloadedApk;
+  AppUpdateManifest? _downloadedUpdate;
   String? _status;
   double? _progress;
   bool _isBusy = false;
@@ -29,6 +31,24 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
   void initState() {
     super.initState();
     _service = AppUpdateService();
+    _restoreDownloadedUpdate();
+  }
+
+  Future<void> _restoreDownloadedUpdate() async {
+    try {
+      final cached = await _service.loadCachedUpdate(
+        packageName: widget.packageName,
+        currentBuild: widget.currentBuild,
+      );
+      if (!mounted || cached == null) return;
+      setState(() {
+        _downloadedApk = cached.apk;
+        _downloadedUpdate = cached.manifest;
+        _status = 'Version ${cached.manifest.versionName} downloaded. Ready to install.';
+      });
+    } catch (_) {
+      // A missing or invalid cached package should not block update checks.
+    }
   }
 
   @override
@@ -122,11 +142,22 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
               : 'Allow installs from AudioNotes, then tap Install update.';
         });
       }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(() {
+          _status = error.code == 'signature_mismatch'
+              ? 'Cannot update: installed app and APK have different signing keys. Uninstalling may delete app data.'
+              : _downloadedApk != null
+                  ? 'APK is saved. Tap Install update to try again.'
+                  : 'Could not open Android installer: ${error.message ?? error.code}';
+          _progress = null;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
           _status = _downloadedApk != null
-              ? 'APK is ready. Tap Install update to open Android installer.'
+              ? 'APK is saved. Tap Install update to try again.'
               : 'Update check failed. Check your connection and GitHub Releases setup.';
           _progress = null;
         });
