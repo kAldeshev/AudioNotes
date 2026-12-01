@@ -1,6 +1,8 @@
 package com.audionotes.audio_notes
 
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -27,6 +29,24 @@ class MainActivity : FlutterActivity() {
             val apk = path?.let(::File)
             if (apk == null || !apk.isFile) {
                 result.error("apk_not_found", "The downloaded update was not found.", null)
+                return@setMethodCallHandler
+            }
+
+            val archiveInfo = getApkPackageInfo(apk)
+            if (archiveInfo == null || archiveInfo.packageName != packageName) {
+                result.error(
+                    "package_mismatch",
+                    "The downloaded APK does not belong to this app package.",
+                    null,
+                )
+                return@setMethodCallHandler
+            }
+            if (!hasMatchingSigningCertificate(archiveInfo)) {
+                result.error(
+                    "signature_mismatch",
+                    "The installed app and downloaded APK use different signing certificates.",
+                    null,
+                )
                 return@setMethodCallHandler
             }
 
@@ -59,5 +79,40 @@ class MainActivity : FlutterActivity() {
                 result.error("install_failed", error.message, null)
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getApkPackageInfo(apk: File): PackageInfo? {
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        return packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hasMatchingSigningCertificate(apkInfo: PackageInfo): Boolean {
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        val installedInfo = packageManager.getPackageInfo(packageName, flags)
+        val installedSignatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            installedInfo.signingInfo?.apkContentsSigners
+        } else {
+            installedInfo.signatures
+        }
+        val downloadedSignatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            apkInfo.signingInfo?.apkContentsSigners
+        } else {
+            apkInfo.signatures
+        }
+        if (installedSignatures.isNullOrEmpty() || downloadedSignatures.isNullOrEmpty()) {
+            return false
+        }
+        return installedSignatures.map { it.toCharsString() }.toSet() ==
+            downloadedSignatures.map { it.toCharsString() }.toSet()
     }
 }
