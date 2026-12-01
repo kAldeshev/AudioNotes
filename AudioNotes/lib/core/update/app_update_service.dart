@@ -212,6 +212,7 @@ class AppUpdateService {
       rethrow;
     }
     await sink.close();
+    onProgress(null);
 
     final checksum = await sha256.bind(file.openRead()).first;
     if (checksum.toString() != update.sha256) {
