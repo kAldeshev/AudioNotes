@@ -101,7 +101,12 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
         update,
         onProgress: (progress) {
           if (!mounted) return;
-          setState(() => _progress = progress);
+          setState(() {
+            _progress = progress;
+            _status = progress == null
+                ? 'Verifying update…'
+                : 'Downloading update…';
+          });
         },
       );
       if (!mounted) return;
