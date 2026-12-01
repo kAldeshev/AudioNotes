@@ -11,6 +11,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -42,9 +43,16 @@ class MainActivity : FlutterActivity() {
                 return@setMethodCallHandler
             }
             if (!hasMatchingSigningCertificate(archiveInfo)) {
+                val installedInfo = packageManager.getPackageInfo(
+                    packageName,
+                    signingInfoFlags(),
+                )
+                val installedDigests = signingCertificateDigests(installedInfo)
+                val updateDigests = signingCertificateDigests(archiveInfo)
                 result.error(
                     "signature_mismatch",
-                    "The installed app and downloaded APK use different signing certificates.",
+                    "Installed app SHA-256: ${installedDigests.joinToString()}; " +
+                        "downloaded APK SHA-256: ${updateDigests.joinToString()}.",
                     null,
                 )
                 return@setMethodCallHandler
@@ -81,38 +89,35 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun getApkPackageInfo(apk: File): PackageInfo? {
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    private fun signingInfoFlags(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             PackageManager.GET_SIGNING_CERTIFICATES
         } else {
+            @Suppress("DEPRECATION")
             PackageManager.GET_SIGNATURES
         }
-        return packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
-    }
+
+    private fun getApkPackageInfo(apk: File): PackageInfo? =
+        packageManager.getPackageArchiveInfo(apk.absolutePath, signingInfoFlags())
 
     @Suppress("DEPRECATION")
+    private fun signingCertificateDigests(info: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners
+        } else {
+            info.signatures
+        } ?: return emptySet()
+        return signatures.map { signature ->
+            MessageDigest.getInstance("SHA-256")
+                .digest(signature.toByteArray())
+                .joinToString("") { byte -> "%02X".format(byte) }
+        }.toSet()
+    }
+
     private fun hasMatchingSigningCertificate(apkInfo: PackageInfo): Boolean {
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES
-        } else {
-            PackageManager.GET_SIGNATURES
-        }
-        val installedInfo = packageManager.getPackageInfo(packageName, flags)
-        val installedSignatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            installedInfo.signingInfo?.apkContentsSigners
-        } else {
-            installedInfo.signatures
-        }
-        val downloadedSignatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            apkInfo.signingInfo?.apkContentsSigners
-        } else {
-            apkInfo.signatures
-        }
-        if (installedSignatures.isNullOrEmpty() || downloadedSignatures.isNullOrEmpty()) {
-            return false
-        }
-        return installedSignatures.map { it.toCharsString() }.toSet() ==
-            downloadedSignatures.map { it.toCharsString() }.toSet()
+        val installedInfo = packageManager.getPackageInfo(packageName, signingInfoFlags())
+        val installed = signingCertificateDigests(installedInfo)
+        val downloaded = signingCertificateDigests(apkInfo)
+        return installed.isNotEmpty() && installed == downloaded
     }
 }
