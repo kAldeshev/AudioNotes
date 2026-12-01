@@ -85,7 +85,10 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
       return;
     }
 
-    _currentSegment = '';
+    // Android may deliver done/error callbacks out of order while rotating
+    // recognition sessions. Commit partial text before opening the next session
+    // so a restart cannot erase the previous segment.
+    _commitCurrentSegment();
     try {
       await _speech.listen(
         onResult: _onResult,

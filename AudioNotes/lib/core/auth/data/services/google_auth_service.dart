@@ -16,7 +16,13 @@ class GoogleAuthService implements AuthenticationService {
   final GoogleSignIn _googleSignIn;
 
   GoogleAuthService(this._secureStorage)
-      : _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
+      : _googleSignIn = GoogleSignIn(
+          scopes: ['email', 'profile'],
+          // Use the project's Web OAuth client explicitly for Firebase token
+          // exchange instead of relying on Android resource auto-discovery.
+          serverClientId:
+              '45235317547-p4t99uqgjel5e7i3erojreqt9fm6qaec.apps.googleusercontent.com',
+        );
 
   @override
   Future<AppUser> signInWithGoogle() async {
@@ -54,8 +60,8 @@ class GoogleAuthService implements AuthenticationService {
       if (details.contains('ApiException: 10') ||
           details.contains('ApiException: 10:')) {
         throw const AuthException(
-          'Google Sign-In configuration error (10). The APK signing SHA-1 '
-          'must match an Android OAuth client in Firebase.',
+          'Google Sign-In configuration error (10). Verify the app package, '
+          'APK signing SHA-1, and Android/Web OAuth clients in Firebase/Google Cloud.',
         );
       }
       throw AuthException(details.isEmpty ? 'Google sign-in failed' : details);
