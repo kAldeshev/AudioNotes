@@ -22,7 +22,6 @@ class AppUpdateTile extends StatefulWidget {
 class _AppUpdateTileState extends State<AppUpdateTile> {
   late final AppUpdateService _service;
   File? _downloadedApk;
-  AppUpdateManifest? _downloadedUpdate;
   String? _status;
   double? _progress;
   bool _isBusy = false;
@@ -31,6 +30,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
   void initState() {
     super.initState();
     _service = AppUpdateService();
+    _isBusy = true;
     _restoreDownloadedUpdate();
   }
 
@@ -43,11 +43,12 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
       if (!mounted || cached == null) return;
       setState(() {
         _downloadedApk = cached.apk;
-        _downloadedUpdate = cached.manifest;
         _status = 'Version ${cached.manifest.versionName} downloaded. Ready to install.';
       });
     } catch (_) {
       // A missing or invalid cached package should not block update checks.
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
     }
   }
 
@@ -146,12 +147,33 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
       if (mounted) {
         setState(() {
           _status = error.code == 'signature_mismatch'
-              ? 'Cannot update: installed app and APK have different signing keys. Uninstalling may delete app data.'
-              : _downloadedApk != null
-                  ? 'APK is saved. Tap Install update to try again.'
-                  : 'Could not open Android installer: ${error.message ?? error.code}';
+              ? 'APK saved, but Android found a signing-key conflict.'
+              : error.code == 'package_mismatch'
+                  ? 'Downloaded APK belongs to a different app package.'
+                  : _downloadedApk != null
+                      ? 'APK is saved. Tap Install update to try again.'
+                      : 'Could not open Android installer: ${error.message ?? error.code}';
           _progress = null;
         });
+        if (error.code == 'signature_mismatch') {
+          await showDialog<void>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Update cannot be installed'),
+              content: Text(
+                '${error.message ?? 'The installed app and update use different signing keys.'}\n\n'
+                'Android only accepts an update signed with the same key. '
+                'The downloaded APK is kept. Uninstalling the current app may erase its local tasks; export a backup first.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('OK'),
+                ),
+              ],
+            ),
+          );
+        }
       }
     } catch (_) {
       if (mounted) {
