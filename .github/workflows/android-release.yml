@@ -103,7 +103,12 @@ jobs:
 
           flutter build apk --release
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
-          APK_SIGNING_SHA1="$(apksigner verify --print-certs "$APK_PATH" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          APKSIGNER="$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" -path "*/build-tools/*/apksigner" -type f -print -quit)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "Could not locate apksigner in the Android SDK."
+            exit 1
+          fi
+          APK_SIGNING_SHA1="$("$APKSIGNER" verify --print-certs "$APK_PATH" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           if [ "$APK_SIGNING_SHA1" != "$SIGNING_SHA1" ]; then
             echo "ERROR: built APK signature does not match the configured release keystore."
             echo "Expected: $SIGNING_SHA1"
