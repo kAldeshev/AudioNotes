@@ -188,7 +188,7 @@ class AppUpdateService {
 
     final directory = await getTemporaryDirectory();
     final file = File(
-      '\${directory.path}\${Platform.pathSeparator}audionotes_update.apk',
+      '${directory.path}${Platform.pathSeparator}audionotes_update.apk',
     );
     if (await file.exists()) await file.delete();
 
@@ -212,6 +212,7 @@ class AppUpdateService {
       rethrow;
     }
     await sink.close();
+    onProgress(null);
 
     final checksum = await sha256.bind(file.openRead()).first;
     if (checksum.toString() != update.sha256) {

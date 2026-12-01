@@ -101,7 +101,12 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
         update,
         onProgress: (progress) {
           if (!mounted) return;
-          setState(() => _progress = progress);
+          setState(() {
+            _progress = progress;
+            _status = progress == null
+                ? 'Verifying update…'
+                : 'Downloading update…';
+          });
         },
       );
       if (!mounted) return;
@@ -120,7 +125,9 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _status = 'Update check failed. Check your connection and GitHub Releases setup.';
+          _status = _downloadedApk != null
+              ? 'APK is ready. Tap Install update to open Android installer.'
+              : 'Update check failed. Check your connection and GitHub Releases setup.';
           _progress = null;
         });
       }
