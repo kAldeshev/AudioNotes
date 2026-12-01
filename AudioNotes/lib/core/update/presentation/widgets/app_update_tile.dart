@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app_update_service.dart';
 
@@ -29,6 +30,26 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
   void initState() {
     super.initState();
     _service = AppUpdateService();
+    _isBusy = true;
+    _restoreDownloadedUpdate();
+  }
+
+  Future<void> _restoreDownloadedUpdate() async {
+    try {
+      final cached = await _service.loadCachedUpdate(
+        packageName: widget.packageName,
+        currentBuild: widget.currentBuild,
+      );
+      if (!mounted || cached == null) return;
+      setState(() {
+        _downloadedApk = cached.apk;
+        _status = 'Version ${cached.manifest.versionName} downloaded. Ready to install.';
+      });
+    } catch (_) {
+      // A missing or invalid cached package should not block update checks.
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
   }
 
   @override
@@ -122,11 +143,43 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
               : 'Allow installs from AudioNotes, then tap Install update.';
         });
       }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(() {
+          _status = error.code == 'signature_mismatch'
+              ? 'APK saved, but Android found a signing-key conflict.'
+              : error.code == 'package_mismatch'
+                  ? 'Downloaded APK belongs to a different app package.'
+                  : _downloadedApk != null
+                      ? 'APK is saved. Tap Install update to try again.'
+                      : 'Could not open Android installer: ${error.message ?? error.code}';
+          _progress = null;
+        });
+        if (error.code == 'signature_mismatch') {
+          await showDialog<void>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Update cannot be installed'),
+              content: Text(
+                '${error.message ?? 'The installed app and update use different signing keys.'}\n\n'
+                'Android only accepts an update signed with the same key. '
+                'The downloaded APK is kept. Uninstalling the current app may erase its local tasks; export a backup first.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('OK'),
+                ),
+              ],
+            ),
+          );
+        }
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
           _status = _downloadedApk != null
-              ? 'APK is ready. Tap Install update to open Android installer.'
+              ? 'APK is saved. Tap Install update to try again.'
               : 'Update check failed. Check your connection and GitHub Releases setup.';
           _progress = null;
         });

@@ -1,6 +1,8 @@
 package com.audionotes.audio_notes
 
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -9,6 +11,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -27,6 +30,31 @@ class MainActivity : FlutterActivity() {
             val apk = path?.let(::File)
             if (apk == null || !apk.isFile) {
                 result.error("apk_not_found", "The downloaded update was not found.", null)
+                return@setMethodCallHandler
+            }
+
+            val archiveInfo = getApkPackageInfo(apk)
+            if (archiveInfo == null || archiveInfo.packageName != packageName) {
+                result.error(
+                    "package_mismatch",
+                    "The downloaded APK does not belong to this app package.",
+                    null,
+                )
+                return@setMethodCallHandler
+            }
+            if (!hasMatchingSigningCertificate(archiveInfo)) {
+                val installedInfo = packageManager.getPackageInfo(
+                    packageName,
+                    signingInfoFlags(),
+                )
+                val installedDigests = signingCertificateDigests(installedInfo)
+                val updateDigests = signingCertificateDigests(archiveInfo)
+                result.error(
+                    "signature_mismatch",
+                    "Installed app SHA-256: ${installedDigests.joinToString()}; " +
+                        "downloaded APK SHA-256: ${updateDigests.joinToString()}.",
+                    null,
+                )
                 return@setMethodCallHandler
             }
 
@@ -59,5 +87,37 @@ class MainActivity : FlutterActivity() {
                 result.error("install_failed", error.message, null)
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun signingInfoFlags(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+
+    private fun getApkPackageInfo(apk: File): PackageInfo? =
+        packageManager.getPackageArchiveInfo(apk.absolutePath, signingInfoFlags())
+
+    @Suppress("DEPRECATION")
+    private fun signingCertificateDigests(info: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners
+        } else {
+            info.signatures
+        } ?: return emptySet()
+        return signatures.map { signature ->
+            MessageDigest.getInstance("SHA-256")
+                .digest(signature.toByteArray())
+                .joinToString("") { byte -> "%02X".format(byte) }
+        }.toSet()
+    }
+
+    private fun hasMatchingSigningCertificate(apkInfo: PackageInfo): Boolean {
+        val installedInfo = packageManager.getPackageInfo(packageName, signingInfoFlags())
+        val installed = signingCertificateDigests(installedInfo)
+        val downloaded = signingCertificateDigests(apkInfo)
+        return installed.isNotEmpty() && installed == downloaded
     }
 }
