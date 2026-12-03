@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:googleapis/calendar/v3.dart' show DetailedApiRequestError;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/calendar/domain/entities/calendar_sync_state.dart';
@@ -13,6 +14,7 @@ import '../../../../core/recurrence/domain/services/rrule_local_parts.dart';
 import '../../../../features/tasks/data/models/task_model.dart';
 import '../../../../features/tasks/domain/entities/task.dart';
 import '../../../../features/tasks/domain/repositories/task_repository.dart';
+import 'calendar_event_mapper.dart';
 import 'google_calendar_api_service.dart';
 
 class CalendarSyncServiceImpl implements CalendarSyncService {
@@ -21,7 +23,7 @@ class CalendarSyncServiceImpl implements CalendarSyncService {
   final SyncQueueRepository _queue;
   final SharedPreferences _prefs;
 
-  bool _isProcessing = false;
+  Future<void> _tail = Future.value();
 
   CalendarSyncServiceImpl({
     required GoogleCalendarApiService calendarApiService,
@@ -40,15 +42,23 @@ class CalendarSyncServiceImpl implements CalendarSyncService {
   SyncMode get _syncMode =>
       SyncMode.fromString(_prefs.getString(AppConstants.calendarSyncModeKey));
 
+  /// Runs one sync at a time: parallel ones created duplicate calendars.
+  Future<T> _serial<T>(Future<T> Function() action) {
+    final result = _tail.then((_) => action());
+    _tail = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
   @override
   Future<void> enqueueTask(Task task, SyncOperation operation) async {
     if (!isSyncEnabled) return;
-    if (operation != SyncOperation.delete && task.reminderAt == null) return;
+    // Without a date there is nothing to show in the calendar.
+    final op = calendarSlot(task) == null ? SyncOperation.delete : operation;
 
     final entry = SyncQueueEntry(
-      id: '${task.id}_${operation.name}_${DateTime.now().millisecondsSinceEpoch}',
+      id: '${task.id}_${op.name}_${DateTime.now().millisecondsSinceEpoch}',
       taskId: task.id,
-      operation: operation,
+      operation: op,
       payload: jsonEncode(TaskModel.fromEntity(task).toMap()),
       createdAt: DateTime.now(),
     );
@@ -58,132 +68,142 @@ class CalendarSyncServiceImpl implements CalendarSyncService {
   }
 
   @override
-  Future<void> processQueue() async {
-    if (_isProcessing || !isSyncEnabled) return;
-    _isProcessing = true;
-
-    try {
-      final calendarId = await _calendarApi.ensureVoiceToDoCalendar();
-      if (calendarId == null) return;
-
-      final pending = await _queue.getPendingEntries();
-      final now = DateTime.now();
-
-      for (final entry in pending) {
-        final backoffSeconds = 1 << entry.retryCount;
-        final nextRetryAt =
-            entry.createdAt.add(Duration(seconds: backoffSeconds));
-        if (now.isBefore(nextRetryAt) && entry.retryCount > 0) continue;
-
-        bool success = false;
-
+  Future<void> processQueue() => _serial(() async {
+        if (!isSyncEnabled) return;
         try {
-          switch (entry.operation) {
-            case SyncOperation.create:
-              success = await _handleCreate(calendarId, entry);
-            case SyncOperation.update:
-              success = await _handleUpdate(calendarId, entry);
-            case SyncOperation.delete:
-              success = await _handleDelete(calendarId, entry);
-          }
-        } catch (_) {
-          success = false;
+          final calendarId = await _calendarApi.ensureVoiceToDoCalendar();
+          await _processQueue(calendarId);
+        } catch (e) {
+          await _setError(e);
         }
+      });
 
-        if (success) {
-          await _queue.delete(entry.id);
+  /// Returns false if something could not be uploaded.
+  Future<bool> _processQueue(String calendarId) async {
+    final pending = await _queue.getPendingEntries();
+    final now = DateTime.now();
+    var ok = true;
+
+    for (final entry in pending) {
+      final backoffSeconds = 1 << entry.retryCount;
+      final nextRetryAt =
+          entry.createdAt.add(Duration(seconds: backoffSeconds));
+      if (now.isBefore(nextRetryAt) && entry.retryCount > 0) continue;
+
+      try {
+        if (entry.operation == SyncOperation.delete) {
+          await _handleDelete(calendarId, entry);
         } else {
-          await _queue.incrementRetry(entry.id);
-          if (entry.retryCount + 1 >= 5) {
-            await _markTaskError(entry.taskId);
-          }
+          await _handleSave(calendarId, entry);
+        }
+        await _queue.delete(entry.id);
+      } catch (e) {
+        ok = false;
+        await _setError(e);
+        await _queue.incrementRetry(entry.id);
+        if (entry.retryCount + 1 >= 5) {
+          await _markTaskError(entry.taskId);
         }
       }
-    } finally {
-      _isProcessing = false;
     }
+    return ok;
   }
 
-  Future<bool> _handleCreate(String calendarId, SyncQueueEntry entry) async {
-    final task = _taskFromPayload(entry.payload);
-    if (task == null) return true;
+  Future<Task?> _findTask(String id) async =>
+      (await _taskRepository.getTasks()).where((t) => t.id == id).firstOrNull;
 
-    final eventId = await _calendarApi.createEvent(calendarId, task);
-    if (eventId == null) return false;
-
+  Future<void> _handleSave(String calendarId, SyncQueueEntry entry) async {
     // The queued copy may be older than edits or syncs made since.
-    final current = (await _taskRepository.getTasks())
-        .where((t) => t.id == task.id)
-        .firstOrNull;
-    if (current == null) return true;
+    final task = await _findTask(entry.taskId);
+    if (task == null || calendarSlot(task) == null) return;
+    await _upload(calendarId, task);
+  }
+
+  Future<void> _upload(String calendarId, Task task) async {
+    final eventId = await _calendarApi.saveEvent(calendarId, task);
+    final current = await _findTask(task.id);
+    if (current == null) {
+      // Deleted during the upload.
+      await _calendarApi.deleteEvent(calendarId, eventId);
+      return;
+    }
     await _taskRepository.updateTask(current.copyWith(
       calendarEventId: eventId,
       calendarSyncState: CalendarSyncState.synced,
       lastSynced: DateTime.now(),
     ));
-    return true;
   }
 
-  Future<bool> _handleUpdate(String calendarId, SyncQueueEntry entry) async {
-    final task = _taskFromPayload(entry.payload);
-    if (task == null) return true;
-
-    final tasks = await _taskRepository.getTasks();
-    final current = tasks.where((t) => t.id == entry.taskId).firstOrNull;
-    final eventId = current?.calendarEventId ?? task.calendarEventId;
-
-    bool success;
-    if (eventId != null) {
-      success = await _calendarApi.updateEvent(calendarId, eventId, task);
-    } else {
-      final newEventId = await _calendarApi.createEvent(calendarId, task);
-      success = newEventId != null;
-      if (success && current != null) {
-        await _taskRepository.updateTask(
-          current.copyWith(
-            calendarEventId: newEventId,
-            calendarSyncState: CalendarSyncState.synced,
-            lastSynced: DateTime.now(),
-          ),
-        );
-      }
-      return success;
-    }
-
-    if (success && current != null) {
-      await _taskRepository.updateTask(
-        current.copyWith(
-          calendarSyncState: CalendarSyncState.synced,
-          lastSynced: DateTime.now(),
-        ),
-      );
-    }
-    return success;
-  }
-
-  Future<bool> _handleDelete(String calendarId, SyncQueueEntry entry) async {
+  Future<void> _handleDelete(String calendarId, SyncQueueEntry entry) async {
+    // The task may have got a date again since.
+    final current = await _findTask(entry.taskId);
+    if (current != null && calendarSlot(current) != null) return;
     final payloadMap = jsonDecode(entry.payload) as Map<String, dynamic>? ?? {};
-    final eventId = payloadMap['calendar_event_id'] as String?;
-    if (eventId == null) return true;
-    return _calendarApi.deleteEvent(calendarId, eventId);
+    final eventId = payloadMap['calendar_event_id'] as String? ??
+        calendarEventIdFor(entry.taskId);
+    await _calendarApi.deleteEvent(calendarId, eventId);
+  }
+
+  /// Uploads tasks that never reached the calendar: created before sync was
+  /// turned on, imported from Notion or failed earlier.
+  Future<bool> _uploadMissing(String calendarId) async {
+    final newCalendar =
+        _prefs.getString(AppConstants.calendarFilledIdKey) != calendarId;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var ok = true;
+
+    for (final task in await _taskRepository.getTasks()) {
+      if (task.calendarEventId != null && !newCalendar) continue;
+      if (task.isOccurrence) continue;
+      final slot = calendarSlot(task);
+      if (slot == null) continue;
+      if (!task.isRecurring && (task.isCompleted || slot.at.isBefore(today))) {
+        continue;
+      }
+      try {
+        await _upload(calendarId, task);
+      } catch (e) {
+        ok = false;
+        await _setError(e);
+      }
+    }
+    if (ok) {
+      await _prefs.setString(AppConstants.calendarFilledIdKey, calendarId);
+    }
+    return ok;
   }
 
   @override
-  Future<void> triggerFullSync() async {
-    await processQueue();
+  String? get lastError => _prefs.getString(AppConstants.calendarLastErrorKey);
 
-    if (_syncMode == SyncMode.twoWay) {
-      final calendarId = await _calendarApi.ensureVoiceToDoCalendar();
-      if (calendarId != null) {
-        await _pullCalendarChanges(calendarId);
-      }
-    }
+  Future<void> _setError(Object e) => _prefs.setString(
+        AppConstants.calendarLastErrorKey,
+        e is DetailedApiRequestError
+            ? '${e.status}: ${e.message}'
+            : '$e'.replaceFirst('Exception: ', ''),
+      );
 
-    await _prefs.setString(
-      AppConstants.lastFullSyncKey,
-      DateTime.now().toIso8601String(),
-    );
-  }
+  @override
+  Future<void> triggerFullSync() => _serial(() async {
+        if (!isSyncEnabled) return;
+        try {
+          final startedAt = DateTime.now();
+          final calendarId = await _calendarApi.ensureVoiceToDoCalendar();
+          var ok = await _processQueue(calendarId);
+          if (_syncMode == SyncMode.twoWay) {
+            await _pullCalendarChanges(calendarId);
+          }
+          ok = await _uploadMissing(calendarId) && ok;
+          await _prefs.setString(
+            AppConstants.lastFullSyncKey,
+            startedAt.toIso8601String(),
+          );
+          if (ok) await _prefs.remove(AppConstants.calendarLastErrorKey);
+        } catch (e) {
+          await _setError(e);
+        }
+      });
 
   Future<void> _pullCalendarChanges(String calendarId) async {
     final lastSyncStr = _prefs.getString(AppConstants.lastFullSyncKey);
@@ -208,7 +228,8 @@ class CalendarSyncServiceImpl implements CalendarSyncService {
       if (event.status == 'cancelled') {
         await _taskRepository.updateTask(
           task.copyWith(
-            calendarEventId: null,
+            // Keeps the link, so a task with a due date is not uploaded again.
+            calendarEventId: event.id,
             calendarSyncState: CalendarSyncState.noCalendarEvent,
             reminderAt: null,
           ),
@@ -222,14 +243,21 @@ class CalendarSyncServiceImpl implements CalendarSyncService {
       if (eventUpdated.isAfter(task.lastModified)) {
         final newTitle =
             event.summary?.isNotEmpty == true ? event.summary! : task.title;
-        final newReminderAt = event.start?.dateTime;
+        final start = event.start;
+        final day = start?.date;
+        final newAt = start?.dateTime?.toLocal() ??
+            (day == null ? null : DateTime(day.year, day.month, day.day));
+        final byReminder = task.reminderAt != null;
 
         // A scheduled series moves on in the app, its event stays at the start.
         final scheduled = task.recurrenceAt != null;
         var updatedTask = task.copyWith(
           title: newTitle,
-          reminderAt:
-              scheduled ? task.reminderAt : newReminderAt ?? task.reminderAt,
+          reminderAt: scheduled || !byReminder || newAt == null
+              ? task.reminderAt
+              : newAt,
+          dueDate:
+              scheduled || byReminder || newAt == null ? task.dueDate : newAt,
           calendarSyncState: CalendarSyncState.synced,
           lastSynced: DateTime.now(),
         );
@@ -262,14 +290,5 @@ class CalendarSyncServiceImpl implements CalendarSyncService {
         task.copyWith(calendarSyncState: CalendarSyncState.error),
       );
     } catch (_) {}
-  }
-
-  Task? _taskFromPayload(String payload) {
-    try {
-      final map = jsonDecode(payload) as Map<String, dynamic>;
-      return TaskModel.fromMap(map).toEntity();
-    } catch (_) {
-      return null;
-    }
   }
 }

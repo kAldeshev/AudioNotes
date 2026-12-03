@@ -38,6 +38,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     with WidgetsBindingObserver {
   final TextEditingController _searchController = TextEditingController();
   late final Timer _recurrenceTimer;
+  final Set<String> _selectedIds = {};
 
   @override
   void initState() {
@@ -128,15 +129,113 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       }
     });
 
-    return Scaffold(
-      appBar: _buildAppBar(theme, tasksState),
-      body: _buildBody(tasksState),
-      floatingActionButton: _BottomActions(
-        onAddTap: () => _openManualInput(context),
-        onMicTap: () => _openVoiceInput(context),
+    // Only what is visible can be changed, so nothing hidden gets deleted.
+    final visible = tasksState.isLoading
+        ? <String>{}
+        : _searched(tasksState).map((t) => t.id).toSet();
+    final selected = _selectedIds.intersection(visible);
+    final selecting = selected.isNotEmpty;
+
+    return PopScope(
+      canPop: !selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _clearSelection();
+      },
+      child: Scaffold(
+        appBar: selecting
+            ? _buildSelectionBar(tasksState, selected, visible)
+            : _buildAppBar(theme, tasksState),
+        body: _buildBody(tasksState, selected),
+        floatingActionButton: selecting
+            ? null
+            : _BottomActions(
+                onAddTap: () => _openManualInput(context),
+                onMicTap: () => _openVoiceInput(context),
+              ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
+  }
+
+  List<Task> _searched(TasksState state) {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return state.displayedTasks;
+    return state.displayedTasks
+        .where((task) => task.title.toLowerCase().contains(query))
+        .toList();
+  }
+
+  void _clearSelection() => setState(_selectedIds.clear);
+
+  PreferredSizeWidget _buildSelectionBar(
+    TasksState state,
+    Set<String> selected,
+    Set<String> visible,
+  ) {
+    final info = ref.watch(trackerInfoProvider(state.currentProjectId));
+    return AppBar(
+      leading: IconButton(
+        icon: const Icon(Icons.close_rounded),
+        tooltip: 'Cancel selection',
+        onPressed: _clearSelection,
+      ),
+      title: Text('${selected.length} selected'),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.select_all_rounded),
+          tooltip: 'Select all',
+          onPressed: () => setState(() => _selectedIds.addAll(visible)),
+        ),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.flag_outlined),
+          tooltip: 'Set status',
+          onSelected: (status) {
+            ref.read(tasksProvider.notifier).setStatus(
+                  selected,
+                  status,
+                  done: info.isDone(status),
+                );
+            _clearSelection();
+          },
+          itemBuilder: (_) => [
+            for (final s in info.choices)
+              PopupMenuItem(value: s.name, child: Text(s.name)),
+          ],
+        ),
+        IconButton(
+          icon: const Icon(Icons.delete_outline_rounded),
+          tooltip: 'Delete',
+          onPressed: () => _deleteSelected(selected),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _deleteSelected(Set<String> ids) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          ids.length == 1 ? 'Delete task?' : 'Delete ${ids.length} tasks?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    _clearSelection();
+    await ref.read(tasksProvider.notifier).deleteTasks(ids);
   }
 
   PreferredSizeWidget _buildAppBar(ThemeData theme, TasksState state) {
@@ -248,7 +347,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     );
   }
 
-  Widget _buildBody(TasksState state) {
+  Widget _buildBody(TasksState state, Set<String> selected) {
     if (state.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -269,13 +368,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       );
     }
 
-    final displayed = state.displayedTasks;
-    final query = _searchController.text.trim().toLowerCase();
-    final searchedTasks = query.isEmpty
-        ? displayed
-        : displayed
-            .where((task) => task.title.toLowerCase().contains(query))
-            .toList();
+    final query = _searchController.text.trim();
+    final searchedTasks = _searched(state);
 
     return Column(
       children: [
@@ -348,7 +442,15 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                     ),
                   ),
                 )
-              : _TaskList(tasks: searchedTasks),
+              : _TaskList(
+                  tasks: searchedTasks,
+                  selected: selected,
+                  onSelect: (id) => setState(() {
+                    // Drop ids that a filter or sync has hidden meanwhile.
+                    _selectedIds.retainAll(selected);
+                    if (!_selectedIds.remove(id)) _selectedIds.add(id);
+                  }),
+                ),
         ),
       ],
     );
@@ -449,7 +551,14 @@ void _showEditDialog(BuildContext context, Task task) {
 class _TaskList extends ConsumerWidget {
   final List<Task> tasks;
 
-  const _TaskList({required this.tasks});
+  final Set<String> selected;
+  final void Function(String id) onSelect;
+
+  const _TaskList({
+    required this.tasks,
+    required this.selected,
+    required this.onSelect,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -467,6 +576,9 @@ class _TaskList extends ConsumerWidget {
         return TaskListItem(
           key: ValueKey(task.id),
           task: task,
+          selecting: selected.isNotEmpty,
+          selected: selected.contains(task.id),
+          onSelect: () => onSelect(task.id),
           info: ref.watch(trackerInfoProvider(task.projectId)),
           onToggle: () => ref.read(tasksProvider.notifier).toggleTask(task),
           onDelete: () => ref.read(tasksProvider.notifier).deleteTask(task),

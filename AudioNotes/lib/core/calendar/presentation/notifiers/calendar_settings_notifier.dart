@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,11 +42,21 @@ class CalendarSettingsNotifier extends StateNotifier<CalendarSettingsState> {
         isSyncEnabled: true,
         isRequestingPermission: false,
       );
-      unawaited(_syncService.triggerFullSync().catchError((_) {}));
+      await syncNow();
     } else {
       await _prefs.setBool(AppConstants.calendarSyncEnabledKey, false);
       state = state.copyWith(isSyncEnabled: false);
     }
+  }
+
+  Future<void> syncNow() async {
+    state = state.copyWith(isRequestingPermission: true);
+    await _syncService.triggerFullSync();
+    if (!mounted) return;
+    state = state.copyWith(
+      isRequestingPermission: false,
+      errorMessage: _syncService.lastError,
+    );
   }
 
   Future<void> setSyncMode(SyncMode mode) async {

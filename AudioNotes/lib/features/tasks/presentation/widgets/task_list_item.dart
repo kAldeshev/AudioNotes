@@ -18,6 +18,11 @@ class TaskListItem extends StatefulWidget {
   final VoidCallback onEdit;
   final void Function(Subtask) onToggleSubtask;
 
+  /// While selecting, a tap anywhere on the card calls [onSelect].
+  final bool selecting;
+  final bool selected;
+  final VoidCallback? onSelect;
+
   const TaskListItem({
     super.key,
     required this.task,
@@ -26,6 +31,9 @@ class TaskListItem extends StatefulWidget {
     required this.onDelete,
     required this.onEdit,
     required this.onToggleSubtask,
+    this.selecting = false,
+    this.selected = false,
+    this.onSelect,
   });
 
   @override
@@ -54,7 +62,9 @@ class _TaskListItemState extends State<TaskListItem>
 
     return Dismissible(
       key: ValueKey(task.id),
-      direction: DismissDirection.endToStart,
+      direction: widget.selecting
+          ? DismissDirection.none
+          : DismissDirection.endToStart,
       background: _DeleteBackground(theme: theme),
       confirmDismiss: (_) => showDialog<bool>(
         context: context,
@@ -81,43 +91,56 @@ class _TaskListItemState extends State<TaskListItem>
         ),
       ),
       onDismissed: (_) => widget.onDelete(),
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: hasSubtasks ? _toggleExpanded : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _MainRow(
-                  task: task,
-                  info: widget.info,
-                  onToggle: widget.onToggle,
-                  onEdit: widget.onEdit,
-                  theme: theme,
-                ),
-                if (hasSubtasks)
-                  _SubtaskSummary(
-                    subtasks: task.subtasks,
-                    expanded: _expanded,
-                    theme: theme,
-                  ),
-                if (hasSubtasks && _expanded) ...[
-                  const Divider(height: 12, thickness: 0.5),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 36),
-                    child: Column(
-                      children: task.subtasks
-                          .map((s) => _SubtaskItem(
-                                subtask: s,
-                                onToggle: () => widget.onToggleSubtask(s),
-                              ))
-                          .toList(),
+      child: Semantics(
+        selected: widget.selecting ? widget.selected : null,
+        child: Card(
+          color: widget.selected ? theme.colorScheme.secondaryContainer : null,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.selecting
+                ? widget.onSelect
+                : hasSubtasks
+                    ? _toggleExpanded
+                    : null,
+            onLongPress: widget.onSelect,
+            child: IgnorePointer(
+              ignoring: widget.selecting,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _MainRow(
+                      task: task,
+                      info: widget.info,
+                      onToggle: widget.onToggle,
+                      onEdit: widget.onEdit,
+                      theme: theme,
                     ),
-                  ),
-                ],
-              ],
+                    if (hasSubtasks)
+                      _SubtaskSummary(
+                        subtasks: task.subtasks,
+                        expanded: _expanded,
+                        theme: theme,
+                      ),
+                    if (hasSubtasks && _expanded) ...[
+                      const Divider(height: 12, thickness: 0.5),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 36),
+                        child: Column(
+                          children: task.subtasks
+                              .map((s) => _SubtaskItem(
+                                    subtask: s,
+                                    onToggle: () => widget.onToggleSubtask(s),
+                                  ))
+                              .toList(),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),

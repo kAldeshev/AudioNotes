@@ -1,130 +1,98 @@
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/calendar/v3.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/app_constants.dart';
-import '../../../../core/recurrence/domain/services/rrule_local_parts.dart';
 import '../../../../features/tasks/domain/entities/task.dart';
+import 'calendar_event_mapper.dart';
 
+/// Methods throw when Google cannot be reached or refuses the request.
 class GoogleCalendarApiService {
   final GoogleSignIn _googleSignIn;
-  SharedPreferences? _prefs;
 
   GoogleCalendarApiService(this._googleSignIn);
 
-  Future<CalendarApi?> _getApi() async {
+  Future<CalendarApi> _getApi() async {
+    if (_googleSignIn.currentUser == null) {
+      await _googleSignIn.signInSilently();
+    }
     final client = await _googleSignIn.authenticatedClient();
-    if (client == null) return null;
+    if (client == null) throw Exception('Sign in to Google first');
     return CalendarApi(client);
   }
 
-  Future<SharedPreferences> get _sharedPrefs async {
-    _prefs ??= await SharedPreferences.getInstance();
-    return _prefs!;
-  }
+  bool _isGone(DetailedApiRequestError e) => e.status == 404 || e.status == 410;
 
-  Future<String?> ensureVoiceToDoCalendar() async {
-    final prefs = await _sharedPrefs;
+  Future<String> ensureVoiceToDoCalendar() async {
+    final prefs = await SharedPreferences.getInstance();
+    final api = await _getApi();
+
     final cached = prefs.getString(AppConstants.voiceToDoCalendarIdKey);
-    if (cached != null) return cached;
-
-    final api = await _getApi();
-    if (api == null) return null;
-
-    try {
-      final list = await api.calendarList.list();
-      final existing = list.items?.firstWhere(
-        (c) => c.summary == AppConstants.voiceToDoCalendarName,
-        orElse: () => CalendarListEntry(),
-      );
-
-      if (existing?.id != null) {
-        await prefs.setString(
-            AppConstants.voiceToDoCalendarIdKey, existing!.id!);
-        return existing.id;
+    if (cached != null) {
+      try {
+        await api.calendarList.get(cached);
+        return cached;
+      } on DetailedApiRequestError catch (e) {
+        // Deleted, or left over from another account.
+        if (!_isGone(e)) rethrow;
+        await prefs.remove(AppConstants.voiceToDoCalendarIdKey);
       }
+    }
 
-      final created = await api.calendars.insert(
-        Calendar()..summary = AppConstants.voiceToDoCalendarName,
-      );
+    final list = await api.calendarList.list(maxResults: 250);
+    final id = (list.items ?? [])
+            .where((c) => c.summary == AppConstants.voiceToDoCalendarName)
+            .map((c) => c.id)
+            .firstOrNull ??
+        (await api.calendars.insert(
+          Calendar()..summary = AppConstants.voiceToDoCalendarName,
+        ))
+            .id!;
+    await prefs.setString(AppConstants.voiceToDoCalendarIdKey, id);
+    return id;
+  }
 
-      if (created.id != null) {
-        await prefs.setString(AppConstants.voiceToDoCalendarIdKey, created.id!);
+  /// Creates or updates the event of [task] and returns its id.
+  Future<String> saveEvent(String calendarId, Task task) async {
+    final api = await _getApi();
+    final zone = await FlutterTimezone.getLocalTimezone();
+    final ownId = calendarEventIdFor(task.id);
+
+    Future<String> replace(String eventId) async {
+      final event = await api.events.get(calendarId, eventId);
+      applyTaskToEvent(event, task, zone);
+      await api.events.update(event, calendarId, eventId);
+      return eventId;
+    }
+
+    final linked = task.calendarEventId;
+    if (linked != null) {
+      try {
+        return await replace(linked);
+      } on DetailedApiRequestError catch (e) {
+        if (!_isGone(e)) rethrow;
       }
-      return created.id;
-    } catch (_) {
-      return null;
     }
-  }
 
-  Future<String?> createEvent(String calendarId, Task task) async {
-    if (task.reminderAt == null) return null;
-    final api = await _getApi();
-    if (api == null) return null;
-
+    final event = Event()..id = ownId;
+    applyTaskToEvent(event, task, zone);
     try {
-      final start = task.reminderAt!.toUtc();
-      final end = start.add(const Duration(minutes: 30));
-
-      final event = Event()
-        ..summary = task.title
-        ..description = _buildDescription(task)
-        ..start = (EventDateTime()..dateTime = start)
-        ..end = (EventDateTime()..dateTime = end)
-        ..extendedProperties = (EventExtendedProperties()
-          ..private = {
-            'taskId': task.id,
-            'projectId': task.projectId,
-            'application': AppConstants.calendarAppTag,
-          });
-
-      _applyRecurrence(event, task);
-
-      final result = await api.events.insert(event, calendarId);
-      return result.id;
-    } catch (_) {
-      return null;
+      await api.events.insert(event, calendarId);
+      return ownId;
+    } on DetailedApiRequestError catch (e) {
+      if (e.status != 409) rethrow;
+      return replace(ownId);
     }
   }
 
-  Future<bool> updateEvent(String calendarId, String eventId, Task task) async {
-    if (task.reminderAt == null) return false;
+  Future<void> deleteEvent(String calendarId, String eventId) async {
     final api = await _getApi();
-    if (api == null) return false;
-
-    try {
-      final existing = await api.events.get(calendarId, eventId);
-      final start = task.reminderAt!.toUtc();
-      final end = start.add(const Duration(minutes: 30));
-
-      existing
-        ..summary = task.title
-        ..description = _buildDescription(task)
-        ..start = (EventDateTime()..dateTime = start)
-        ..end = (EventDateTime()..dateTime = end);
-
-      _applyRecurrence(existing, task);
-
-      await api.events.patch(existing, calendarId, eventId);
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<bool> deleteEvent(String calendarId, String eventId) async {
-    final api = await _getApi();
-    if (api == null) return false;
-
     try {
       await api.events.delete(calendarId, eventId);
-      return true;
     } on DetailedApiRequestError catch (e) {
-      if (e.status == 404 || e.status == 410) return true;
-      return false;
-    } catch (_) {
-      return false;
+      if (!_isGone(e)) rethrow;
     }
   }
 
@@ -133,52 +101,16 @@ class GoogleCalendarApiService {
     DateTime? updatedMin,
   }) async {
     final api = await _getApi();
-    if (api == null) return [];
-
-    try {
-      final result = await api.events.list(
-        calendarId,
-        privateExtendedProperty: [
-          'application=${AppConstants.calendarAppTag}',
-        ],
-        showDeleted: true,
-        singleEvents: false,
-        updatedMin: updatedMin?.toUtc(),
-        maxResults: 500,
-      );
-      return result.items ?? [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  void _applyRecurrence(Event event, Task task) {
-    if (task.rrule == null || task.rrule!.isEmpty) {
-      event.recurrence = null;
-      return;
-    }
-    final lines = <String>['RRULE:${stripLocalRRuleParts(task.rrule!)}'];
-    for (final ex in task.recurrenceExceptions) {
-      final d = ex.toUtc();
-      final formatted =
-          '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}T000000Z';
-      lines.add('EXDATE;TZID=UTC:$formatted');
-    }
-    event.recurrence = lines;
-  }
-
-  String _buildDescription(Task task) {
-    final buf = StringBuffer();
-    buf.writeln('Project: ${task.projectId}');
-    buf.writeln('Priority: ${task.priority.name}');
-    buf.writeln('Category: ${task.category.name}');
-    if (task.subtasks.isNotEmpty) {
-      buf.writeln('Subtasks:');
-      for (final s in task.subtasks) {
-        final check = s.isCompleted ? '[x]' : '[ ]';
-        buf.writeln('  $check ${s.title}');
-      }
-    }
-    return buf.toString().trimRight();
+    final result = await api.events.list(
+      calendarId,
+      privateExtendedProperty: [
+        'application=${AppConstants.calendarAppTag}',
+      ],
+      showDeleted: true,
+      singleEvents: false,
+      updatedMin: updatedMin?.toUtc(),
+      maxResults: 500,
+    );
+    return result.items ?? [];
   }
 }

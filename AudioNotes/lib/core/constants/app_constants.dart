@@ -10,6 +10,8 @@ abstract class AppConstants {
   static const String calendarSyncModeKey = 'calendar_sync_mode';
   static const String voiceToDoCalendarIdKey = 'voice_todo_calendar_id';
   static const String lastFullSyncKey = 'calendar_last_full_sync';
+  static const String calendarFilledIdKey = 'calendar_filled_id';
+  static const String calendarLastErrorKey = 'calendar_last_error';
   static const String voiceToDoCalendarName = 'Voice ToDo';
   static const String calendarAppTag = 'VoiceToDo';
   static const String calendarScope =

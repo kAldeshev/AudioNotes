@@ -303,6 +303,7 @@ class SettingsScreen extends ConsumerWidget {
     CalendarSettingsState settings,
     ThemeData theme,
   ) {
+    final calendarError = ref.read(calendarSyncServiceProvider).lastError;
     return Column(
       children: [
         if (settings.isRequestingPermission)
@@ -311,7 +312,7 @@ class SettingsScreen extends ConsumerWidget {
           title:
               Text('Sync tasks to Google Calendar', style: GoogleFonts.inter()),
           subtitle: Text(
-            'Tasks with reminders appear in "Voice ToDo" calendar',
+            'Tasks with a reminder or due date appear in "Voice ToDo" calendar',
             style: GoogleFonts.inter(
               fontSize: 12,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
@@ -344,9 +345,15 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.calendar_today_outlined),
-            title: Text('Calendar', style: GoogleFonts.inter()),
+            title: Text('Sync now', style: GoogleFonts.inter()),
+            trailing: const Icon(Icons.sync_rounded),
+            onTap: settings.isRequestingPermission
+                ? null
+                : () => ref.read(calendarSettingsProvider.notifier).syncNow(),
             subtitle: Text(
-              'Voice ToDo',
+              calendarError == null
+                  ? 'Voice ToDo'
+                  : 'Last sync failed. $calendarError',
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
@@ -637,4 +644,3 @@ class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
         AIProviderType.mock => 'Mock (offline)',
       };
 }
-

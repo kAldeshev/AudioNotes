@@ -412,15 +412,46 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
   }
 
-  Future<void> deleteTask(Task task) async {
-    if (task.calendarEventId != null) {
-      unawaited(
-        _calendarSync
-            ?.enqueueTask(task, SyncOperation.delete)
-            .catchError((_) {}),
-      );
+  /// Sets [status] on all tasks with [ids]; [done] tells if it means finished.
+  Future<void> setStatus(
+    Set<String> ids,
+    String status, {
+    required bool done,
+  }) async {
+    final now = DateTime.now();
+    for (final id in ids) {
+      final task = state.tasks.where((t) => t.id == id).firstOrNull;
+      if (task == null || (task.status == status && task.isCompleted == done)) {
+        continue;
+      }
+      var updated = task.copyWith(status: status, lastModified: now);
+      if (done != task.isCompleted) {
+        updated = updated.copyWith(
+          isCompleted: done,
+          completedAt: done ? now : null,
+        );
+      }
+      try {
+        await _updateTask(updated);
+        state = state.copyWith(
+          tasks: state.tasks.map((t) => t.id == id ? updated : t).toList(),
+        );
+        _syncTaskToFirestore(updated);
+      } catch (_) {
+        state = state.copyWith(errorMessage: 'Failed to update task.');
+      }
     }
+    _pushWidgetCount();
+  }
 
+  Future<void> deleteTasks(Set<String> ids) async {
+    for (final id in ids) {
+      final task = state.tasks.where((t) => t.id == id).firstOrNull;
+      if (task != null) await deleteTask(task);
+    }
+  }
+
+  Future<void> deleteTask(Task task) async {
     final previousTasks = List<Task>.from(state.tasks);
     state = state.copyWith(
       tasks: state.tasks.where((t) => t.id != task.id).toList(),
@@ -472,6 +503,9 @@ class TasksNotifier extends StateNotifier<TasksState> {
       await _reminderService.cancel(task.id);
     } catch (_) {}
 
+    unawaited(
+      _calendarSync?.enqueueTask(task, SyncOperation.delete).catchError((_) {}),
+    );
     _deleteTaskFromFirestore(task.id, task.projectId);
     _pushWidgetCount();
   }
@@ -652,8 +686,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
   }
 
   Future<void> triggerCalendarSync() async {
-    unawaited(_calendarSync?.triggerFullSync().catchError((_) {}));
     await loadTasks();
+    if (!(_calendarSync?.isSyncEnabled ?? false)) return;
+    await _calendarSync?.triggerFullSync();
+    if (mounted) await loadTasks();
   }
 
   void clearError() {
