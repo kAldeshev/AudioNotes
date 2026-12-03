@@ -10,7 +10,7 @@ import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_category.dart';
 
-class TaskListItem extends StatelessWidget {
+class TaskListItem extends StatefulWidget {
   final Task task;
   final TrackerInfo info;
   final VoidCallback onToggle;
@@ -29,8 +29,28 @@ class TaskListItem extends StatelessWidget {
   });
 
   @override
+  State<TaskListItem> createState() => _TaskListItemState();
+}
+
+class _TaskListItemState extends State<TaskListItem>
+    with AutomaticKeepAliveClientMixin {
+  bool _expanded = false;
+
+  // Stay open while scrolled out of view.
+  @override
+  bool get wantKeepAlive => _expanded;
+
+  void _toggleExpanded() {
+    setState(() => _expanded = !_expanded);
+    updateKeepAlive();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
+    final task = widget.task;
+    final hasSubtasks = task.subtasks.isNotEmpty;
 
     return Dismissible(
       key: ValueKey(task.id),
@@ -60,39 +80,89 @@ class TaskListItem extends StatelessWidget {
           ],
         ),
       ),
-      onDismissed: (_) => onDelete(),
+      onDismissed: (_) => widget.onDelete(),
       child: Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _MainRow(
-                task: task,
-                info: info,
-                onToggle: onToggle,
-                onEdit: onEdit,
-                theme: theme,
-              ),
-              if (task.subtasks.isNotEmpty) ...[
-                const Divider(height: 12, thickness: 0.5),
-                Padding(
-                  padding: const EdgeInsets.only(left: 36),
-                  child: Column(
-                    children: task.subtasks
-                        .map((s) => _SubtaskItem(
-                              subtask: s,
-                              onToggle: () => onToggleSubtask(s),
-                            ))
-                        .toList(),
-                  ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: hasSubtasks ? _toggleExpanded : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _MainRow(
+                  task: task,
+                  info: widget.info,
+                  onToggle: widget.onToggle,
+                  onEdit: widget.onEdit,
+                  theme: theme,
                 ),
+                if (hasSubtasks)
+                  _SubtaskSummary(
+                    subtasks: task.subtasks,
+                    expanded: _expanded,
+                    theme: theme,
+                  ),
+                if (hasSubtasks && _expanded) ...[
+                  const Divider(height: 12, thickness: 0.5),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 36),
+                    child: Column(
+                      children: task.subtasks
+                          .map((s) => _SubtaskItem(
+                                subtask: s,
+                                onToggle: () => widget.onToggleSubtask(s),
+                              ))
+                          .toList(),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
     ).animate().fadeIn(duration: 300.ms).slideX(begin: -0.05);
+  }
+}
+
+class _SubtaskSummary extends StatelessWidget {
+  final List<Subtask> subtasks;
+  final bool expanded;
+  final ThemeData theme;
+
+  const _SubtaskSummary({
+    required this.subtasks,
+    required this.expanded,
+    required this.theme,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = theme.colorScheme.onSurface.withValues(alpha: 0.6);
+    final done = subtasks.where((s) => s.isCompleted).length;
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 60, top: 6),
+        child: Row(
+          children: [
+            Icon(Icons.checklist_rounded, size: 14, color: color),
+            const SizedBox(width: 4),
+            Text(
+              'Subtasks $done/${subtasks.length}',
+              style: GoogleFonts.inter(fontSize: 12, color: color),
+            ),
+            AnimatedRotation(
+              turns: expanded ? 0.5 : 0,
+              duration: const Duration(milliseconds: 150),
+              child: Icon(Icons.expand_more_rounded, size: 18, color: color),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
