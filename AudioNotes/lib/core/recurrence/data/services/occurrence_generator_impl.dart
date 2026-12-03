@@ -91,7 +91,7 @@ class OccurrenceGeneratorImpl implements OccurrenceGenerator {
   ) {
     final targetDays = rule.byWeekDays.isEmpty
         ? [RRuleWeekday.fromDartWeekday(start.weekday)]
-        : rule.byWeekDays;
+        : ([...rule.byWeekDays]..sort((a, b) => a.index.compareTo(b.index)));
 
     // Find the Monday of the week containing seriesStart
     final startMonday = start.subtract(Duration(days: start.weekday - 1));

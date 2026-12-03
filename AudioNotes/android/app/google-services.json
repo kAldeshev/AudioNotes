@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "45235317547-pta3me6hm2nougsbe1206jgppseic0k1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.audionotes.audio_notes",
+            "certificate_hash": "2df38d3ab3a96485a11ac1979825cb06e99c5864"
+          }
+        },
+        {
           "client_id": "45235317547-uo44d0j5jugh2qsj5ds77mvc0ch46ga4.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

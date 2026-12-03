@@ -4,6 +4,7 @@ import 'package:googleapis/calendar/v3.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/recurrence/domain/services/rrule_local_parts.dart';
 import '../../../../features/tasks/domain/entities/task.dart';
 
 class GoogleCalendarApiService {
@@ -156,7 +157,7 @@ class GoogleCalendarApiService {
       event.recurrence = null;
       return;
     }
-    final lines = <String>['RRULE:${task.rrule}'];
+    final lines = <String>['RRULE:${stripLocalRRuleParts(task.rrule!)}'];
     for (final ex in task.recurrenceExceptions) {
       final d = ex.toUtc();
       final formatted =

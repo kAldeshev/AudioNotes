@@ -638,6 +638,11 @@ class BackupRepositoryImpl implements BackupRepository {
       'parent_recurring_task_id': task.parentRecurringTaskId,
       'occurrence_date': task.occurrenceDate?.millisecondsSinceEpoch,
       'is_occurrence': task.isOccurrence ? 1 : 0,
+      'recurrence_at': task.recurrenceAt?.millisecondsSinceEpoch,
+      'description': task.description,
+      'status': task.status,
+      'assignee_ids':
+          task.assigneeIds == null ? null : jsonEncode(task.assigneeIds),
     };
   }
 

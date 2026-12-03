@@ -34,7 +34,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
       }
 
       // Attempt silent sign-in to restore previous session
-      final user = await _repository.signInSilently();
+      // Without a limit a stuck Play Services call leaves the splash forever.
+      final user = await _repository
+          .signInSilently()
+          .timeout(const Duration(seconds: 10), onTimeout: () => null);
       if (user != null) {
         state = state.copyWith(
           status: AuthStatus.authenticated,
@@ -51,6 +54,25 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (_) {
       state = state.copyWith(status: AuthStatus.unauthenticated);
     }
+  }
+
+  /// Restores the session if startup sign-in failed, e.g. without a network.
+  Future<void> retrySilentSignIn() async {
+    if (state.status != AuthStatus.unauthenticated ||
+        state.user == null ||
+        state.isLoading) {
+      return;
+    }
+    final user = await _repository
+        .signInSilently()
+        .timeout(const Duration(seconds: 20), onTimeout: () => null);
+    if (user == null ||
+        !mounted ||
+        state.isLoading ||
+        state.status != AuthStatus.unauthenticated) {
+      return;
+    }
+    state = state.copyWith(status: AuthStatus.authenticated, user: user);
   }
 
   Future<void> signInWithGoogle() async {

@@ -31,7 +31,6 @@ class ConversationLocalDatasourceImpl implements ConversationLocalDatasource {
     final path = join(dbPath, AppConstants.dbName);
     return openDatabase(
       path,
-      version: AppConstants.dbVersion,
       onOpen: (db) async {
         // Keep AI history available for databases where the table was skipped
         // by an earlier create/upgrade path.

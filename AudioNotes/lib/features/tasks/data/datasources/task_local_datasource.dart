@@ -2,6 +2,7 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../notion_sync/data/datasources/notion_link_datasource.dart';
 import '../models/project_model.dart';
 import '../models/task_model.dart';
 
@@ -52,6 +53,7 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
           created_at INTEGER NOT NULL,
           updated_at INTEGER NOT NULL
         )''');
+        await db.execute(NotionLinkDatasource.createTableSQL);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -159,6 +161,20 @@ class TaskLocalDatasourceImpl implements TaskLocalDatasource {
               updated_at INTEGER NOT NULL
             )
           ''');
+        }
+        if (oldVersion < 11) {
+          await db.execute(NotionLinkDatasource.createTableSQL);
+        }
+        if (oldVersion < 12) {
+          for (final column in const [
+            'recurrence_at INTEGER',
+            "description TEXT NOT NULL DEFAULT ''",
+            'status TEXT',
+            'assignee_ids TEXT',
+          ]) {
+            await db.execute(
+                'ALTER TABLE ${TaskModel.tableName} ADD COLUMN $column');
+          }
         }
       },
     );

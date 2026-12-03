@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/recurrence/presentation/widgets/recurrence_summary.dart';
 import '../../../../core/utils/date_formatter.dart';
+import '../../../notion_sync/domain/entities/tracker_info.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
@@ -11,6 +12,7 @@ import '../../domain/entities/task_category.dart';
 
 class TaskListItem extends StatelessWidget {
   final Task task;
+  final TrackerInfo info;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
   final VoidCallback onEdit;
@@ -19,6 +21,7 @@ class TaskListItem extends StatelessWidget {
   const TaskListItem({
     super.key,
     required this.task,
+    this.info = TrackerInfo.local,
     required this.onToggle,
     required this.onDelete,
     required this.onEdit,
@@ -66,6 +69,7 @@ class TaskListItem extends StatelessWidget {
             children: [
               _MainRow(
                 task: task,
+                info: info,
                 onToggle: onToggle,
                 onEdit: onEdit,
                 theme: theme,
@@ -94,12 +98,14 @@ class TaskListItem extends StatelessWidget {
 
 class _MainRow extends StatelessWidget {
   final Task task;
+  final TrackerInfo info;
   final VoidCallback onToggle;
   final VoidCallback onEdit;
   final ThemeData theme;
 
   const _MainRow({
     required this.task,
+    required this.info,
     required this.onToggle,
     required this.onEdit,
     required this.theme,
@@ -107,6 +113,17 @@ class _MainRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final status =
+        info.effectiveStatus(task.status, isCompleted: task.isCompleted);
+    final priority = task.priority == TaskPriority.none
+        ? null
+        : info.priorities[task.priority.name] ?? task.priority.label;
+    final people = info.hasAssignee
+        ? (task.assigneeIds ?? const <String>[])
+            .map((id) => info.people[id])
+            .whereType<String>()
+            .join(', ')
+        : '';
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -122,10 +139,6 @@ class _MainRow extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  if (task.priority != TaskPriority.none) ...[
-                    _PriorityDot(priority: task.priority),
-                    const SizedBox(width: 6),
-                  ],
                   Expanded(
                     child: Text(
                       task.title,
@@ -143,8 +156,36 @@ class _MainRow extends StatelessWidget {
                   ),
                 ],
               ),
+              if (task.description.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  task.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                ),
+              ],
               const SizedBox(height: 4),
-              _CategoryChip(category: task.category, theme: theme),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  if (status != null)
+                    _Chip(label: status, color: theme.colorScheme.primary),
+                  if (priority != null)
+                    _Chip(
+                        label: priority, color: _priorityColor(task.priority)),
+                  if (task.category != TaskCategory.other)
+                    _CategoryChip(category: task.category),
+                ],
+              ),
+              if (people.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                _AssigneeRow(names: people, theme: theme),
+              ],
               if (task.isRecurring || task.isOccurrence) ...[
                 const SizedBox(height: 3),
                 RecurrenceSummary(rrule: task.rrule ?? ''),
@@ -177,30 +218,12 @@ class _MainRow extends StatelessWidget {
 
 class _CategoryChip extends StatelessWidget {
   final TaskCategory category;
-  final ThemeData theme;
 
-  const _CategoryChip({required this.category, required this.theme});
+  const _CategoryChip({required this.category});
 
   @override
   Widget build(BuildContext context) {
-    final color = _categoryColor(category);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 0.8),
-      ),
-      child: Text(
-        category.label,
-        style: GoogleFonts.inter(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: color,
-          letterSpacing: 0.2,
-        ),
-      ),
-    );
+    return _Chip(label: category.label, color: _categoryColor(category));
   }
 
   Color _categoryColor(TaskCategory cat) => switch (cat) {
@@ -320,24 +343,63 @@ class _CompletedAtRow extends StatelessWidget {
   }
 }
 
-class _PriorityDot extends StatelessWidget {
-  final TaskPriority priority;
-
-  const _PriorityDot({required this.priority});
-
-  @override
-  Widget build(BuildContext context) {
-    final color = switch (priority) {
+Color _priorityColor(TaskPriority priority) => switch (priority) {
       TaskPriority.high => Colors.red.shade400,
-      TaskPriority.medium => Colors.amber.shade500,
-      TaskPriority.low => Colors.green.shade400,
+      TaskPriority.medium => Colors.amber.shade700,
+      TaskPriority.low => Colors.green.shade600,
       TaskPriority.none => Colors.transparent,
     };
 
+class _Chip extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _Chip({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      width: 9,
-      height: 9,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 0.8),
+      ),
+      child: Text(
+        label,
+        style: GoogleFonts.inter(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: color,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+}
+
+class _AssigneeRow extends StatelessWidget {
+  final String names;
+  final ThemeData theme;
+
+  const _AssigneeRow({required this.names, required this.theme});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = theme.colorScheme.onSurface.withValues(alpha: 0.55);
+    return Row(
+      children: [
+        Icon(Icons.person_outline_rounded, size: 11, color: color),
+        const SizedBox(width: 3),
+        Expanded(
+          child: Text(
+            names,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(fontSize: 11, color: color),
+          ),
+        ),
+      ],
     );
   }
 }

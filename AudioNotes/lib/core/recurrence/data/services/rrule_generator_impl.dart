@@ -37,6 +37,15 @@ class RRuleGeneratorImpl implements RRuleGenerator {
       parts.add('COUNT=${rule.count}');
     }
 
+    if (rule.atHour != null) {
+      parts
+        ..add('BYHOUR=${rule.atHour}')
+        ..add('BYMINUTE=${rule.atMinute ?? 0}');
+    }
+    if (rule.startDate != null) {
+      parts.add('X-START=${DateFormat('yyyyMMdd').format(rule.startDate!)}');
+    }
+
     return parts.join(';');
   }
 

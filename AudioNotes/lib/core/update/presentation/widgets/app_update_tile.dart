@@ -94,6 +94,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
       final shouldDownload = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text('Version ${update.versionName} is available'),
           content: Text(
             update.releaseNotes.isEmpty

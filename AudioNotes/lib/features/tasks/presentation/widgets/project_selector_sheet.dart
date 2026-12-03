@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/auth/domain/entities/auth_status.dart';
 import '../../../../core/auth/presentation/providers/auth_providers.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../notion_sync/presentation/providers/notion_providers.dart';
 import '../../../shared_projects/presentation/providers/shared_projects_providers.dart';
 import '../../../shared_projects/presentation/screens/project_members_screen.dart';
 import '../../../shared_projects/presentation/widgets/share_project_dialog.dart';
@@ -54,9 +55,9 @@ class ProjectSelectorSheet extends ConsumerWidget {
               child: Center(child: CircularProgressIndicator()),
             )
           else
-            ListView.builder(
+            Flexible(
+                child: ListView.builder(
               shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
               itemCount: projectsState.projects.length,
               itemBuilder: (context, index) {
                 final project = projectsState.projects[index];
@@ -79,7 +80,7 @@ class ProjectSelectorSheet extends ConsumerWidget {
                           context, ref, project, currentProjectId),
                 );
               },
-            ),
+            )),
         ],
       ),
     );
@@ -223,6 +224,12 @@ class _ProjectTile extends ConsumerWidget {
     final isOwner = firebaseUid != null && project.ownerId == firebaseUid;
     final isInbox = project.id == AppConstants.inboxProjectId;
 
+    final notionDatabase = project.isShared
+        ? null
+        : ref.watch(
+            notionSyncProvider.select((s) => s.databases[project.id]),
+          );
+
     final showShare = !isInbox && isAuthenticated && !project.isShared;
     final showMembers = project.isShared;
     final showStopSharing = project.isShared && isOwner;
@@ -255,6 +262,9 @@ class _ProjectTile extends ConsumerWidget {
           fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
         ),
       ),
+      subtitle: notionDatabase == null
+          ? null
+          : Text('Notion: ${notionDatabase.title}'),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

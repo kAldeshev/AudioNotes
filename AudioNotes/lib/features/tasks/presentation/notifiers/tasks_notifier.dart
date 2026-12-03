@@ -11,12 +11,15 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_edit_scope.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
 import '../../../../core/recurrence/domain/services/occurrence_generator.dart';
+import '../../../../core/recurrence/domain/services/recurring_task_planner.dart';
 import '../../../../core/recurrence/domain/services/rrule_generator.dart';
 import '../../../../core/widget/widget_sync_service.dart';
 import '../../../shared_projects/domain/repositories/shared_project_repository.dart';
+import '../../domain/entities/priority.dart';
 import '../../domain/entities/project.dart';
 import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
+import '../../domain/entities/task_category.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/services/reminder_service.dart';
 import '../../domain/services/task_understanding_service.dart';
@@ -44,6 +47,12 @@ class TasksNotifier extends StateNotifier<TasksState> {
   final SharedProjectRepository? _sharedRepo;
   final String? Function()? _getFirebaseUid;
   final Set<String> Function()? _getSharedProjectIds;
+  final Future<void> Function(String taskId)? _onTaskDeleted;
+  final RecurringTaskPlanner? _planner;
+  final Future<void> Function(String taskId, String newTaskId)? _relinkTask;
+
+  /// Keeps external sync from running at the same time.
+  final Future<bool> Function(Future<bool> Function())? _exclusive;
 
   late final WidgetSyncService _widgetSync;
 
@@ -62,6 +71,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
     SharedProjectRepository? sharedRepo,
     String? Function()? getFirebaseUid,
     Set<String> Function()? getSharedProjectIds,
+    Future<void> Function(String taskId)? onTaskDeleted,
+    RecurringTaskPlanner? planner,
+    Future<void> Function(String taskId, String newTaskId)? relinkTask,
+    Future<bool> Function(Future<bool> Function())? exclusive,
   })  : _getTasks = getTasks,
         _addTask = addTask,
         _deleteTask = deleteTask,
@@ -76,6 +89,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
         _sharedRepo = sharedRepo,
         _getFirebaseUid = getFirebaseUid,
         _getSharedProjectIds = getSharedProjectIds,
+        _onTaskDeleted = onTaskDeleted,
+        _planner = planner,
+        _relinkTask = relinkTask,
+        _exclusive = exclusive,
         _uuid = const Uuid(),
         super(TasksState(
           sort: _loadSort(prefs),
@@ -85,7 +102,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
                   AppConstants.inboxProjectId,
         )) {
     _widgetSync = WidgetSyncService(prefs);
-    loadTasks();
+    loadTasks().then((_) => createDueRecurringTasks());
   }
 
   Future<void> loadTasks() async {
@@ -101,9 +118,54 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
   }
 
+  /// Creates instances of recurring tasks whose day has come, including those
+  /// missed while the app was closed.
+  Future<void> createDueRecurringTasks() async {
+    final planner = _planner;
+    if (planner == null) return;
+    final series = <Task>[];
+
+    Future<bool> run() async {
+      final now = DateTime.now();
+      // Every member would create the same tasks in a shared project.
+      final shared = _getSharedProjectIds?.call() ?? {};
+      for (final task in await _getTasks()) {
+        if (shared.contains(task.projectId)) continue;
+        var current = task;
+        for (final day in planner.dueDays(task, now)) {
+          final step = planner.advance(current, day, now, _uuid.v4);
+          await _addTask(step.previous);
+          await _relinkTask?.call(task.id, step.previous.id);
+          await _updateTask(step.next);
+          current = step.next;
+        }
+        if (!identical(current, task)) series.add(current);
+      }
+      return series.isNotEmpty;
+    }
+
+    try {
+      await (_exclusive == null ? run() : _exclusive(run));
+    } catch (_) {
+      if (mounted) {
+        state = state.copyWith(
+          errorMessage: 'Could not create recurring tasks.',
+        );
+      }
+    }
+    if (series.isEmpty || !mounted) return;
+    await loadTasks();
+    if (!mounted) return;
+    for (final task in series.where((t) => t.reminderAt != null)) {
+      _scheduleRecurringNotifications(task);
+    }
+    _pushWidgetCount();
+  }
+
+  /// Fields set in [draft] win over what the AI finds in [rawText].
   Future<void> addTask(
     String rawText, {
-    DateTime? manualReminderAt,
+    Task? draft,
     String? projectIdOverride,
     RecurrenceRule? recurrenceRule,
   }) async {
@@ -113,6 +175,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
     state = state.copyWith(isAddingTask: true, errorMessage: null);
 
     final callTime = DateTime.now();
+    // The user may switch projects while the AI request is running.
+    final callProjectId = state.currentProjectId;
     TaskUnderstanding understanding;
     try {
       understanding = await _understandingService
@@ -126,13 +190,11 @@ class TasksNotifier extends StateNotifier<TasksState> {
       );
     }
 
-    final reminderAt = manualReminderAt ?? understanding.reminderAt;
-
     // Prefer explicitly passed rule over AI-detected one
     final effectiveRule = recurrenceRule ?? understanding.recurrenceRule;
 
     // Resolve project: override → AI match → current project
-    String resolvedProjectId = projectIdOverride ?? state.currentProjectId;
+    String resolvedProjectId = projectIdOverride ?? callProjectId;
 
     if (projectIdOverride == null && understanding.projectName != null) {
       try {
@@ -149,19 +211,11 @@ class TasksNotifier extends StateNotifier<TasksState> {
           resolvedProjectId = match.id;
         } else {
           // Suspend: store pending task; screen will show create-project dialog
-          final pending = Task(
-            id: _uuid.v4(),
-            title: understanding.title,
-            isCompleted: false,
-            createdAt: DateTime.now(),
-            dueDate: understanding.dueDate,
-            priority: understanding.priority,
-            subtasks: understanding.subtasks
-                .map((s) => Subtask(id: _uuid.v4(), title: s.title))
-                .toList(),
-            category: understanding.category,
-            reminderAt: reminderAt,
-            projectId: state.currentProjectId,
+          final pending = _buildTask(
+            understanding: understanding,
+            draft: draft,
+            projectId: callProjectId,
+            recurrenceRule: effectiveRule,
           );
           state = state.copyWith(
             pendingTask: pending,
@@ -177,7 +231,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
 
     await _createAndSaveTask(
       understanding: understanding,
-      reminderAt: reminderAt,
+      draft: draft,
       projectId: resolvedProjectId,
       recurrenceRule: effectiveRule,
     );
@@ -221,27 +275,39 @@ class TasksNotifier extends StateNotifier<TasksState> {
     await _persistTask(pending);
   }
 
-  Future<void> _createAndSaveTask({
+  Task _buildTask({
     required TaskUnderstanding understanding,
-    required DateTime? reminderAt,
+    required Task? draft,
     required String projectId,
     RecurrenceRule? recurrenceRule,
-  }) async {
+  }) {
     final now = DateTime.now();
+    final base =
+        draft ?? Task(id: '', title: '', isCompleted: false, createdAt: now);
     var task = Task(
       id: _uuid.v4(),
       title: understanding.title,
-      isCompleted: false,
+      isCompleted: base.isCompleted,
+      completedAt: base.completedAt,
       createdAt: now,
-      dueDate: understanding.dueDate,
-      priority: understanding.priority,
-      subtasks: understanding.subtasks
-          .map((s) => Subtask(id: _uuid.v4(), title: s.title))
-          .toList(),
-      category: understanding.category,
-      reminderAt: reminderAt,
+      dueDate: base.dueDate ?? understanding.dueDate,
+      priority: base.priority == TaskPriority.none
+          ? understanding.priority
+          : base.priority,
+      subtasks: base.subtasks.isNotEmpty
+          ? base.subtasks
+          : understanding.subtasks
+              .map((s) => Subtask(id: _uuid.v4(), title: s.title))
+              .toList(),
+      category: base.category == TaskCategory.other
+          ? understanding.category
+          : base.category,
+      reminderAt: base.reminderAt ?? understanding.reminderAt,
       projectId: projectId,
       lastModified: now,
+      description: base.description,
+      status: base.status,
+      assigneeIds: base.assigneeIds,
     );
 
     if (recurrenceRule != null && _rruleGenerator != null) {
@@ -249,7 +315,23 @@ class TasksNotifier extends StateNotifier<TasksState> {
         isRecurring: true,
         rrule: _rruleGenerator.generate(recurrenceRule),
       );
+      task = _planner?.start(task, now) ?? task;
     }
+    return task;
+  }
+
+  Future<void> _createAndSaveTask({
+    required TaskUnderstanding understanding,
+    required Task? draft,
+    required String projectId,
+    RecurrenceRule? recurrenceRule,
+  }) async {
+    final task = _buildTask(
+      understanding: understanding,
+      draft: draft,
+      projectId: projectId,
+      recurrenceRule: recurrenceRule,
+    );
 
     state = state.copyWith(
       tasks: [task, ...state.tasks],
@@ -383,6 +465,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
 
     try {
+      await _onTaskDeleted?.call(task.id);
+    } catch (_) {}
+
+    try {
       await _reminderService.cancel(task.id);
     } catch (_) {}
 
@@ -393,8 +479,11 @@ class TasksNotifier extends StateNotifier<TasksState> {
   Future<void> saveTask(
     Task task, {
     RecurrenceEditScope? editScope,
+    bool recurrenceChanged = false,
   }) async {
-    final updated = task.copyWith(lastModified: DateTime.now());
+    final now = DateTime.now();
+    var updated = task.copyWith(lastModified: now);
+    if (recurrenceChanged) updated = _planner?.start(updated, now) ?? updated;
 
     if (editScope == RecurrenceEditScope.thisOccurrence) {
       await _saveAsOccurrence(updated);
@@ -488,6 +577,9 @@ class TasksNotifier extends StateNotifier<TasksState> {
       isOccurrence: true,
       parentRecurringTaskId: masterId,
       occurrenceDate: occurrenceDate,
+      description: occurrence.description,
+      status: occurrence.status,
+      assigneeIds: occurrence.assigneeIds,
     );
 
     // Add occurrenceDate to master's exceptions so the virtual occurrence is hidden

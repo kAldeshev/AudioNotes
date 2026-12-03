@@ -17,6 +17,7 @@ import '../../../ai_insights/presentation/screens/ai_history_screen.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../../backup/presentation/screens/backup_screen.dart';
 import '../../../backup/presentation/state/backup_state.dart';
+import '../../../notion_sync/presentation/widgets/notion_settings_section.dart';
 import '../../../tasks/presentation/providers/providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -87,6 +88,9 @@ class SettingsScreen extends ConsumerWidget {
             _buildSectionHeader(theme, 'Backup & Restore'),
             _buildBackupSection(context, backupState, theme),
           ],
+          const Divider(height: 32),
+          _buildSectionHeader(theme, 'Notion'),
+          const NotionSettingsSection(),
           const Divider(height: 32),
           _buildSectionHeader(theme, 'AI Insights'),
           const _AIInsightsSection(),

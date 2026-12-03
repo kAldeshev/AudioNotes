@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
+import '../../../notion_sync/presentation/providers/notion_providers.dart';
 import '../../../shared_projects/presentation/providers/shared_repo_provider.dart';
 import '../../data/datasources/project_local_datasource.dart';
 import '../../data/datasources/task_local_datasource.dart';
@@ -215,6 +216,13 @@ final tasksProvider = StateNotifierProvider<TasksNotifier, TasksState>((ref) {
         .where((p) => p.isShared)
         .map((p) => p.id)
         .toSet(),
+    onTaskDeleted: (id) =>
+        ref.read(notionSyncServiceProvider).markTaskDeleted(id),
+    planner: ref.watch(recurringTaskPlannerProvider),
+    relinkTask: (id, newId) =>
+        ref.read(notionSyncServiceProvider).relinkTask(id, newId),
+    exclusive: (action) =>
+        ref.read(notionSyncServiceProvider).exclusive(action),
   );
 });
 

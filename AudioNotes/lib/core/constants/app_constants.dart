@@ -1,7 +1,7 @@
 abstract class AppConstants {
   static const String appName = 'AudioNotes';
   static const String dbName = 'audionotes.db';
-  static const int dbVersion = 10;
+  static const int dbVersion = 12;
   static const String inboxProjectId = 'inbox';
   static const String currentProjectPrefKey = 'current_project_id';
 
@@ -14,6 +14,14 @@ abstract class AppConstants {
   static const String calendarAppTag = 'VoiceToDo';
   static const String calendarScope =
       'https://www.googleapis.com/auth/calendar';
+
+  // Notion sync
+  static const String notionDataSourceIdKey = 'notion_data_source_id';
+  static const String notionConnectedKey = 'notion_connected';
+  static const String notionProjectDatabasesKey =
+      'notion_project_databases';
+  static const String notionTrackersKey = 'notion_trackers';
+  static const String notionDatabaseTitleKey = 'notion_database_title';
 
   // Auth / onboarding preferences
   static const String onboardingCompletedKey = 'onboarding_completed';

@@ -13,6 +13,9 @@ class RecurrenceRule extends Equatable {
     this.byMonth,
     this.until,
     this.count,
+    this.startDate,
+    this.atHour,
+    this.atMinute,
   });
 
   final RecurrenceFrequency frequency;
@@ -38,6 +41,13 @@ class RecurrenceRule extends Equatable {
   // COUNT — total number of occurrences
   final int? count;
 
+  // First day of the series (X-START, app only)
+  final DateTime? startDate;
+
+  // Time of day when the next task is created (BYHOUR / BYMINUTE, app only)
+  final int? atHour;
+  final int? atMinute;
+
   RecurrenceRule copyWith({
     RecurrenceFrequency? frequency,
     int? interval,
@@ -47,6 +57,7 @@ class RecurrenceRule extends Equatable {
     Object? byMonth = _keep,
     Object? until = _keep,
     Object? count = _keep,
+    Object? startDate = _keep,
   }) {
     return RecurrenceRule(
       frequency: frequency ?? this.frequency,
@@ -57,6 +68,9 @@ class RecurrenceRule extends Equatable {
       byMonth: byMonth == _keep ? this.byMonth : byMonth as int?,
       until: until == _keep ? this.until : until as DateTime?,
       count: count == _keep ? this.count : count as int?,
+      startDate: startDate == _keep ? this.startDate : startDate as DateTime?,
+      atHour: atHour,
+      atMinute: atMinute,
     );
   }
 
@@ -72,5 +86,8 @@ class RecurrenceRule extends Equatable {
         byMonth,
         until,
         count,
+        startDate,
+        atHour,
+        atMinute,
       ];
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,16 +11,19 @@ import '../../../../core/recurrence/presentation/providers/recurrence_providers.
 import '../../../../core/recurrence/presentation/widgets/recurrence_editor_sheet.dart';
 import '../../../../core/recurrence/presentation/widgets/recurrence_summary.dart';
 import '../../../../core/utils/date_formatter.dart';
+import '../../../notion_sync/domain/entities/tracker_info.dart';
+import '../../../notion_sync/presentation/providers/notion_providers.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_category.dart';
 import '../providers/providers.dart';
 
+/// Creates a task, or edits [task] when given.
 class EditTaskSheet extends ConsumerStatefulWidget {
-  final Task task;
+  final Task? task;
 
-  const EditTaskSheet({super.key, required this.task});
+  const EditTaskSheet({super.key, this.task});
 
   @override
   ConsumerState<EditTaskSheet> createState() => _EditTaskSheetState();
@@ -26,6 +31,11 @@ class EditTaskSheet extends ConsumerStatefulWidget {
 
 class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   late final TextEditingController _titleController;
+  late final TextEditingController _descriptionController;
+  late final Task _initial;
+  String? _status; // null until chosen
+  List<String>? _assigneeIds;
+  bool _recurrenceChanged = false;
   late TaskPriority _priority;
   late TaskCategory _category;
   late String _selectedProjectId;
@@ -40,12 +50,22 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(text: widget.task.title);
-    _priority = widget.task.priority;
-    _category = widget.task.category;
-    _selectedProjectId = widget.task.projectId;
+    _initial = widget.task ??
+        Task(
+          id: '',
+          title: '',
+          isCompleted: false,
+          createdAt: DateTime.now(),
+          projectId: ref.read(tasksProvider).currentProjectId,
+        );
+    _descriptionController = TextEditingController(text: _initial.description);
+    _recurrenceRule = ref.read(rruleParserProvider).parse(_initial.rrule);
+    _titleController = TextEditingController(text: _initial.title);
+    _priority = _initial.priority;
+    _category = _initial.category;
+    _selectedProjectId = _initial.projectId;
 
-    final d = widget.task.dueDate;
+    final d = _initial.dueDate;
     if (d != null) {
       _dueDate = DateTime(d.year, d.month, d.day);
       _dueTime = (d.hour != 0 || d.minute != 0)
@@ -53,7 +73,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
           : null;
     }
 
-    final r = widget.task.reminderAt;
+    final r = _initial.reminderAt;
     if (r != null) {
       _reminderDate = DateTime(r.year, r.month, r.day);
       _reminderTime = (r.hour != 0 || r.minute != 0)
@@ -61,7 +81,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
           : null;
     }
 
-    _subtasks = widget.task.subtasks
+    _subtasks = _initial.subtasks
         .map((s) => _EditableSubtask(
               id: s.id,
               controller: TextEditingController(text: s.title),
@@ -71,16 +91,9 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_recurrenceRule == null && widget.task.rrule != null) {
-      _recurrenceRule = ref.read(rruleParserProvider).parse(widget.task.rrule);
-    }
-  }
-
-  @override
   void dispose() {
     _titleController.dispose();
+    _descriptionController.dispose();
     for (final s in _subtasks) {
       s.controller.dispose();
     }
@@ -102,21 +115,30 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Edit task', style: theme.textTheme.titleLarge),
+            Text(widget.task == null ? 'New task' : 'Edit task',
+                style: theme.textTheme.titleLarge),
             const SizedBox(height: 16),
             _buildTitleField(),
+            const SizedBox(height: 12),
+            _buildDescriptionField(),
             const SizedBox(height: 16),
             _buildProjectSection(theme),
             const SizedBox(height: 16),
-            _buildCategorySection(theme),
+            _buildStatusSection(theme),
             const SizedBox(height: 16),
             _buildPrioritySection(theme),
+            const SizedBox(height: 16),
+            if (_info.hasAssignee) ...[
+              _buildAssigneeSection(theme),
+              const SizedBox(height: 16),
+            ],
+            _buildDateSection(theme),
+            const SizedBox(height: 16),
+            _buildCategorySection(theme),
             const SizedBox(height: 16),
             _buildReminderSection(theme),
             const SizedBox(height: 16),
             _buildRepeatSection(theme),
-            const SizedBox(height: 16),
-            _buildDateSection(),
             const SizedBox(height: 16),
             _buildSubtasksSection(theme),
             const SizedBox(height: 24),
@@ -137,6 +159,106 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
         labelText: 'Title',
         border: OutlineInputBorder(),
       ),
+    );
+  }
+
+  TrackerInfo get _info => ref.watch(trackerInfoProvider(_selectedProjectId));
+
+  Widget _buildDescriptionField() {
+    return TextField(
+      controller: _descriptionController,
+      maxLines: 6,
+      minLines: 2,
+      keyboardType: TextInputType.multiline,
+      decoration: const InputDecoration(
+        labelText: 'Description',
+        alignLabelWithHint: true,
+        border: OutlineInputBorder(),
+      ),
+    );
+  }
+
+  Widget _buildStatusSection(ThemeData theme) {
+    final info = _info;
+    final chosen = info.choices.any((s) => s.name == _status) ? _status : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Status',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        InputDecorator(
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          ),
+          child: DropdownButton<String>(
+            value: chosen ??
+                info.effectiveStatus(
+                  _initial.status,
+                  isCompleted: _initial.isCompleted,
+                ),
+            isExpanded: true,
+            underline: const SizedBox.shrink(),
+            items: info.choices
+                .map(
+                    (s) => DropdownMenuItem(value: s.name, child: Text(s.name)))
+                .toList(),
+            onChanged: (s) => setState(() => _status = s),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAssigneeSection(ThemeData theme) {
+    final info = _info;
+    final selected = _assigneeIds ??
+        (_selectedProjectId == _initial.projectId
+            ? _initial.assigneeIds
+            : null) ??
+        [if (info.ownerId != null) info.ownerId!];
+    final ids = {...info.people.keys, ...selected}.toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Assignee',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final id in ids)
+              FilterChip(
+                label: Text(info.people[id] ?? 'Notion user'),
+                selected: selected.contains(id),
+                onSelected: (on) => setState(() => _assigneeIds = [
+                      ...selected.where((s) => s != id),
+                      if (on) id,
+                    ]),
+              ),
+          ],
+        ),
+        if (info.people.isEmpty)
+          Text(
+            'To see names, allow the Notion integration to read user '
+            'information, then sync.',
+            style: theme.textTheme.bodySmall,
+          ),
+      ],
     );
   }
 
@@ -169,7 +291,11 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                 .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
                 .toList(),
             onChanged: (id) {
-              if (id != null) setState(() => _selectedProjectId = id);
+              if (id == null) return;
+              setState(() {
+                _selectedProjectId = id;
+                _assigneeIds = null;
+              });
             },
           ),
         ),
@@ -213,6 +339,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   }
 
   Widget _buildPrioritySection(ThemeData theme) {
+    final names = _info.priorities;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -226,11 +353,21 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
         ),
         const SizedBox(height: 8),
         SegmentedButton<TaskPriority>(
-          segments: const [
-            ButtonSegment(value: TaskPriority.none, label: Text('None')),
-            ButtonSegment(value: TaskPriority.low, label: Text('Low')),
-            ButtonSegment(value: TaskPriority.medium, label: Text('Med')),
-            ButtonSegment(value: TaskPriority.high, label: Text('High')),
+          showSelectedIcon: false,
+          segments: [
+            for (final p in TaskPriority.values)
+              if (p == TaskPriority.none ||
+                  p == _priority ||
+                  names.isEmpty ||
+                  names.containsKey(p.name))
+                ButtonSegment(
+                  value: p,
+                  label: Text(
+                    names[p.name] ?? p.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
           ],
           selected: {_priority},
           onSelectionChanged: (s) => setState(() => _priority = s.first),
@@ -308,10 +445,19 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     );
   }
 
-  Widget _buildDateSection() {
+  Widget _buildDateSection(ThemeData theme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(
+          'Due date',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
@@ -498,7 +644,10 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 18),
                 tooltip: 'Clear recurrence',
-                onPressed: () => setState(() => _recurrenceRule = null),
+                onPressed: () => setState(() {
+                  _recurrenceRule = null;
+                  _recurrenceChanged = true;
+                }),
               ),
           ],
         ),
@@ -518,7 +667,10 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       isScrollControlled: true,
       builder: (_) => RecurrenceEditorSheet(
         initial: _recurrenceRule,
-        onSave: (rule) => setState(() => _recurrenceRule = rule),
+        onSave: (rule) => setState(() {
+          _recurrenceRule = rule;
+          _recurrenceChanged = true;
+        }),
       ),
     );
   }
@@ -540,7 +692,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Save'),
+              : Text(widget.task == null ? 'Add task' : 'Save'),
         ),
       ],
     );
@@ -660,8 +812,16 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
         ? rruleGenerator.generate(_recurrenceRule!)
         : null;
 
-    var updated = widget.task.copyWith(
+    // Sync may have updated the task while the sheet was open.
+    final source = ref
+            .read(tasksProvider)
+            .tasks
+            .where((t) => t.id == _initial.id)
+            .firstOrNull ??
+        _initial;
+    var updated = source.copyWith(
       title: title,
+      description: _descriptionController.text.trim(),
       category: _category,
       priority: _priority,
       dueDate: finalDueDate,
@@ -672,8 +832,37 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       rrule: newRrule,
     );
 
+    if (_assigneeIds != null) {
+      updated = updated.copyWith(assigneeIds: _assigneeIds);
+    } else if (_selectedProjectId != _initial.projectId) {
+      // People belong to a database: the new one gets its own default.
+      updated = updated.copyWith(assigneeIds: null);
+    }
+    final info = ref.read(trackerInfoProvider(_selectedProjectId));
+    if (_status != null && info.choices.any((s) => s.name == _status)) {
+      final done = info.isDone(_status);
+      updated = updated.copyWith(status: _status);
+      if (done != updated.isCompleted) {
+        updated = updated.copyWith(
+          isCompleted: done,
+          completedAt: done ? DateTime.now() : null,
+        );
+      }
+    }
+
+    if (widget.task == null) {
+      unawaited(ref.read(tasksProvider.notifier).addTask(
+            title,
+            draft: updated,
+            projectIdOverride: _selectedProjectId,
+            recurrenceRule: _recurrenceRule,
+          ));
+      Navigator.pop(context);
+      return;
+    }
+
     // Clear recurrence fields if rule was removed
-    if (_recurrenceRule == null && widget.task.isRecurring) {
+    if (_recurrenceRule == null && _initial.isRecurring) {
       updated = updated.copyWith(
         isRecurring: false,
         rrule: null,
@@ -682,7 +871,9 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     }
 
     RecurrenceEditScope? editScope;
-    if (widget.task.isRecurring || widget.task.isOccurrence) {
+    // Scheduled instances are separate tasks already.
+    if ((_initial.isRecurring && _initial.recurrenceAt == null) ||
+        _initial.isOccurrence) {
       editScope = await _showEditScopeDialog();
       if (editScope == null) {
         setState(() => _saving = false);
@@ -691,9 +882,11 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     }
 
     setState(() => _saving = true);
-    await ref
-        .read(tasksProvider.notifier)
-        .saveTask(updated, editScope: editScope);
+    await ref.read(tasksProvider.notifier).saveTask(
+          updated,
+          editScope: editScope,
+          recurrenceChanged: _recurrenceChanged,
+        );
     if (mounted) Navigator.pop(context);
   }
 

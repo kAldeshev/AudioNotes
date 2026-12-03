@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,12 +14,12 @@ import '../../../../features/calendar/presentation/screens/calendar_screen.dart'
 import '../../../../features/settings/presentation/screens/settings_screen.dart';
 import '../../../ai_insights/presentation/screens/ai_insights_screen.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
+import '../../../notion_sync/presentation/providers/notion_providers.dart';
 import '../../../shared_projects/presentation/providers/shared_projects_providers.dart';
 import '../../../shared_projects/presentation/screens/invitations_screen.dart';
 import '../../domain/entities/task.dart';
 import '../providers/providers.dart';
 import '../state/tasks_state.dart';
-import '../widgets/add_task_sheet.dart';
 import '../widgets/edit_task_sheet.dart';
 import '../widgets/empty_tasks_widget.dart';
 import '../widgets/project_selector_sheet.dart';
@@ -35,10 +37,15 @@ class TasksScreen extends ConsumerStatefulWidget {
 class _TasksScreenState extends ConsumerState<TasksScreen>
     with WidgetsBindingObserver {
   final TextEditingController _searchController = TextEditingController();
+  late final Timer _recurrenceTimer;
 
   @override
   void initState() {
     super.initState();
+    _recurrenceTimer = Timer.periodic(
+      const Duration(minutes: 15),
+      (_) => ref.read(tasksProvider.notifier).createDueRecurringTasks(),
+    );
     WidgetsBinding.instance.addObserver(this);
     // Open voice overlay if launched from home screen widget
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkWidgetLaunch());
@@ -55,6 +62,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _recurrenceTimer.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -62,7 +70,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      ref.read(tasksProvider.notifier).createDueRecurringTasks();
       ref.read(tasksProvider.notifier).triggerCalendarSync();
+      ref.read(notionSyncProvider.notifier).sync();
       ref.read(backupProvider.notifier).maybeAutoBackup();
       // Widget tap while app was backgrounded sets this flag
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkWidgetLaunch());
@@ -73,6 +83,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   Widget build(BuildContext context) {
     final tasksState = ref.watch(tasksProvider);
     final theme = Theme.of(context);
+    // Keeps automatic sync alive while the task list is open.
+    ref.listen(notionSyncProvider, (_, __) {});
 
     ref.listen<TasksState>(tasksProvider, (prev, next) {
       if (next.errorMessage != null &&
@@ -110,6 +122,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       final wasOnline = prev?.valueOrNull ?? false;
       final isOnline = next.valueOrNull ?? false;
       if (!wasOnline && isOnline) {
+        ref.read(authStateProvider.notifier).retrySilentSignIn();
+        ref.read(notionSyncProvider.notifier).sync();
         ref.read(tasksProvider.notifier).triggerCalendarSync();
       }
     });
@@ -381,7 +395,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => const AddTaskSheet(),
+      builder: (_) => const EditTaskSheet(),
     );
   }
 
@@ -453,6 +467,7 @@ class _TaskList extends ConsumerWidget {
         return TaskListItem(
           key: ValueKey(task.id),
           task: task,
+          info: ref.watch(trackerInfoProvider(task.projectId)),
           onToggle: () => ref.read(tasksProvider.notifier).toggleTask(task),
           onDelete: () => ref.read(tasksProvider.notifier).deleteTask(task),
           onEdit: () => _showEditDialog(context, task),

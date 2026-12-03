@@ -109,12 +109,12 @@ jobs:
             exit 1
           fi
           APKSIGNER_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK_PATH" 2>&1 || true)"
-          printf '%s\\n' "$APKSIGNER_OUTPUT"
-          APK_SIGNING_SHA1="$(printf '%s\\n' "$APKSIGNER_OUTPUT" | awk -F ': *' '/Signer #1 certificate SHA-1 digest/ {print $NF; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          printf '%s\n' "$APKSIGNER_OUTPUT"
+          # The label before "SHA-1 digest" differs between apksigner versions.
+          APK_SIGNING_SHA1="$(printf '%s\n' "$APKSIGNER_OUTPUT" | sed -nE 's/.*certificate SHA-1 digest: *([0-9A-Fa-f:]+).*/\1/p' | sed -n '1p' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           if [ "$APK_SIGNING_SHA1" != "$SIGNING_SHA1" ]; then
             echo "ERROR: built APK signature does not match the configured release keystore."
-            echo "Expected: $SIGNING_SHA1"
-            echo "Actual: ${APK_SIGNING_SHA1:-missing}"
+            echo "::error::APK signature mismatch. Expected $SIGNING_SHA1, actual ${APK_SIGNING_SHA1:-missing}."
             exit 1
           fi
           SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
@@ -130,7 +130,7 @@ jobs:
               "packageName": os.environ["PACKAGE_NAME"],
               "apkAsset": "app-release.apk",
               "sha256": os.environ["SHA256"],
-              "releaseNotes": f"AudioNotes {os.environ['VERSION_NAME']}",
+              "releaseNotes": open("RELEASE_NOTES.md", encoding="utf-8").read().strip(),
           }
           with open("update.json", "w", encoding="utf-8") as output:
               json.dump(manifest, output, ensure_ascii=False, indent=2)
@@ -141,5 +141,5 @@ jobs:
             "$APK_PATH#app-release.apk" update.json \
             --repo kAldeshev/AudioNotes-Releases \
             --title "AudioNotes $VERSION_NAME" \
-            --notes "AudioNotes version $VERSION_NAME (build $VERSION_CODE)" \
+            --notes-file RELEASE_NOTES.md \
             --latest

@@ -31,6 +31,17 @@ class Task extends Equatable {
   final DateTime? occurrenceDate;
   final bool isOccurrence;
 
+  /// Date of the latest created instance of a recurring task.
+  final DateTime? recurrenceAt;
+
+  final String description;
+
+  /// Status name in the linked Notion database; null means not chosen.
+  final String? status;
+
+  /// Notion user ids; null means not chosen, so the default applies.
+  final List<String>? assigneeIds;
+
   Task({
     required this.id,
     required this.title,
@@ -53,6 +64,10 @@ class Task extends Equatable {
     this.parentRecurringTaskId,
     this.occurrenceDate,
     this.isOccurrence = false,
+    this.recurrenceAt,
+    this.description = '',
+    this.status,
+    this.assigneeIds,
   }) : lastModified = lastModified ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   // Sentinel: distinguishes "not passed" from "explicitly null" for nullable fields.
@@ -80,6 +95,10 @@ class Task extends Equatable {
     Object? parentRecurringTaskId = _keep,
     Object? occurrenceDate = _keep,
     bool? isOccurrence,
+    Object? recurrenceAt = _keep,
+    String? description,
+    Object? status = _keep,
+    Object? assigneeIds = _keep,
   }) =>
       Task(
         id: id ?? this.id,
@@ -116,6 +135,14 @@ class Task extends Equatable {
             ? this.occurrenceDate
             : occurrenceDate as DateTime?,
         isOccurrence: isOccurrence ?? this.isOccurrence,
+        recurrenceAt: identical(recurrenceAt, _keep)
+            ? this.recurrenceAt
+            : recurrenceAt as DateTime?,
+        description: description ?? this.description,
+        status: identical(status, _keep) ? this.status : status as String?,
+        assigneeIds: identical(assigneeIds, _keep)
+            ? this.assigneeIds
+            : assigneeIds as List<String>?,
       );
 
   @override
@@ -141,6 +168,10 @@ class Task extends Equatable {
         parentRecurringTaskId,
         occurrenceDate,
         isOccurrence,
+        recurrenceAt,
+        description,
+        status,
+        assigneeIds,
       ];
 
   @override

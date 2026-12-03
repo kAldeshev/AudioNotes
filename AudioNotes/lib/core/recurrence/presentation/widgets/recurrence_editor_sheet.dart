@@ -35,7 +35,11 @@ class _RecurrenceEditorSheetState extends ConsumerState<RecurrenceEditorSheet> {
 
   // Yearly
   int _byMonth = 1;
-  final int _yearlyDay = 1;
+  int _yearlyDay = 1;
+
+  // Start
+  DateTime? _startDate;
+  TimeOfDay? _createAt;
 
   // End condition
   _EndCondition _endCondition = _EndCondition.never;
@@ -69,7 +73,14 @@ class _RecurrenceEditorSheetState extends ConsumerState<RecurrenceEditorSheet> {
       _bySetPos = rule.bySetPos!;
       _bySetPosDay = rule.byWeekDays.first;
     }
-    if (rule.byMonthDay != null) _byMonthDay = rule.byMonthDay!;
+    if (rule.byMonthDay != null) {
+      _byMonthDay = rule.byMonthDay!;
+      _yearlyDay = rule.byMonthDay!;
+    }
+    _startDate = rule.startDate;
+    if (rule.atHour != null) {
+      _createAt = TimeOfDay(hour: rule.atHour!, minute: rule.atMinute ?? 0);
+    }
     if (rule.byMonth != null) _byMonth = rule.byMonth!;
     if (rule.count != null) {
       _endCondition = _EndCondition.count;
@@ -134,7 +145,10 @@ class _RecurrenceEditorSheetState extends ConsumerState<RecurrenceEditorSheet> {
       bySetPos: bySetPos,
       byMonth: byMonth,
       until: until,
-      count: count,
+      count: count == null || count >= 1 ? count : 1,
+      startDate: _startDate,
+      atHour: _createAt?.hour,
+      atMinute: _createAt?.minute,
     );
   }
 
@@ -236,6 +250,41 @@ class _RecurrenceEditorSheetState extends ConsumerState<RecurrenceEditorSheet> {
                         onDayChanged: (_) => setState(() {}),
                       ),
                     const SizedBox(height: 16),
+                    // ── Start ─────────────────────────────────────────────
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Starts'),
+                      trailing: Text(_startDate == null
+                          ? 'On the due date'
+                          : MaterialLocalizations.of(context)
+                              .formatMediumDate(_startDate!)),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _startDate ?? DateTime.now(),
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2045),
+                        );
+                        if (picked != null) {
+                          setState(() => _startDate = picked);
+                        }
+                      },
+                      onLongPress: () => setState(() => _startDate = null),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Create task at'),
+                      trailing: Text(_createAt?.format(context) ?? '00:00'),
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: _createAt ??
+                              const TimeOfDay(hour: 0, minute: 0),
+                        );
+                        if (picked != null) setState(() => _createAt = picked);
+                      },
+                    ),
+                    const SizedBox(height: 8),
                     // ── End condition ─────────────────────────────────────
                     _EndConditionPicker(
                       condition: _endCondition,

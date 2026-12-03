@@ -32,7 +32,11 @@ class TaskModel {
       recurrence_exceptions TEXT NOT NULL DEFAULT '[]',
       parent_recurring_task_id TEXT,
       occurrence_date INTEGER,
-      is_occurrence INTEGER NOT NULL DEFAULT 0
+      is_occurrence INTEGER NOT NULL DEFAULT 0,
+      recurrence_at INTEGER,
+      description TEXT NOT NULL DEFAULT '',
+      status TEXT,
+      assignee_ids TEXT
     )
   ''';
 
@@ -57,6 +61,10 @@ class TaskModel {
   final String? parentRecurringTaskId;
   final DateTime? occurrenceDate;
   final bool isOccurrence;
+  final DateTime? recurrenceAt;
+  final String description;
+  final String? status;
+  final List<String>? assigneeIds;
 
   TaskModel({
     required this.id,
@@ -80,6 +88,10 @@ class TaskModel {
     this.parentRecurringTaskId,
     this.occurrenceDate,
     this.isOccurrence = false,
+    this.recurrenceAt,
+    this.description = '',
+    this.status,
+    this.assigneeIds,
   }) : lastModified = lastModified ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   factory TaskModel.fromMap(Map<String, dynamic> map) {
@@ -117,6 +129,12 @@ class TaskModel {
           ? DateTime.fromMillisecondsSinceEpoch(map['occurrence_date'] as int)
           : null,
       isOccurrence: (map['is_occurrence'] as int? ?? 0) == 1,
+      recurrenceAt: map['recurrence_at'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(map['recurrence_at'] as int)
+          : null,
+      description: map['description'] as String? ?? '',
+      status: map['status'] as String?,
+      assigneeIds: _assigneesFrom(map['assignee_ids'] as String?),
     );
   }
 
@@ -149,6 +167,10 @@ class TaskModel {
         'parent_recurring_task_id': parentRecurringTaskId,
         'occurrence_date': occurrenceDate?.millisecondsSinceEpoch,
         'is_occurrence': isOccurrence ? 1 : 0,
+        'recurrence_at': recurrenceAt?.millisecondsSinceEpoch,
+        'description': description,
+        'status': status,
+        'assignee_ids': assigneeIds == null ? null : jsonEncode(assigneeIds),
       };
 
   factory TaskModel.fromEntity(Task task) => TaskModel(
@@ -173,6 +195,10 @@ class TaskModel {
         parentRecurringTaskId: task.parentRecurringTaskId,
         occurrenceDate: task.occurrenceDate,
         isOccurrence: task.isOccurrence,
+        recurrenceAt: task.recurrenceAt,
+        description: task.description,
+        status: task.status,
+        assigneeIds: task.assigneeIds,
       );
 
   Task toEntity() => Task(
@@ -197,6 +223,10 @@ class TaskModel {
         parentRecurringTaskId: parentRecurringTaskId,
         occurrenceDate: occurrenceDate,
         isOccurrence: isOccurrence,
+        recurrenceAt: recurrenceAt,
+        description: description,
+        status: status,
+        assigneeIds: assigneeIds,
       );
 
   static TaskPriority _priorityFrom(String name) {
@@ -235,6 +265,15 @@ class TaskModel {
           .toList();
     } catch (_) {
       return const [];
+    }
+  }
+
+  static List<String>? _assigneesFrom(String? json) {
+    if (json == null) return null;
+    try {
+      return (jsonDecode(json) as List<dynamic>).cast<String>().toList();
+    } catch (_) {
+      return null;
     }
   }
 

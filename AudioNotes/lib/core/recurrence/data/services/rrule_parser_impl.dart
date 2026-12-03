@@ -26,6 +26,9 @@ class RRuleParserImpl implements RRuleParser {
     int? byMonth;
     DateTime? until;
     int? count;
+    DateTime? startDate;
+    int? atHour;
+    int? atMinute;
 
     for (final part in rrule.split(';')) {
       final eqIdx = part.indexOf('=');
@@ -68,6 +71,15 @@ class RRuleParserImpl implements RRuleParser {
 
         case 'COUNT':
           count = int.tryParse(value);
+
+        case 'X-START':
+          startDate = DateTime.tryParse(value);
+
+        case 'BYHOUR':
+          atHour = int.tryParse(value);
+
+        case 'BYMINUTE':
+          atMinute = int.tryParse(value);
       }
     }
 
@@ -82,6 +94,9 @@ class RRuleParserImpl implements RRuleParser {
       byMonth: byMonth,
       until: until,
       count: count,
+      startDate: startDate,
+      atHour: atHour,
+      atMinute: atMinute,
     );
   }
 

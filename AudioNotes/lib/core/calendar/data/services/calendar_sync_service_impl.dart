@@ -9,6 +9,7 @@ import '../../../../core/calendar/domain/entities/sync_queue_entry.dart';
 import '../../../../core/calendar/domain/repositories/sync_queue_repository.dart';
 import '../../../../core/calendar/domain/services/calendar_sync_service.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/recurrence/domain/services/rrule_local_parts.dart';
 import '../../../../features/tasks/data/models/task_model.dart';
 import '../../../../features/tasks/domain/entities/task.dart';
 import '../../../../features/tasks/domain/repositories/task_repository.dart';
@@ -110,12 +111,16 @@ class CalendarSyncServiceImpl implements CalendarSyncService {
     final eventId = await _calendarApi.createEvent(calendarId, task);
     if (eventId == null) return false;
 
-    final updated = task.copyWith(
+    // The queued copy may be older than edits or syncs made since.
+    final current = (await _taskRepository.getTasks())
+        .where((t) => t.id == task.id)
+        .firstOrNull;
+    if (current == null) return true;
+    await _taskRepository.updateTask(current.copyWith(
       calendarEventId: eventId,
       calendarSyncState: CalendarSyncState.synced,
       lastSynced: DateTime.now(),
-    );
-    await _taskRepository.updateTask(updated);
+    ));
     return true;
   }
 
@@ -219,9 +224,12 @@ class CalendarSyncServiceImpl implements CalendarSyncService {
             event.summary?.isNotEmpty == true ? event.summary! : task.title;
         final newReminderAt = event.start?.dateTime;
 
+        // A scheduled series moves on in the app, its event stays at the start.
+        final scheduled = task.recurrenceAt != null;
         var updatedTask = task.copyWith(
           title: newTitle,
-          reminderAt: newReminderAt ?? task.reminderAt,
+          reminderAt:
+              scheduled ? task.reminderAt : newReminderAt ?? task.reminderAt,
           calendarSyncState: CalendarSyncState.synced,
           lastSynced: DateTime.now(),
         );
@@ -231,7 +239,9 @@ class CalendarSyncServiceImpl implements CalendarSyncService {
             ?.where((r) => r.startsWith('RRULE:'))
             .map((r) => r.substring(6))
             .firstOrNull;
-        if (eventRrule != null && eventRrule != task.rrule) {
+        if (eventRrule != null &&
+            !scheduled &&
+            eventRrule != stripLocalRRuleParts(task.rrule ?? '')) {
           updatedTask = updatedTask.copyWith(
             isRecurring: true,
             rrule: eventRrule,
