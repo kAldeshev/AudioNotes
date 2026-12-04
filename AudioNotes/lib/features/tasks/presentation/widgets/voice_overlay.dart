@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../providers/providers.dart';
 import '../state/voice_input_state.dart';
+import 'voice_hints.dart';
 import 'waveform_visualizer.dart';
 
 class VoiceOverlay extends ConsumerStatefulWidget {
@@ -93,7 +94,9 @@ class _VoiceOverlayState extends ConsumerState<VoiceOverlay> {
                   text: voiceState.transcribedText,
                   theme: theme,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
+                const VoiceHints(),
+                const SizedBox(height: 20),
                 _ActionRow(
                   voiceState: voiceState,
                   onStop: () =>
@@ -176,7 +179,8 @@ class _StatusHeader extends StatelessWidget {
             if (status == VoiceInputStatus.listening) ...[
               const SizedBox(width: 12),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(30),

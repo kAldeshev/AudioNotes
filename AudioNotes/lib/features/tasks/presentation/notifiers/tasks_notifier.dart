@@ -14,6 +14,7 @@ import '../../../../core/recurrence/domain/services/occurrence_generator.dart';
 import '../../../../core/recurrence/domain/services/recurring_task_planner.dart';
 import '../../../../core/recurrence/domain/services/rrule_generator.dart';
 import '../../../../core/widget/widget_sync_service.dart';
+import '../../../notion_sync/domain/entities/tracker_info.dart';
 import '../../../shared_projects/domain/repositories/shared_project_repository.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/project.dart';
@@ -53,6 +54,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
 
   /// Keeps external sync from running at the same time.
   final Future<bool> Function(Future<bool> Function())? _exclusive;
+  final TrackerInfo Function(String projectId)? _trackerInfo;
 
   late final WidgetSyncService _widgetSync;
 
@@ -75,6 +77,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     RecurringTaskPlanner? planner,
     Future<void> Function(String taskId, String newTaskId)? relinkTask,
     Future<bool> Function(Future<bool> Function())? exclusive,
+    TrackerInfo Function(String projectId)? trackerInfo,
   })  : _getTasks = getTasks,
         _addTask = addTask,
         _deleteTask = deleteTask,
@@ -93,10 +96,14 @@ class TasksNotifier extends StateNotifier<TasksState> {
         _planner = planner,
         _relinkTask = relinkTask,
         _exclusive = exclusive,
+        _trackerInfo = trackerInfo,
         _uuid = const Uuid(),
         super(TasksState(
           sort: _loadSort(prefs),
-          filter: _loadFilter(prefs),
+          priorityFilter:
+              _byName(TaskPriority.values, prefs.getString(_priorityKey)),
+          statusFilter: prefs.getString(_statusKey),
+          dueFilter: _byName(DueFilter.values, prefs.getString(_dueKey)),
           currentProjectId:
               prefs.getString(AppConstants.currentProjectPrefKey) ??
                   AppConstants.inboxProjectId,
@@ -180,7 +187,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
     TaskUnderstanding understanding;
     try {
       understanding = await _understandingService
-          .understand(trimmed, callTime)
+          .understand(trimmed, callTime,
+              vocabulary: await _vocabulary(callProjectId))
           .timeout(const Duration(seconds: 30));
     } catch (_) {
       understanding = TaskUnderstanding(title: trimmed);
@@ -236,6 +244,25 @@ class TasksNotifier extends StateNotifier<TasksState> {
       recurrenceRule: effectiveRule,
     );
   }
+
+  /// Names the AI should recognise in what the user said.
+  Future<TaskVocabulary> _vocabulary(String projectId) async {
+    final info = _infoFor(projectId);
+    var projects = const <String>[];
+    try {
+      projects = [
+        for (final p in await _projectRepository.getProjects()) p.name
+      ];
+    } catch (_) {}
+    return TaskVocabulary(
+      statuses: [for (final s in info.choices) s.name],
+      priorities: info.priorities,
+      projects: projects,
+    );
+  }
+
+  TrackerInfo _infoFor(String projectId) =>
+      _trackerInfo?.call(projectId) ?? TrackerInfo.local;
 
   Future<void> confirmPendingTaskCreateProject(
     String projectName,
@@ -309,6 +336,20 @@ class TasksNotifier extends StateNotifier<TasksState> {
       status: base.status,
       assigneeIds: base.assigneeIds,
     );
+
+    // A status from another database would not sync.
+    final spoken = understanding.status?.toLowerCase();
+    final named = _infoFor(projectId)
+        .choices
+        .where((s) => s.name.toLowerCase() == spoken)
+        .firstOrNull;
+    if (base.status == null && named != null) {
+      task = task.copyWith(
+        status: named.name,
+        isCompleted: named.isDone,
+        completedAt: named.isDone ? now : null,
+      );
+    }
 
     if (recurrenceRule != null && _rruleGenerator != null) {
       task = task.copyWith(
@@ -680,9 +721,26 @@ class TasksNotifier extends StateNotifier<TasksState> {
     state = state.copyWith(sort: sort);
   }
 
-  void setFilter(TaskFilter filter) {
-    _prefs.setString('task_filter', filter.name);
-    state = state.copyWith(filter: filter);
+  static const _priorityKey = 'filter_priority';
+  static const _statusKey = 'filter_status';
+  static const _dueKey = 'filter_due';
+
+  void _saveFilter(String key, String? value) =>
+      value == null ? _prefs.remove(key) : _prefs.setString(key, value);
+
+  void setPriorityFilter(TaskPriority? priority) {
+    _saveFilter(_priorityKey, priority?.name);
+    state = state.copyWith(priorityFilter: priority);
+  }
+
+  void setStatusFilter(String? status) {
+    _saveFilter(_statusKey, status);
+    state = state.copyWith(statusFilter: status);
+  }
+
+  void setDueFilter(DueFilter? due) {
+    _saveFilter(_dueKey, due?.name);
+    state = state.copyWith(dueFilter: due);
   }
 
   Future<void> triggerCalendarSync() async {
@@ -743,13 +801,6 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
   }
 
-  static TaskFilter _loadFilter(SharedPreferences prefs) {
-    final name = prefs.getString('task_filter');
-    if (name == null) return TaskFilter.all;
-    try {
-      return TaskFilter.values.firstWhere((f) => f.name == name);
-    } catch (_) {
-      return TaskFilter.all;
-    }
-  }
+  static T? _byName<T extends Enum>(List<T> values, String? name) =>
+      values.where((v) => v.name == name).firstOrNull;
 }

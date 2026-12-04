@@ -9,6 +9,7 @@ import '../../../../core/recurrence/domain/entities/rrule_weekday.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/task_category.dart';
 import '../../domain/services/task_understanding_service.dart';
+import 'task_prompt.dart';
 
 class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
   const ClaudeTaskUnderstandingService(
@@ -17,7 +18,11 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
   final String apiKey;
 
   @override
-  Future<TaskUnderstanding> understand(String text, DateTime now) async {
+  Future<TaskUnderstanding> understand(
+    String text,
+    DateTime now, {
+    TaskVocabulary vocabulary = const TaskVocabulary(),
+  }) async {
     final response = await http.post(
       Uri.parse('https://api.anthropic.com/v1/messages'),
       headers: {
@@ -28,7 +33,7 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
       body: jsonEncode({
         'model': 'claude-haiku-4-5-20251001',
         'max_tokens': 500,
-        'system': _systemPrompt(now),
+        'system': taskExtractionPrompt(now, vocabulary),
         'messages': [
           {'role': 'user', 'content': text},
         ],
@@ -74,6 +79,10 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
         subtasks: _parseSubtasks(map['subtasks']),
         projectName: (projectName?.isEmpty ?? true) ? null : projectName,
         recurrenceRule: _parseRecurrence(map['recurrence']),
+        status: switch (map['status']) {
+          final String name when name.trim().isNotEmpty => name.trim(),
+          _ => null,
+        },
       );
     } catch (_) {
       throw const TaskUnderstandingException('AI returned invalid task data.');
@@ -163,55 +172,5 @@ class ClaudeTaskUnderstandingService implements TaskUnderstandingService {
         .map((m) => SubtaskDraft(title: (m['title'] as String? ?? '').trim()))
         .where((s) => s.title.isNotEmpty)
         .toList();
-  }
-
-  String _systemPrompt(DateTime now) {
-    final dateStr = now.toIso8601String().substring(0, 16);
-    return '''
-Extract structured task data from natural language. Return ONLY a JSON object.
-
-Current date/time: $dateStr
-
-JSON schema (return exactly this structure):
-{
-  "title": "concise task title — keep original language, remove timing/priority words",
-  "category": "shopping" | "work" | "personal" | "health" | "finance" | "home" | "family" | "travel" | "education" | "other",
-  "priority": "none" | "low" | "medium" | "high",
-  "dueDate": null | "YYYY-MM-DDTHH:mm:ss",
-  "reminderDate": null | "YYYY-MM-DD",
-  "reminderTime": null | "HH:mm",
-  "subtasks": [] | [{"title": "item"}],
-  "projectName": null | "string",
-  "recurrence": null | {
-    "frequency": "daily" | "weekly" | "monthly" | "yearly",
-    "interval": 1,
-    "byWeekDays": null | ["MO","TU","WE","TH","FR","SA","SU"] subset,
-    "byMonthDay": null | 1-31,
-    "bySetPos": null | -1 | 1-5,
-    "bySetPosDay": null | "MO"|"TU"|"WE"|"TH"|"FR"|"SA"|"SU",
-    "byMonth": null | 1-12
-  }
-}
-
-Rules:
-- title: keep original language (Cyrillic/Russian unchanged)
-- category: classify by content. shopping=buy/купить; work=tasks/работа; health=medical/здоровье; finance=money/деньги; home=house/дом; family=семья; travel=trip/поездка; education=study/учёба; personal=personal matters; other=default
-- priority: high for urgent/critical/срочно; medium for important/важно; low otherwise; none if unspecified
-- dueDate: compute from current date. No time → T00:00:00. No date → null.
-- reminderDate + reminderTime: extract when/if input mentions a specific time to act. Compute from current date. No time → reminderTime null. No date → both null.
-- subtasks: if input is a list (buy milk, eggs) set title to the action and list each as subtask.
-- projectName: if user explicitly names a project, extract; otherwise null.
-- recurrence: detect recurring patterns. Examples:
-  "every Monday at 9 AM" → frequency=weekly, byWeekDays=["MO"]
-  "every weekday" → frequency=weekly, byWeekDays=["MO","TU","WE","TH","FR"]
-  "every two weeks" → frequency=weekly, interval=2
-  "every day" → frequency=daily
-  "quarterly"/"every 3 months" → frequency=monthly, interval=3
-  "first Monday of each month" → frequency=monthly, bySetPos=1, bySetPosDay="MO"
-  "last Friday" → frequency=monthly, bySetPos=-1, bySetPosDay="FR"
-  "every March 8" → frequency=yearly, byMonth=3, byMonthDay=8
-  Return null when no recurrence pattern detected.
-- Return ONLY the raw JSON, no markdown fences, no extra text.
-''';
   }
 }

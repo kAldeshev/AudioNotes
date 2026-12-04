@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../notion_sync/domain/entities/tracker_info.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/task.dart';
 
@@ -22,28 +23,41 @@ enum TaskSort {
       };
 }
 
-enum TaskFilter {
-  all,
-  completed,
-  incomplete,
-  highPriority,
-  mediumPriority,
-  lowPriority,
+enum DueFilter {
   today,
-  upcoming,
-  noDate;
+  tomorrow,
+  thisWeek,
+  nextWeek,
+  other;
 
   String get label => switch (this) {
-        TaskFilter.all => 'All',
-        TaskFilter.completed => 'Done',
-        TaskFilter.incomplete => 'Active',
-        TaskFilter.highPriority => 'High priority',
-        TaskFilter.mediumPriority => 'Medium',
-        TaskFilter.lowPriority => 'Low priority',
-        TaskFilter.today => 'Today',
-        TaskFilter.upcoming => 'Upcoming',
-        TaskFilter.noDate => 'No date',
+        DueFilter.today => 'Today',
+        DueFilter.tomorrow => 'Tomorrow',
+        DueFilter.thisWeek => 'This week',
+        DueFilter.nextWeek => 'Next week',
+        DueFilter.other => 'Other',
       };
+
+  /// Whether a task due on [date] belongs here at [now]. Weeks start on
+  /// Monday; "Other" is everything outside this week and the next one.
+  bool matches(DateTime? date, DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime day(int offset) =>
+        DateTime(today.year, today.month, today.day + offset);
+    final thisWeek = day(1 - today.weekday);
+    final nextWeek = day(8 - today.weekday);
+    final afterNextWeek = day(15 - today.weekday);
+    final d = date == null ? null : DateTime(date.year, date.month, date.day);
+    bool within(DateTime from, DateTime to) =>
+        d != null && !d.isBefore(from) && d.isBefore(to);
+    return switch (this) {
+      DueFilter.today => d == today,
+      DueFilter.tomorrow => d == day(1),
+      DueFilter.thisWeek => within(thisWeek, nextWeek),
+      DueFilter.nextWeek => within(nextWeek, afterNextWeek),
+      DueFilter.other => !within(thisWeek, afterNextWeek),
+    };
+  }
 }
 
 class TasksState extends Equatable {
@@ -52,7 +66,9 @@ class TasksState extends Equatable {
   final bool isAddingTask;
   final String? errorMessage;
   final TaskSort sort;
-  final TaskFilter filter;
+  final TaskPriority? priorityFilter;
+  final String? statusFilter;
+  final DueFilter? dueFilter;
   final String currentProjectId;
   final Task? pendingTask;
   final String? pendingProjectName;
@@ -63,7 +79,9 @@ class TasksState extends Equatable {
     this.isAddingTask = false,
     this.errorMessage,
     this.sort = TaskSort.newestFirst,
-    this.filter = TaskFilter.all,
+    this.priorityFilter,
+    this.statusFilter,
+    this.dueFilter,
     this.currentProjectId = AppConstants.inboxProjectId,
     this.pendingTask,
     this.pendingProjectName,
@@ -77,7 +95,9 @@ class TasksState extends Equatable {
     bool? isAddingTask,
     Object? errorMessage = _keep,
     TaskSort? sort,
-    TaskFilter? filter,
+    Object? priorityFilter = _keep,
+    Object? statusFilter = _keep,
+    Object? dueFilter = _keep,
     String? currentProjectId,
     Object? pendingTask = _keep,
     Object? pendingProjectName = _keep,
@@ -90,7 +110,15 @@ class TasksState extends Equatable {
             ? this.errorMessage
             : errorMessage as String?,
         sort: sort ?? this.sort,
-        filter: filter ?? this.filter,
+        priorityFilter: identical(priorityFilter, _keep)
+            ? this.priorityFilter
+            : priorityFilter as TaskPriority?,
+        statusFilter: identical(statusFilter, _keep)
+            ? this.statusFilter
+            : statusFilter as String?,
+        dueFilter: identical(dueFilter, _keep)
+            ? this.dueFilter
+            : dueFilter as DueFilter?,
         currentProjectId: currentProjectId ?? this.currentProjectId,
         pendingTask: identical(pendingTask, _keep)
             ? this.pendingTask
@@ -100,39 +128,35 @@ class TasksState extends Equatable {
             : pendingProjectName as String?,
       );
 
-  List<Task> get displayedTasks =>
-      _applySort(_applyFilter(_tasksInCurrentProject));
+  /// Tasks of the current project after filters and sort; [info] holds the
+  /// statuses of that project.
+  List<Task> visibleTasks(TrackerInfo info) =>
+      _applySort(_applyFilters(_tasksInCurrentProject, info));
+
+  /// The status filter, if it belongs to the database of [info].
+  String? statusFilterFor(TrackerInfo info) =>
+      info.choices.any((s) => s.name == statusFilter) ? statusFilter : null;
+
+  bool hasFilters(TrackerInfo info) =>
+      priorityFilter != null ||
+      statusFilterFor(info) != null ||
+      dueFilter != null;
 
   List<Task> get _tasksInCurrentProject =>
       tasks.where((t) => t.projectId == currentProjectId).toList();
 
-  List<Task> _applyFilter(List<Task> all) {
+  List<Task> _applyFilters(List<Task> all, TrackerInfo info) {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final tomorrow = today.add(const Duration(days: 1));
-
-    return switch (filter) {
-      TaskFilter.all => all,
-      TaskFilter.completed => all.where((t) => t.isCompleted).toList(),
-      TaskFilter.incomplete => all.where((t) => !t.isCompleted).toList(),
-      TaskFilter.highPriority =>
-        all.where((t) => t.priority == TaskPriority.high).toList(),
-      TaskFilter.mediumPriority =>
-        all.where((t) => t.priority == TaskPriority.medium).toList(),
-      TaskFilter.lowPriority =>
-        all.where((t) => t.priority == TaskPriority.low).toList(),
-      TaskFilter.today => all.where((t) {
-          if (t.dueDate == null) return false;
-          final d = DateTime(t.dueDate!.year, t.dueDate!.month, t.dueDate!.day);
-          return d == today;
-        }).toList(),
-      TaskFilter.upcoming => all.where((t) {
-          if (t.dueDate == null) return false;
-          final d = DateTime(t.dueDate!.year, t.dueDate!.month, t.dueDate!.day);
-          return !d.isBefore(tomorrow);
-        }).toList(),
-      TaskFilter.noDate => all.where((t) => t.dueDate == null).toList(),
-    };
+    final status = statusFilterFor(info);
+    return all
+        .where((t) =>
+            (priorityFilter == null || t.priority == priorityFilter) &&
+            (status == null ||
+                info.effectiveStatus(t.status, isCompleted: t.isCompleted) ==
+                    status) &&
+            (dueFilter == null ||
+                dueFilter!.matches(t.dueDate ?? t.reminderAt, now)))
+        .toList();
   }
 
   List<Task> _applySort(List<Task> input) {
@@ -175,7 +199,9 @@ class TasksState extends Equatable {
         isAddingTask,
         errorMessage,
         sort,
-        filter,
+        priorityFilter,
+        statusFilter,
+        dueFilter,
         currentProjectId,
         pendingTask,
         pendingProjectName,

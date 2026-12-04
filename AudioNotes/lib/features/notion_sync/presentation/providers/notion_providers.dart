@@ -23,7 +23,8 @@ final notionSyncServiceProvider = Provider<NotionSyncService>((ref) {
   );
 });
 
-final notionSyncProvider =
+final StateNotifierProvider<NotionSyncNotifier, NotionSyncState>
+    notionSyncProvider =
     StateNotifierProvider<NotionSyncNotifier, NotionSyncState>((ref) {
   final notifier = NotionSyncNotifier(
     service: ref.watch(notionSyncServiceProvider),
@@ -40,7 +41,8 @@ final notionSyncProvider =
 });
 
 /// Statuses, priorities and people to offer for tasks of a project.
-final trackerInfoProvider = Provider.family<TrackerInfo, String>((ref, id) {
+final ProviderFamily<TrackerInfo, String> trackerInfoProvider =
+    Provider.family<TrackerInfo, String>((ref, id) {
   final state = ref.watch(notionSyncProvider);
   if (!state.isConnected || !state.databases.containsKey(id)) {
     return TrackerInfo.local;

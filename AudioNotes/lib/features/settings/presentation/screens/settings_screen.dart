@@ -19,12 +19,82 @@ import '../../../backup/presentation/screens/backup_screen.dart';
 import '../../../backup/presentation/state/backup_state.dart';
 import '../../../notion_sync/presentation/widgets/notion_settings_section.dart';
 import '../../../tasks/presentation/providers/providers.dart';
+import '../../../tutorial/presentation/tutorial_overlay.dart';
+import '../../../tutorial/presentation/tutorial_progress.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  // Targets of the guided tour.
+  final _calendarKey = GlobalKey();
+  final _backupKey = GlobalKey();
+  final _notionKey = GlobalKey();
+  final _aiKey = GlobalKey();
+  final _tourKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => Future<void>.delayed(
+        const Duration(milliseconds: 500),
+        _maybeShowTutorial,
+      ),
+    );
+  }
+
+  /// Ends the tour that started on the task list.
+  Future<void> _maybeShowTutorial() async {
+    final progress = ref.read(tutorialProgressProvider);
+    if (!mounted ||
+        progress.stage < TutorialProgress.mainStages ||
+        progress.settingsDone) {
+      return;
+    }
+    await showTutorial(context, [
+      TutorialStep(
+        target: _calendarKey,
+        title: 'Google Calendar',
+        text: 'Turn this on to put tasks with a due date or reminder into '
+            'the "Voice ToDo" calendar. Sync now shows what went wrong, if '
+            'anything.',
+      ),
+      TutorialStep(
+        target: _backupKey,
+        title: 'Backups',
+        text: 'Save your tasks to Google Drive and restore them on a new '
+            'phone.',
+      ),
+      TutorialStep(
+        target: _notionKey,
+        title: 'Notion',
+        text: 'Connect Notion and choose a database for each project. '
+            'Statuses, priorities and people then come from it, and changes '
+            'sync both ways.',
+      ),
+      TutorialStep(
+        target: _aiKey,
+        title: 'Voice understanding',
+        text: 'Add an OpenAI or Anthropic key here. Without it, a voice task '
+            'keeps only its text: dates, priority and project are not '
+            'picked up.',
+      ),
+      TutorialStep(
+        target: _tourKey,
+        title: 'See the tour again',
+        text: 'Start the tour from the beginning here whenever you like.',
+      ),
+    ]);
+    await progress.finishSettings();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final authState = ref.watch(authStateProvider);
     final themeMode = ref.watch(themeModeProvider);
@@ -69,39 +139,50 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text('Settings', style: theme.textTheme.titleLarge),
       ),
-      body: ListView(
+      // Not a lazy list: the tour needs every section built to scroll to it.
+      body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        children: [
-          _buildSectionHeader(theme, 'Account'),
-          _buildAccountSection(context, ref, authState, theme),
-          const Divider(height: 32),
-          _buildSectionHeader(theme, 'Appearance'),
-          _buildThemeSection(ref, themeMode, theme),
-          const Divider(height: 32),
-          _buildSectionHeader(theme, 'Language'),
-          _buildLanguageSection(ref, language, theme),
-          if (authState.status == AuthStatus.authenticated) ...[
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildSectionHeader(theme, 'Account'),
+            _buildAccountSection(context, ref, authState, theme),
             const Divider(height: 32),
-            _buildSectionHeader(theme, 'Calendar Sync'),
-            _buildCalendarSection(context, ref, calendarSettings, theme),
+            _buildSectionHeader(theme, 'Appearance'),
+            _buildThemeSection(ref, themeMode, theme),
             const Divider(height: 32),
-            _buildSectionHeader(theme, 'Backup & Restore'),
-            _buildBackupSection(context, backupState, theme),
+            _buildSectionHeader(theme, 'Language'),
+            _buildLanguageSection(ref, language, theme),
+            if (authState.status == AuthStatus.authenticated) ...[
+              const Divider(height: 32),
+              _buildSectionHeader(theme, 'Calendar Sync'),
+              KeyedSubtree(
+                key: _calendarKey,
+                child: _buildCalendarSection(
+                    context, ref, calendarSettings, theme),
+              ),
+              const Divider(height: 32),
+              _buildSectionHeader(theme, 'Backup & Restore'),
+              KeyedSubtree(
+                key: _backupKey,
+                child: _buildBackupSection(context, backupState, theme),
+              ),
+            ],
+            const Divider(height: 32),
+            _buildSectionHeader(theme, 'Notion'),
+            KeyedSubtree(key: _notionKey, child: const NotionSettingsSection()),
+            const Divider(height: 32),
+            _buildSectionHeader(theme, 'AI Insights'),
+            KeyedSubtree(key: _aiKey, child: const _AIInsightsSection()),
+            const Divider(height: 32),
+            _buildSectionHeader(theme, 'Home Screen Widget'),
+            _buildWidgetSection(ref, theme),
+            const Divider(height: 32),
+            _buildSectionHeader(theme, 'About'),
+            _buildAboutSection(context, ref, theme),
+            const SizedBox(height: 32),
           ],
-          const Divider(height: 32),
-          _buildSectionHeader(theme, 'Notion'),
-          const NotionSettingsSection(),
-          const Divider(height: 32),
-          _buildSectionHeader(theme, 'AI Insights'),
-          const _AIInsightsSection(),
-          const Divider(height: 32),
-          _buildSectionHeader(theme, 'Home Screen Widget'),
-          _buildWidgetSection(ref, theme),
-          const Divider(height: 32),
-          _buildSectionHeader(theme, 'About'),
-          _buildAboutSection(context, ref, theme),
-          const SizedBox(height: 32),
-        ],
+        ),
       ),
     );
   }
@@ -430,6 +511,15 @@ class SettingsScreen extends ConsumerWidget {
     final packageInfo = ref.watch(packageInfoProvider);
     return Column(
       children: [
+        ListTile(
+          key: _tourKey,
+          leading: const Icon(Icons.school_outlined),
+          title: const Text('Show the tour again'),
+          onTap: () async {
+            await ref.read(tutorialProgressProvider).restart();
+            if (context.mounted) Navigator.pop(context);
+          },
+        ),
         ListTile(
           leading: const Icon(Icons.info_outline_rounded),
           title: const Text('Version'),

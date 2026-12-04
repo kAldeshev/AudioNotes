@@ -14,9 +14,12 @@ import '../../../../features/calendar/presentation/screens/calendar_screen.dart'
 import '../../../../features/settings/presentation/screens/settings_screen.dart';
 import '../../../ai_insights/presentation/screens/ai_insights_screen.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
+import '../../../notion_sync/domain/entities/tracker_info.dart';
 import '../../../notion_sync/presentation/providers/notion_providers.dart';
 import '../../../shared_projects/presentation/providers/shared_projects_providers.dart';
 import '../../../shared_projects/presentation/screens/invitations_screen.dart';
+import '../../../tutorial/presentation/tutorial_overlay.dart';
+import '../../../tutorial/presentation/tutorial_progress.dart';
 import '../../domain/entities/task.dart';
 import '../providers/providers.dart';
 import '../state/tasks_state.dart';
@@ -40,6 +43,19 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   late final Timer _recurrenceTimer;
   final Set<String> _selectedIds = {};
 
+  // Targets of the guided tour.
+  final _micKey = GlobalKey();
+  final _addKey = GlobalKey();
+  final _firstTaskKey = GlobalKey();
+  final _filtersKey = GlobalKey();
+  final _sortKey = GlobalKey();
+  final _projectKey = GlobalKey();
+  final _calendarKey = GlobalKey();
+  final _settingsKey = GlobalKey();
+  late final int _launchStage;
+  int? _tasksAtStageEnd;
+  bool _tutorialShowing = false;
+
   @override
   void initState() {
     super.initState();
@@ -48,8 +64,128 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       (_) => ref.read(tasksProvider.notifier).createDueRecurringTasks(),
     );
     WidgetsBinding.instance.addObserver(this);
+    _launchStage = ref.read(tutorialProgressProvider).stage;
     // Open voice overlay if launched from home screen widget
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkWidgetLaunch());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkWidgetLaunch();
+      _scheduleTutorial();
+    });
+  }
+
+  void _scheduleTutorial() => Future<void>.delayed(
+        const Duration(milliseconds: 800),
+        _maybeShowTutorial,
+      );
+
+  /// Shows the next part of the tour: the first part right away, each next
+  /// one after the user adds a task or on a later launch.
+  Future<void> _maybeShowTutorial() async {
+    if (!mounted || _tutorialShowing || _selectedIds.isNotEmpty) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final state = ref.read(tasksProvider);
+    if (state.isLoading) return;
+    final progress = ref.read(tutorialProgressProvider);
+    final stage = progress.stage;
+    if (stage >= TutorialProgress.mainStages) return;
+    final count = state.tasks.length;
+    final hasTasks =
+        state.tasks.any((t) => t.projectId == state.currentProjectId);
+    final due = progress.replay ||
+        stage == 0 ||
+        _launchStage >= stage ||
+        count > (_tasksAtStageEnd ?? count);
+    if (!due || (stage == 1 && !hasTasks)) return;
+
+    final steps = progress.replay
+        ? [
+            for (var s = stage; s < TutorialProgress.mainStages; s++)
+              ..._tutorialStage(s),
+          ]
+        : _tutorialStage(stage);
+    _tutorialShowing = true;
+    final finished = await showTutorial(context, steps);
+    _tutorialShowing = false;
+    if (!finished) {
+      await progress.skipAll();
+    } else {
+      await progress
+          .setStage(progress.replay ? TutorialProgress.mainStages : stage + 1);
+      progress.replay = false;
+    }
+    _tasksAtStageEnd = ref.read(tasksProvider).tasks.length;
+  }
+
+  List<TutorialStep> _tutorialStage(int stage) => switch (stage) {
+        0 => [
+            TutorialStep(
+              target: _micKey,
+              title: 'Add a task by voice',
+              text: 'Tap the microphone and say what to do. Add a due date, '
+                  'priority, project or repeat in the same sentence: the '
+                  'recording window shows which words to use.',
+            ),
+            TutorialStep(
+              target: _addKey,
+              title: 'Or type it',
+              text: 'The plus button opens the full form: description, '
+                  'status, due date, reminder, repeat and subtasks.',
+            ),
+          ],
+        1 => [
+            TutorialStep(
+              target: _firstTaskKey,
+              title: 'Work with a task',
+              text: 'Tap the circle to complete the task. Tap the card to '
+                  'show its subtasks, the pencil to edit it, or swipe it '
+                  'left to delete.',
+            ),
+            TutorialStep(
+              target: _firstTaskKey,
+              gesture: 'Press and hold',
+              title: 'Change several at once',
+              text: 'Press and hold a task to select it, then tap the others. '
+                  'Set a status for all of them or delete them together.',
+            ),
+            TutorialStep(
+              target: _filtersKey,
+              title: 'Filter the list',
+              text: 'Show tasks by priority, status or due date. With Notion '
+                  'connected, the names come from your database.',
+            ),
+            TutorialStep(
+              target: _sortKey,
+              title: 'Sort',
+              text: 'Order tasks by date, priority, title or when they were '
+                  'finished.',
+            ),
+          ],
+        _ => [
+            TutorialStep(
+              target: _projectKey,
+              title: 'Projects',
+              text: 'Tap the project name to switch projects or create a new '
+                  'one. Each project can sync with its own Notion database.',
+            ),
+            TutorialStep(
+              target: _calendarKey,
+              title: 'Calendar',
+              text: 'See your tasks day by day.',
+            ),
+            TutorialStep(
+              target: _settingsKey,
+              title: 'Sync and settings',
+              text: 'Connect Google Calendar, Notion and Google Drive backups '
+                  'here. The tour continues when you open it.',
+            ),
+          ],
+      };
+
+  Future<void> _openSettings() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+    _scheduleTutorial();
   }
 
   void _checkWidgetLaunch() {
@@ -88,6 +224,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     ref.listen(notionSyncProvider, (_, __) {});
 
     ref.listen<TasksState>(tasksProvider, (prev, next) {
+      if (prev?.tasks.length != next.tasks.length ||
+          prev?.isLoading != next.isLoading) {
+        _scheduleTutorial();
+      }
       if (next.errorMessage != null &&
           next.errorMessage != prev?.errorMessage &&
           mounted) {
@@ -149,6 +289,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         floatingActionButton: selecting
             ? null
             : _BottomActions(
+                addKey: _addKey,
+                micKey: _micKey,
                 onAddTap: () => _openManualInput(context),
                 onMicTap: () => _openVoiceInput(context),
               ),
@@ -159,11 +301,15 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
 
   List<Task> _searched(TasksState state) {
     final query = _searchController.text.trim().toLowerCase();
-    if (query.isEmpty) return state.displayedTasks;
-    return state.displayedTasks
+    final tasks = state.visibleTasks(_trackerInfo(state));
+    if (query.isEmpty) return tasks;
+    return tasks
         .where((task) => task.title.toLowerCase().contains(query))
         .toList();
   }
+
+  TrackerInfo _trackerInfo(TasksState state) =>
+      ref.watch(trackerInfoProvider(state.currentProjectId));
 
   void _clearSelection() => setState(_selectedIds.clear);
 
@@ -261,6 +407,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           GestureDetector(
+            key: _projectKey,
             onTap: () => _openProjectSelector(context),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -291,6 +438,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       ),
       actions: [
         IconButton(
+          key: _calendarKey,
           icon: const Icon(Icons.calendar_month_outlined),
           tooltip: 'Calendar view',
           onPressed: () => Navigator.push(
@@ -325,16 +473,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           ),
         ),
         IconButton(
+          key: _settingsKey,
           icon: const Icon(Icons.settings_outlined),
           tooltip: 'Settings',
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => const SettingsScreen(),
-            ),
-          ),
+          onPressed: _openSettings,
         ),
         PopupMenuButton<TaskSort>(
+          key: _sortKey,
           icon: const Icon(Icons.sort_rounded),
           tooltip: 'Sort tasks',
           initialValue: state.sort,
@@ -423,16 +568,22 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             ),
           ),
         ),
-        SortFilterBar(
-          selectedFilter: state.filter,
-          onFilterChanged: (f) => ref.read(tasksProvider.notifier).setFilter(f),
+        TaskFilterBar(
+          key: _filtersKey,
+          state: state,
+          info: _trackerInfo(state),
+          onPriorityChanged: (p) =>
+              ref.read(tasksProvider.notifier).setPriorityFilter(p),
+          onStatusChanged: (s) =>
+              ref.read(tasksProvider.notifier).setStatusFilter(s),
+          onDueChanged: (d) => ref.read(tasksProvider.notifier).setDueFilter(d),
         ),
         Expanded(
           child: searchedTasks.isEmpty
               ? Center(
                   child: Text(
                     query.isEmpty
-                        ? 'No tasks match this filter'
+                        ? 'No tasks match these filters'
                         : 'No tasks match your search',
                     style: GoogleFonts.inter(
                       color: Theme.of(context)
@@ -444,6 +595,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 )
               : _TaskList(
                   tasks: searchedTasks,
+                  firstKey: _firstTaskKey,
                   selected: selected,
                   onSelect: (id) => setState(() {
                     // Drop ids that a filter or sync has hidden meanwhile.
@@ -554,8 +706,12 @@ class _TaskList extends ConsumerWidget {
   final Set<String> selected;
   final void Function(String id) onSelect;
 
+  /// Marks the first card for the guided tour.
+  final GlobalKey firstKey;
+
   const _TaskList({
     required this.tasks,
+    required this.firstKey,
     required this.selected,
     required this.onSelect,
   });
@@ -573,7 +729,7 @@ class _TaskList extends ConsumerWidget {
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final task = tasks[index];
-        return TaskListItem(
+        final item = TaskListItem(
           key: ValueKey(task.id),
           task: task,
           selecting: selected.isNotEmpty,
@@ -586,6 +742,7 @@ class _TaskList extends ConsumerWidget {
           onToggleSubtask: (subtask) =>
               ref.read(tasksProvider.notifier).toggleSubtask(task, subtask),
         );
+        return index == 0 ? KeyedSubtree(key: firstKey, child: item) : item;
       },
     );
   }
@@ -631,8 +788,15 @@ class _EmptyProjectWidget extends StatelessWidget {
 class _BottomActions extends StatelessWidget {
   final VoidCallback onAddTap;
   final VoidCallback onMicTap;
+  final GlobalKey addKey;
+  final GlobalKey micKey;
 
-  const _BottomActions({required this.onAddTap, required this.onMicTap});
+  const _BottomActions({
+    required this.onAddTap,
+    required this.onMicTap,
+    required this.addKey,
+    required this.micKey,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -641,11 +805,13 @@ class _BottomActions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         _ActionFab(
+          key: addKey,
           icon: Icons.add_rounded,
           onTap: onAddTap,
         ),
         const SizedBox(width: 20),
         _ActionFab(
+          key: micKey,
           icon: Icons.mic_rounded,
           onTap: onMicTap,
           isPrimary: true,
@@ -663,6 +829,7 @@ class _ActionFab extends StatelessWidget {
   final bool animated;
 
   const _ActionFab({
+    super.key,
     required this.icon,
     required this.onTap,
     this.isPrimary = false,

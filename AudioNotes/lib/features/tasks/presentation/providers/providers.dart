@@ -48,7 +48,8 @@ final currentFirebaseUidProvider = StateProvider<String?>((ref) => null);
 final widgetLaunchProvider = StateProvider<bool>((ref) => false);
 
 /// Whether the home screen widget data sync is enabled (persisted in SharedPreferences).
-final widgetSyncEnabledProvider = StateNotifierProvider<_BoolPrefNotifier, bool>(
+final widgetSyncEnabledProvider =
+    StateNotifierProvider<_BoolPrefNotifier, bool>(
   (ref) {
     final prefs = ref.watch(sharedPreferencesProvider);
     return _BoolPrefNotifier(
@@ -154,8 +155,13 @@ class _PreferencesTaskUnderstandingService implements TaskUnderstandingService {
   final SharedPreferences _prefs;
 
   @override
-  Future<TaskUnderstanding> understand(String text, DateTime now) {
-    final keyOverride = _prefs.getString(AppConstants.aiApiKeyOverrideKey) ?? '';
+  Future<TaskUnderstanding> understand(
+    String text,
+    DateTime now, {
+    TaskVocabulary vocabulary = const TaskVocabulary(),
+  }) {
+    final keyOverride =
+        _prefs.getString(AppConstants.aiApiKeyOverrideKey) ?? '';
     final providerName =
         _prefs.getString(AppConstants.aiProviderTypeKey) ?? 'openai';
     final isAnthropic = providerName == 'anthropic';
@@ -178,7 +184,7 @@ class _PreferencesTaskUnderstandingService implements TaskUnderstandingService {
     } else {
       service = const FallbackTaskUnderstandingService();
     }
-    return service.understand(text, now);
+    return service.understand(text, now, vocabulary: vocabulary);
   }
 }
 
@@ -221,6 +227,7 @@ final tasksProvider = StateNotifierProvider<TasksNotifier, TasksState>((ref) {
     planner: ref.watch(recurringTaskPlannerProvider),
     relinkTask: (id, newId) =>
         ref.read(notionSyncServiceProvider).relinkTask(id, newId),
+    trackerInfo: (id) => ref.read(trackerInfoProvider(id)),
     exclusive: (action) =>
         ref.read(notionSyncServiceProvider).exclusive(action),
   );
