@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/auth/presentation/providers/auth_providers.dart';
@@ -173,7 +172,7 @@ class _MemberTile extends StatelessWidget {
           Expanded(
             child: Text(
               member.displayName,
-              style: GoogleFonts.inter(fontWeight: FontWeight.w500),
+              style: const TextStyle(fontWeight: FontWeight.w500),
             ),
           ),
           if (isCurrentOwner)
@@ -196,10 +195,10 @@ class _MemberTile extends StatelessWidget {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(member.email, style: GoogleFonts.inter(fontSize: 12)),
+          Text(member.email, style: const TextStyle(fontSize: 12)),
           Text(
             'Joined ${DateFormat('MMM d, y').format(member.joinedAt)}',
-            style: GoogleFonts.inter(
+            style: TextStyle(
               fontSize: 11,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
             ),

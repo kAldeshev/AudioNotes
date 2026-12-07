@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/design/motion.dart';
 import '../../../../features/tasks/domain/entities/task.dart';
 import '../../../../features/tasks/presentation/providers/providers.dart';
 import '../../../../features/tasks/presentation/widgets/edit_task_sheet.dart';
@@ -28,7 +28,7 @@ class CalendarTaskList extends ConsumerWidget {
       return Center(
         child: Text(
           label,
-          style: GoogleFonts.inter(
+          style: TextStyle(
             color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
           ),
         ),
@@ -82,7 +82,7 @@ class _CalendarTaskCard extends ConsumerWidget {
                   children: [
                     Text(
                       task.title,
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                         decoration: task.isCompleted
@@ -98,7 +98,7 @@ class _CalendarTaskCard extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         timeLabel,
-                        style: GoogleFonts.inter(
+                        style: TextStyle(
                           fontSize: 12,
                           color: theme.colorScheme.onSurface
                               .withValues(alpha: 0.55),
@@ -120,10 +120,7 @@ class _CalendarTaskCard extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+      sheetAnimationStyle: AppMotion.sheet,
       builder: (_) => EditTaskSheet(task: task),
     );
   }

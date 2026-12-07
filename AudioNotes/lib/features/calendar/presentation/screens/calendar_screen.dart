@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
@@ -75,9 +74,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
+        title: const Text(
           'Calendar',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+          style: TextStyle(fontWeight: FontWeight.w600),
         ),
       ),
       body: Column(
@@ -125,17 +124,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               markerSize: 5,
               markersMaxCount: 3,
               markerMargin: const EdgeInsets.symmetric(horizontal: 1),
-              defaultTextStyle: GoogleFonts.inter(fontSize: 13),
-              weekendTextStyle: GoogleFonts.inter(
+              defaultTextStyle: const TextStyle(fontSize: 13),
+              weekendTextStyle: TextStyle(
                   fontSize: 13, color: theme.colorScheme.error),
-              outsideTextStyle: GoogleFonts.inter(
+              outsideTextStyle: TextStyle(
                   fontSize: 13,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.3)),
             ),
             headerStyle: HeaderStyle(
               formatButtonVisible: false,
               titleCentered: true,
-              titleTextStyle: GoogleFonts.inter(
+              titleTextStyle: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
@@ -145,10 +144,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   color: theme.colorScheme.onSurface),
             ),
             daysOfWeekStyle: DaysOfWeekStyle(
-              weekdayStyle: GoogleFonts.inter(
+              weekdayStyle: TextStyle(
                   fontSize: 12,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
-              weekendStyle: GoogleFonts.inter(
+              weekendStyle: TextStyle(
                   fontSize: 12,
                   color: theme.colorScheme.error.withValues(alpha: 0.7)),
             ),

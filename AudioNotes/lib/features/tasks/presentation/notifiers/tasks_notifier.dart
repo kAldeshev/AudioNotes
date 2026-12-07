@@ -100,10 +100,9 @@ class TasksNotifier extends StateNotifier<TasksState> {
         _uuid = const Uuid(),
         super(TasksState(
           sort: _loadSort(prefs),
-          priorityFilter:
-              _byName(TaskPriority.values, prefs.getString(_priorityKey)),
-          statusFilter: prefs.getString(_statusKey),
-          dueFilter: _byName(DueFilter.values, prefs.getString(_dueKey)),
+          priorityFilter: _byNames(TaskPriority.values, prefs, _priorityKey),
+          statusFilter: _names(prefs, _statusKey).toSet(),
+          dueFilter: _byNames(DueFilter.values, prefs, _dueKey),
           currentProjectId:
               prefs.getString(AppConstants.currentProjectPrefKey) ??
                   AppConstants.inboxProjectId,
@@ -725,22 +724,23 @@ class TasksNotifier extends StateNotifier<TasksState> {
   static const _statusKey = 'filter_status';
   static const _dueKey = 'filter_due';
 
-  void _saveFilter(String key, String? value) =>
-      value == null ? _prefs.remove(key) : _prefs.setString(key, value);
+  void _saveFilter(String key, Iterable<String> values) => values.isEmpty
+      ? _prefs.remove(key)
+      : _prefs.setStringList(key, values.toList());
 
-  void setPriorityFilter(TaskPriority? priority) {
-    _saveFilter(_priorityKey, priority?.name);
-    state = state.copyWith(priorityFilter: priority);
+  void setPriorityFilter(Set<TaskPriority> priorities) {
+    _saveFilter(_priorityKey, priorities.map((p) => p.name));
+    state = state.copyWith(priorityFilter: Set.unmodifiable(priorities));
   }
 
-  void setStatusFilter(String? status) {
-    _saveFilter(_statusKey, status);
-    state = state.copyWith(statusFilter: status);
+  void setStatusFilter(Set<String> statuses) {
+    _saveFilter(_statusKey, statuses);
+    state = state.copyWith(statusFilter: Set.unmodifiable(statuses));
   }
 
-  void setDueFilter(DueFilter? due) {
-    _saveFilter(_dueKey, due?.name);
-    state = state.copyWith(dueFilter: due);
+  void setDueFilter(Set<DueFilter> due) {
+    _saveFilter(_dueKey, due.map((d) => d.name));
+    state = state.copyWith(dueFilter: Set.unmodifiable(due));
   }
 
   Future<void> triggerCalendarSync() async {
@@ -801,6 +801,23 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
   }
 
-  static T? _byName<T extends Enum>(List<T> values, String? name) =>
-      values.where((v) => v.name == name).firstOrNull;
+  /// Saved filter values; versions before 2.1.4 stored a single string.
+  static List<String> _names(SharedPreferences prefs, String key) =>
+      switch (prefs.get(key)) {
+        final String one => [one],
+        final List<Object?> many => many.whereType<String>().toList(),
+        _ => const [],
+      };
+
+  static Set<T> _byNames<T extends Enum>(
+    List<T> values,
+    SharedPreferences prefs,
+    String key,
+  ) {
+    final names = _names(prefs, key);
+    return {
+      for (final v in values)
+        if (names.contains(v.name)) v,
+    };
+  }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/auth/domain/entities/auth_status.dart';
 import '../../../../core/auth/presentation/providers/auth_providers.dart';
@@ -258,7 +257,7 @@ class _ProjectTile extends ConsumerWidget {
       ),
       title: Text(
         project.name,
-        style: GoogleFonts.inter(
+        style: TextStyle(
           fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
         ),
       ),

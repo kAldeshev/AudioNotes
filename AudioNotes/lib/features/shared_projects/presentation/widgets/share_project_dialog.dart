@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../tasks/domain/entities/project.dart';
 import '../providers/shared_projects_providers.dart';
@@ -52,9 +51,9 @@ class _ShareProjectDialogState extends ConsumerState<ShareProjectDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             'Enter the email address of a Voice ToDo user.',
-            style: GoogleFonts.inter(fontSize: 13),
+            style: TextStyle(fontSize: 13),
           ),
           const SizedBox(height: 12),
           TextField(

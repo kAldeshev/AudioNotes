@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class EmptyTasksWidget extends StatelessWidget {
   const EmptyTasksWidget({super.key});
@@ -26,7 +25,7 @@ class EmptyTasksWidget extends StatelessWidget {
             const SizedBox(height: 24),
             Text(
               'No tasks yet',
-              style: GoogleFonts.inter(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w600,
                 color: theme.colorScheme.onSurface,
@@ -39,7 +38,7 @@ class EmptyTasksWidget extends StatelessWidget {
             Text(
               'Tap the microphone button below\nand dictate your first task.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: TextStyle(
                 fontSize: 15,
                 height: 1.5,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.55),

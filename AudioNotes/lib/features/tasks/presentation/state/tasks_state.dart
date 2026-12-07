@@ -66,9 +66,11 @@ class TasksState extends Equatable {
   final bool isAddingTask;
   final String? errorMessage;
   final TaskSort sort;
-  final TaskPriority? priorityFilter;
-  final String? statusFilter;
-  final DueFilter? dueFilter;
+
+  /// Selected filter values; an empty set means "any".
+  final Set<TaskPriority> priorityFilter;
+  final Set<String> statusFilter;
+  final Set<DueFilter> dueFilter;
   final String currentProjectId;
   final Task? pendingTask;
   final String? pendingProjectName;
@@ -79,9 +81,9 @@ class TasksState extends Equatable {
     this.isAddingTask = false,
     this.errorMessage,
     this.sort = TaskSort.newestFirst,
-    this.priorityFilter,
-    this.statusFilter,
-    this.dueFilter,
+    this.priorityFilter = const {},
+    this.statusFilter = const {},
+    this.dueFilter = const {},
     this.currentProjectId = AppConstants.inboxProjectId,
     this.pendingTask,
     this.pendingProjectName,
@@ -95,9 +97,9 @@ class TasksState extends Equatable {
     bool? isAddingTask,
     Object? errorMessage = _keep,
     TaskSort? sort,
-    Object? priorityFilter = _keep,
-    Object? statusFilter = _keep,
-    Object? dueFilter = _keep,
+    Set<TaskPriority>? priorityFilter,
+    Set<String>? statusFilter,
+    Set<DueFilter>? dueFilter,
     String? currentProjectId,
     Object? pendingTask = _keep,
     Object? pendingProjectName = _keep,
@@ -110,15 +112,9 @@ class TasksState extends Equatable {
             ? this.errorMessage
             : errorMessage as String?,
         sort: sort ?? this.sort,
-        priorityFilter: identical(priorityFilter, _keep)
-            ? this.priorityFilter
-            : priorityFilter as TaskPriority?,
-        statusFilter: identical(statusFilter, _keep)
-            ? this.statusFilter
-            : statusFilter as String?,
-        dueFilter: identical(dueFilter, _keep)
-            ? this.dueFilter
-            : dueFilter as DueFilter?,
+        priorityFilter: priorityFilter ?? this.priorityFilter,
+        statusFilter: statusFilter ?? this.statusFilter,
+        dueFilter: dueFilter ?? this.dueFilter,
         currentProjectId: currentProjectId ?? this.currentProjectId,
         pendingTask: identical(pendingTask, _keep)
             ? this.pendingTask
@@ -133,14 +129,16 @@ class TasksState extends Equatable {
   List<Task> visibleTasks(TrackerInfo info) =>
       _applySort(_applyFilters(_tasksInCurrentProject, info));
 
-  /// The status filter, if it belongs to the database of [info].
-  String? statusFilterFor(TrackerInfo info) =>
-      info.choices.any((s) => s.name == statusFilter) ? statusFilter : null;
+  /// The selected statuses that belong to the database of [info].
+  Set<String> statusFilterFor(TrackerInfo info) => {
+        for (final s in info.choices)
+          if (statusFilter.contains(s.name)) s.name,
+      };
 
   bool hasFilters(TrackerInfo info) =>
-      priorityFilter != null ||
-      statusFilterFor(info) != null ||
-      dueFilter != null;
+      priorityFilter.isNotEmpty ||
+      statusFilterFor(info).isNotEmpty ||
+      dueFilter.isNotEmpty;
 
   List<Task> get _tasksInCurrentProject =>
       tasks.where((t) => t.projectId == currentProjectId).toList();
@@ -150,12 +148,13 @@ class TasksState extends Equatable {
     final status = statusFilterFor(info);
     return all
         .where((t) =>
-            (priorityFilter == null || t.priority == priorityFilter) &&
-            (status == null ||
-                info.effectiveStatus(t.status, isCompleted: t.isCompleted) ==
-                    status) &&
-            (dueFilter == null ||
-                dueFilter!.matches(t.dueDate ?? t.reminderAt, now)))
+            (priorityFilter.isEmpty || priorityFilter.contains(t.priority)) &&
+            (status.isEmpty ||
+                status.contains(info.effectiveStatus(t.status,
+                    isCompleted: t.isCompleted))) &&
+            (dueFilter.isEmpty ||
+                dueFilter
+                    .any((f) => f.matches(t.dueDate ?? t.reminderAt, now))))
         .toList();
   }
 

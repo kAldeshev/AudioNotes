@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/auth/domain/entities/auth_status.dart';
 import '../../../../core/auth/presentation/notifiers/language_notifier.dart';
@@ -141,45 +140,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       // Not a lazy list: the tour needs every section built to scroll to it.
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.only(bottom: 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildSectionHeader(theme, 'Account'),
-            _buildAccountSection(context, ref, authState, theme),
-            const Divider(height: 32),
+            _group(_buildAccountSection(context, ref, authState, theme)),
             _buildSectionHeader(theme, 'Appearance'),
-            _buildThemeSection(ref, themeMode, theme),
-            const Divider(height: 32),
+            _group(_buildThemeSection(ref, themeMode, theme)),
             _buildSectionHeader(theme, 'Language'),
-            _buildLanguageSection(ref, language, theme),
+            _group(_buildLanguageSection(ref, language, theme)),
             if (authState.status == AuthStatus.authenticated) ...[
-              const Divider(height: 32),
               _buildSectionHeader(theme, 'Calendar Sync'),
               KeyedSubtree(
                 key: _calendarKey,
-                child: _buildCalendarSection(
-                    context, ref, calendarSettings, theme),
+                child: _group(_buildCalendarSection(
+                    context, ref, calendarSettings, theme)),
               ),
-              const Divider(height: 32),
               _buildSectionHeader(theme, 'Backup & Restore'),
               KeyedSubtree(
                 key: _backupKey,
-                child: _buildBackupSection(context, backupState, theme),
+                child: _group(_buildBackupSection(context, backupState, theme)),
               ),
             ],
-            const Divider(height: 32),
             _buildSectionHeader(theme, 'Notion'),
-            KeyedSubtree(key: _notionKey, child: const NotionSettingsSection()),
-            const Divider(height: 32),
+            KeyedSubtree(
+              key: _notionKey,
+              child: _group(const NotionSettingsSection()),
+            ),
             _buildSectionHeader(theme, 'AI Insights'),
-            KeyedSubtree(key: _aiKey, child: const _AIInsightsSection()),
-            const Divider(height: 32),
+            KeyedSubtree(
+              key: _aiKey,
+              child: _group(const _AIInsightsSection()),
+            ),
             _buildSectionHeader(theme, 'Home Screen Widget'),
-            _buildWidgetSection(ref, theme),
-            const Divider(height: 32),
+            _group(_buildWidgetSection(ref, theme)),
             _buildSectionHeader(theme, 'About'),
-            _buildAboutSection(context, ref, theme),
+            _group(_buildAboutSection(context, ref, theme)),
             const SizedBox(height: 32),
           ],
         ),
@@ -189,14 +186,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Widget _buildSectionHeader(ThemeData theme, String title) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(32, 24, 32, 8),
       child: Text(
         title,
-        style: GoogleFonts.inter(
-          fontSize: 12,
+        style: TextStyle(
+          fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: theme.colorScheme.primary,
-          letterSpacing: 0.8,
+          color: theme.colorScheme.onSurfaceVariant,
+          letterSpacing: 0.1,
+        ),
+      ),
+    );
+  }
+
+  /// A section as one rounded group on the grouped background.
+  Widget _group(Widget child) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Material(
+        color: theme.cardTheme.color,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: child,
         ),
       ),
     );
@@ -233,11 +247,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             title: Text(
               user.displayName,
-              style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
               user.email,
-              style: GoogleFonts.inter(
+              style: TextStyle(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
               ),
             ),
@@ -274,13 +288,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
-          title: Text(
+          title: const Text(
             'Offline Mode',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w500),
+            style: TextStyle(fontWeight: FontWeight.w500),
           ),
           subtitle: Text(
             'Not signed in',
-            style: GoogleFonts.inter(
+            style: TextStyle(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
@@ -311,7 +325,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         children: [
           Text(
             'Theme',
-            style: GoogleFonts.inter(
+            style: TextStyle(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
           ),
@@ -349,13 +363,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget _buildLanguageSection(
       WidgetRef ref, AppLanguage current, ThemeData theme) {
     return ListTile(
-      title: Text(
+      title: const Text(
         'Language',
-        style: GoogleFonts.inter(),
+        style: TextStyle(),
       ),
       subtitle: Text(
         'Applies after restart',
-        style: GoogleFonts.inter(
+        style: TextStyle(
           fontSize: 12,
           color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
         ),
@@ -391,10 +405,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const LinearProgressIndicator(minHeight: 2),
         SwitchListTile(
           title:
-              Text('Sync tasks to Google Calendar', style: GoogleFonts.inter()),
+              const Text('Sync tasks to Google Calendar', style: TextStyle()),
           subtitle: Text(
             'Tasks with a reminder or due date appear in "Voice ToDo" calendar',
-            style: GoogleFonts.inter(
+            style: TextStyle(
               fontSize: 12,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
             ),
@@ -407,7 +421,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         if (settings.isSyncEnabled) ...[
           ListTile(
-            title: Text('Sync mode', style: GoogleFonts.inter()),
+            title: const Text('Sync mode', style: TextStyle()),
             trailing: DropdownButton<SyncMode>(
               value: settings.syncMode,
               underline: const SizedBox.shrink(),
@@ -426,7 +440,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.calendar_today_outlined),
-            title: Text('Sync now', style: GoogleFonts.inter()),
+            title: const Text('Sync now', style: TextStyle()),
             trailing: const Icon(Icons.sync_rounded),
             onTap: settings.isRequestingPermission
                 ? null
@@ -435,7 +449,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               calendarError == null
                   ? 'Voice ToDo'
                   : 'Last sync failed. $calendarError',
-              style: GoogleFonts.inter(
+              style: TextStyle(
                 fontSize: 12,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
               ),
@@ -458,10 +472,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return ListTile(
       leading: const Icon(Icons.backup_outlined),
-      title: Text('Backup & Restore', style: GoogleFonts.inter()),
+      title: const Text('Backup & Restore', style: TextStyle()),
       subtitle: Text(
         subtitle,
-        style: GoogleFonts.inter(
+        style: TextStyle(
           fontSize: 12,
           color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
         ),
@@ -480,10 +494,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SwitchListTile(
-          title: Text('Enable widget data sync', style: GoogleFonts.inter()),
+          title: const Text('Enable widget data sync', style: TextStyle()),
           subtitle: Text(
             'Updates the task count shown on the widget',
-            style: GoogleFonts.inter(
+            style: TextStyle(
               fontSize: 12,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
             ),
@@ -496,7 +510,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text(
             'Long-press your home screen → Widgets → AudioNotes to add the widget.',
-            style: GoogleFonts.inter(
+            style: TextStyle(
               fontSize: 12,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
@@ -526,7 +540,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           trailing: packageInfo.when(
             data: (info) => Text(
               '${info.version} (${info.buildNumber})',
-              style: GoogleFonts.inter(
+              style: TextStyle(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
               ),
             ),

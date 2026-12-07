@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../notion_sync/presentation/providers/notion_providers.dart';
@@ -109,10 +108,10 @@ class _VoiceHintsState extends ConsumerState<VoiceHints> {
                     Icon(Icons.lightbulb_outline_rounded,
                         size: 18, color: theme.colorScheme.primary),
                     const SizedBox(width: 8),
-                    Expanded(
+                    const Expanded(
                       child: Text(
                         'What to say',
-                        style: GoogleFonts.inter(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -148,7 +147,7 @@ class _VoiceHintsState extends ConsumerState<VoiceHints> {
                               width: 72,
                               child: Text(
                                 field,
-                                style: GoogleFonts.inter(
+                                style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -157,7 +156,7 @@ class _VoiceHintsState extends ConsumerState<VoiceHints> {
                             Expanded(
                               child: Text(
                                 phrases,
-                                style: GoogleFonts.inter(
+                                style: TextStyle(
                                   fontSize: 12,
                                   height: 1.35,
                                   color: muted,
@@ -172,7 +171,7 @@ class _VoiceHintsState extends ConsumerState<VoiceHints> {
                       'For example: «Срочно сдать отчёт до пятницы, напомни '
                       'в четверг в 10, в проект $project, подзадачи: собрать '
                       'данные, сделать графики»',
-                      style: GoogleFonts.inter(
+                      style: const TextStyle(
                         fontSize: 12,
                         height: 1.35,
                         fontStyle: FontStyle.italic,
@@ -184,7 +183,7 @@ class _VoiceHintsState extends ConsumerState<VoiceHints> {
                         'These words work once an AI key is added in '
                         'Settings → AI Insights. Without it, the task keeps '
                         'only the text.',
-                        style: GoogleFonts.inter(
+                        style: TextStyle(
                           fontSize: 12,
                           height: 1.35,
                           color: theme.colorScheme.error,

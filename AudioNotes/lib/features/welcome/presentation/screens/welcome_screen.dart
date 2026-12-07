@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/auth/presentation/providers/auth_providers.dart';
 import '../../../../core/auth/presentation/state/auth_state.dart';
+import '../../../../core/design/motion.dart';
 
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
@@ -66,17 +66,19 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           Icons.mic_rounded,
           size: 80,
           color: theme.colorScheme.primary,
-        ).animate(onPlay: (c) => c.repeat(reverse: true)).scaleXY(
-              begin: 1.0,
-              end: 1.08,
-              duration: 1800.ms,
-              curve: Curves.easeInOut,
+        ).animate().fadeIn(duration: 400.ms).scaleXY(
+              begin: 0.9,
+              end: 1,
+              duration: 420.ms,
+              curve: AppMotion.curve,
             ),
         const SizedBox(height: 32),
         Text(
           'Voice ToDo',
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 36,
+            letterSpacing: -0.7,
+            height: 1.1,
             fontWeight: FontWeight.w700,
             color: theme.colorScheme.onSurface,
           ),
@@ -91,7 +93,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         const SizedBox(height: 12),
         Text(
           'Organise your life with AI.',
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 16,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
             fontWeight: FontWeight.w400,
@@ -143,7 +145,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           ),
           child: Text(
             'Continue Offline',
-            style: GoogleFonts.inter(
+            style: TextStyle(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             ),
           ),

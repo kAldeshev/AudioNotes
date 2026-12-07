@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/design/motion.dart';
 import '../providers/providers.dart';
 import '../state/voice_input_state.dart';
 import 'voice_hints.dart';
@@ -50,13 +49,13 @@ class _VoiceOverlayState extends ConsumerState<VoiceOverlay> {
     return Container(
       margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(28),
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(32),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 40,
-            offset: const Offset(0, 8),
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 48,
+            offset: const Offset(0, 16),
           ),
         ],
       ),
@@ -77,7 +76,7 @@ class _VoiceOverlayState extends ConsumerState<VoiceOverlay> {
                   Text(
                     voiceState.errorMessage!,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
                       fontSize: 13,
                       color: theme.colorScheme.error,
                     ),
@@ -110,9 +109,7 @@ class _VoiceOverlayState extends ConsumerState<VoiceOverlay> {
           ),
         ),
       ),
-    )
-        .animate()
-        .slideY(begin: 0.3, duration: 300.ms, curve: Curves.easeOutCubic);
+    );
   }
 }
 
@@ -170,9 +167,10 @@ class _StatusHeader extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               label,
-              style: GoogleFonts.inter(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+              style: TextStyle(
+                fontSize: 17,
+                letterSpacing: -0.2,
+                fontWeight: FontWeight.w700,
                 color: color,
               ),
             ),
@@ -187,7 +185,7 @@ class _StatusHeader extends StatelessWidget {
                 ),
                 child: Text(
                   '$minutesText:$secondsText / 01:00',
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: color,
@@ -202,7 +200,7 @@ class _StatusHeader extends StatelessWidget {
           Text(
             'Short pauses resume automatically. Recording stops after one minute.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: TextStyle(
               fontSize: 12,
               height: 1.35,
               color: theme.colorScheme.onSurfaceVariant,
@@ -223,19 +221,20 @@ class _TranscriptBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: AppMotion.duration,
+      curve: AppMotion.curve,
       width: double.infinity,
       constraints: const BoxConstraints(minHeight: 80, maxHeight: 200),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(18),
       ),
       child: text.isEmpty
           ? Center(
               child: Text(
                 'Your words will appear here…',
-                style: GoogleFonts.inter(
+                style: TextStyle(
                   fontSize: 14,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
                   fontStyle: FontStyle.italic,
@@ -245,7 +244,7 @@ class _TranscriptBox extends StatelessWidget {
           : SingleChildScrollView(
               child: Text(
                 text,
-                style: GoogleFonts.inter(
+                style: TextStyle(
                   fontSize: 16,
                   height: 1.5,
                   color: theme.colorScheme.onSurface,
@@ -283,9 +282,6 @@ class _ActionRow extends StatelessWidget {
             label: const Text('Cancel'),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
             ),
           ),
         ),
@@ -301,9 +297,6 @@ class _ActionRow extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     backgroundColor: theme.colorScheme.error,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
                   ),
                 )
               : FilledButton.icon(
@@ -312,9 +305,6 @@ class _ActionRow extends StatelessWidget {
                   label: const Text('Add Task'),
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
                   ),
                 ),
         ),

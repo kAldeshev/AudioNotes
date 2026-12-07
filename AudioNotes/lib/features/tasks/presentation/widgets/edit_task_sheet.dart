@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/design/motion.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_edit_scope.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
 import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
@@ -186,7 +186,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           'Status',
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             fontWeight: FontWeight.w500,
@@ -231,7 +231,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           'Assignee',
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             fontWeight: FontWeight.w500,
@@ -270,7 +270,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           'Project',
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             fontWeight: FontWeight.w500,
@@ -309,7 +309,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           'Category',
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             fontWeight: FontWeight.w500,
@@ -345,7 +345,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           'Priority',
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             fontWeight: FontWeight.w500,
@@ -382,7 +382,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           'Reminder',
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             fontWeight: FontWeight.w500,
@@ -451,7 +451,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           'Due date',
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             fontWeight: FontWeight.w500,
@@ -522,7 +522,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
           children: [
             Text(
               'Subtasks',
-              style: GoogleFonts.inter(
+              style: TextStyle(
                 fontSize: 12,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                 fontWeight: FontWeight.w500,
@@ -592,7 +592,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
         Expanded(
           child: TextField(
             controller: s.controller,
-            style: GoogleFonts.inter(
+            style: TextStyle(
               fontSize: 14,
               decoration: s.isCompleted ? TextDecoration.lineThrough : null,
               color: s.isCompleted
@@ -622,7 +622,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           'Repeat',
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             fontWeight: FontWeight.w500,
@@ -665,6 +665,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: AppMotion.sheet,
       builder: (_) => RecurrenceEditorSheet(
         initial: _recurrenceRule,
         onSave: (rule) => setState(() {

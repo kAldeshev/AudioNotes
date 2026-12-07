@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/design/motion.dart';
+import '../../../../core/design/swipe_to_delete.dart';
 import '../../../../core/recurrence/presentation/widgets/recurrence_summary.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../notion_sync/domain/entities/tracker_info.dart';
@@ -60,92 +60,109 @@ class _TaskListItemState extends State<TaskListItem>
     final task = widget.task;
     final hasSubtasks = task.subtasks.isNotEmpty;
 
-    return Dismissible(
-      key: ValueKey(task.id),
-      direction: widget.selecting
-          ? DismissDirection.none
-          : DismissDirection.endToStart,
-      background: _DeleteBackground(theme: theme),
-      confirmDismiss: (_) => showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Delete task?'),
-          content: Text(
-            task.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: theme.colorScheme.error,
+    return SwipeToDelete(
+      enabled: !widget.selecting,
+      confirm: () async =>
+          await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Delete task?'),
+              content: Text(
+                task.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: theme.colorScheme.error,
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Delete'),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-      onDismissed: (_) => widget.onDelete(),
-      child: Semantics(
-        selected: widget.selecting ? widget.selected : null,
-        child: Card(
-          color: widget.selected ? theme.colorScheme.secondaryContainer : null,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: widget.selecting
-                ? widget.onSelect
-                : hasSubtasks
-                    ? _toggleExpanded
-                    : null,
-            onLongPress: widget.onSelect,
-            child: IgnorePointer(
-              ignoring: widget.selecting,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _MainRow(
-                      task: task,
-                      info: widget.info,
-                      onToggle: widget.onToggle,
-                      onEdit: widget.onEdit,
-                      theme: theme,
+          ) ??
+          false,
+      onDeleted: widget.onDelete,
+      child: Pressable(
+        pressedScale: 0.98,
+        child: Semantics(
+          selected: widget.selecting ? widget.selected : null,
+          child: AnimatedContainer(
+            duration: AppMotion.duration,
+            curve: AppMotion.curve,
+            decoration: BoxDecoration(
+              color: widget.selected
+                  ? theme.colorScheme.primaryContainer
+                  : theme.cardTheme.color,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: widget.selecting
+                    ? widget.onSelect
+                    : hasSubtasks
+                        ? _toggleExpanded
+                        : null,
+                onLongPress: widget.onSelect,
+                child: IgnorePointer(
+                  ignoring: widget.selecting,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 8, 4, 12),
+                    child: AnimatedSize(
+                      duration: AppMotion.duration,
+                      curve: AppMotion.curve,
+                      alignment: Alignment.topCenter,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _MainRow(
+                            task: task,
+                            info: widget.info,
+                            onToggle: widget.onToggle,
+                            onEdit: widget.onEdit,
+                            theme: theme,
+                          ),
+                          if (hasSubtasks)
+                            _SubtaskSummary(
+                              subtasks: task.subtasks,
+                              expanded: _expanded,
+                              theme: theme,
+                            ),
+                          if (hasSubtasks && _expanded) ...[
+                            const SizedBox(height: 6),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 54),
+                              child: Column(
+                                children: task.subtasks
+                                    .map((s) => _SubtaskItem(
+                                          subtask: s,
+                                          onToggle: () =>
+                                              widget.onToggleSubtask(s),
+                                        ))
+                                    .toList(),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                    if (hasSubtasks)
-                      _SubtaskSummary(
-                        subtasks: task.subtasks,
-                        expanded: _expanded,
-                        theme: theme,
-                      ),
-                    if (hasSubtasks && _expanded) ...[
-                      const Divider(height: 12, thickness: 0.5),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 36),
-                        child: Column(
-                          children: task.subtasks
-                              .map((s) => _SubtaskItem(
-                                    subtask: s,
-                                    onToggle: () => widget.onToggleSubtask(s),
-                                  ))
-                              .toList(),
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-    ).animate().fadeIn(duration: 300.ms).slideX(begin: -0.05);
+    );
   }
 }
 
@@ -168,18 +185,19 @@ class _SubtaskSummary extends StatelessWidget {
       button: true,
       expanded: expanded,
       child: Padding(
-        padding: const EdgeInsets.only(left: 60, top: 6),
+        padding: const EdgeInsets.only(left: 54, top: 6),
         child: Row(
           children: [
             Icon(Icons.checklist_rounded, size: 14, color: color),
             const SizedBox(width: 4),
             Text(
               'Subtasks $done/${subtasks.length}',
-              style: GoogleFonts.inter(fontSize: 12, color: color),
+              style: TextStyle(fontSize: 12, color: color),
             ),
             AnimatedRotation(
               turns: expanded ? 0.5 : 0,
-              duration: const Duration(milliseconds: 150),
+              duration: AppMotion.duration,
+              curve: AppMotion.curve,
               child: Icon(Icons.expand_more_rounded, size: 18, color: color),
             ),
           ],
@@ -235,9 +253,11 @@ class _MainRow extends StatelessWidget {
                   Expanded(
                     child: Text(
                       task.title,
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.3,
+                        letterSpacing: -0.1,
+                        fontWeight: FontWeight.w600,
                         color: task.isCompleted
                             ? theme.colorScheme.onSurface.withValues(alpha: 0.4)
                             : theme.colorScheme.onSurface,
@@ -255,7 +275,7 @@ class _MainRow extends StatelessWidget {
                   task.description,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
                     fontSize: 12,
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
@@ -358,7 +378,7 @@ class _ReminderRow extends StatelessWidget {
         const SizedBox(width: 3),
         Text(
           DateFormatter.formatDueDate(reminderAt),
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 11,
             color: color,
             fontWeight: FontWeight.w500,
@@ -398,7 +418,7 @@ class _DueDateRow extends StatelessWidget {
         const SizedBox(width: 3),
         Text(
           DateFormatter.formatDueDate(dueDate),
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 11,
             color: color,
             fontWeight:
@@ -425,7 +445,7 @@ class _CompletedAtRow extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           'Completed ${DateFormatter.formatDueDate(completedAt)}',
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: 11,
             color: color,
             fontWeight: FontWeight.w500,
@@ -452,16 +472,15 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 0.8),
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(
-          fontSize: 10,
+        style: TextStyle(
+          fontSize: 11,
           fontWeight: FontWeight.w600,
           color: color,
           letterSpacing: 0.2,
@@ -489,7 +508,7 @@ class _AssigneeRow extends StatelessWidget {
             names,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(fontSize: 11, color: color),
+            style: TextStyle(fontSize: 11, color: color),
           ),
         ),
       ],
@@ -519,7 +538,7 @@ class _SubtaskItem extends StatelessWidget {
             Expanded(
               child: Text(
                 subtask.title,
-                style: GoogleFonts.inter(
+                style: TextStyle(
                   fontSize: 13,
                   color: subtask.isCompleted
                       ? theme.colorScheme.onSurface.withValues(alpha: 0.38)
@@ -589,9 +608,10 @@ class _TaskCheckbox extends StatelessWidget {
           height: 48,
           child: Center(
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 23,
-              height: 23,
+              duration: AppMotion.duration,
+              curve: AppMotion.curve,
+              width: 24,
+              height: 24,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: isCompleted
@@ -614,28 +634,6 @@ class _TaskCheckbox extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _DeleteBackground extends StatelessWidget {
-  final ThemeData theme;
-
-  const _DeleteBackground({required this.theme});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      alignment: Alignment.centerRight,
-      padding: const EdgeInsets.only(right: 20),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Icon(
-        Icons.delete_outline_rounded,
-        color: theme.colorScheme.error,
       ),
     );
   }

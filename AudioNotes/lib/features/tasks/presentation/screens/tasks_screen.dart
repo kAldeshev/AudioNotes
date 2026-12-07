@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/auth/domain/entities/auth_status.dart';
 import '../../../../core/auth/presentation/providers/auth_providers.dart';
 import '../../../../core/auth/presentation/state/auth_state.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/design/motion.dart';
 import '../../../../features/calendar/presentation/screens/calendar_screen.dart';
 import '../../../../features/settings/presentation/screens/settings_screen.dart';
 import '../../../ai_insights/presentation/screens/ai_insights_screen.dart';
@@ -428,7 +428,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           if (total > 0)
             Text(
               '$completed / $total completed',
-              style: GoogleFonts.inter(
+              style: TextStyle(
                 fontSize: 12,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                 fontWeight: FontWeight.w400,
@@ -542,29 +542,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                       },
                       icon: const Icon(Icons.close_rounded),
                     ),
-              filled: true,
-              fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
-              contentPadding: const EdgeInsets.symmetric(vertical: 13),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .outlineVariant
-                      .withValues(alpha: 0.6),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(
-                  color: Theme.of(context).colorScheme.primary,
-                  width: 1.5,
-                ),
-              ),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
           ),
         ),
@@ -585,7 +564,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                     query.isEmpty
                         ? 'No tasks match these filters'
                         : 'No tasks match your search',
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
                       color: Theme.of(context)
                           .colorScheme
                           .onSurface
@@ -613,10 +592,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+      sheetAnimationStyle: AppMotion.sheet,
       builder: (_) => const ProjectSelectorSheet(),
     );
   }
@@ -626,7 +602,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.4),
+      sheetAnimationStyle: AppMotion.sheet,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(ctx).viewInsets.bottom,
@@ -645,10 +621,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+      sheetAnimationStyle: AppMotion.sheet,
       builder: (_) => const EditTaskSheet(),
     );
   }
@@ -692,10 +665,7 @@ void _showEditDialog(BuildContext context, Task task) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
+    sheetAnimationStyle: AppMotion.sheet,
     builder: (_) => EditTaskSheet(task: task),
   );
 }
@@ -718,32 +688,34 @@ class _TaskList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ListView.separated(
-      padding: const EdgeInsets.only(
-        top: 12,
-        left: 16,
-        right: 16,
-        bottom: 110,
+    return ScrollEdgeFade(
+      child: ListView.separated(
+        padding: const EdgeInsets.only(
+          top: 10,
+          left: 16,
+          right: 16,
+          bottom: 120,
+        ),
+        itemCount: tasks.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final task = tasks[index];
+          final item = TaskListItem(
+            key: ValueKey(task.id),
+            task: task,
+            selecting: selected.isNotEmpty,
+            selected: selected.contains(task.id),
+            onSelect: () => onSelect(task.id),
+            info: ref.watch(trackerInfoProvider(task.projectId)),
+            onToggle: () => ref.read(tasksProvider.notifier).toggleTask(task),
+            onDelete: () => ref.read(tasksProvider.notifier).deleteTask(task),
+            onEdit: () => _showEditDialog(context, task),
+            onToggleSubtask: (subtask) =>
+                ref.read(tasksProvider.notifier).toggleSubtask(task, subtask),
+          );
+          return index == 0 ? KeyedSubtree(key: firstKey, child: item) : item;
+        },
       ),
-      itemCount: tasks.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final task = tasks[index];
-        final item = TaskListItem(
-          key: ValueKey(task.id),
-          task: task,
-          selecting: selected.isNotEmpty,
-          selected: selected.contains(task.id),
-          onSelect: () => onSelect(task.id),
-          info: ref.watch(trackerInfoProvider(task.projectId)),
-          onToggle: () => ref.read(tasksProvider.notifier).toggleTask(task),
-          onDelete: () => ref.read(tasksProvider.notifier).deleteTask(task),
-          onEdit: () => _showEditDialog(context, task),
-          onToggleSubtask: (subtask) =>
-              ref.read(tasksProvider.notifier).toggleSubtask(task, subtask),
-        );
-        return index == 0 ? KeyedSubtree(key: firstKey, child: item) : item;
-      },
     );
   }
 }
@@ -768,7 +740,7 @@ class _EmptyProjectWidget extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'No tasks in this project',
-            style: GoogleFonts.inter(
+            style: TextStyle(
               fontSize: 16,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
@@ -807,15 +779,16 @@ class _BottomActions extends StatelessWidget {
         _ActionFab(
           key: addKey,
           icon: Icons.add_rounded,
+          label: 'Add task',
           onTap: onAddTap,
         ),
         const SizedBox(width: 20),
         _ActionFab(
           key: micKey,
           icon: Icons.mic_rounded,
+          label: 'Add task by voice',
           onTap: onMicTap,
           isPrimary: true,
-          animated: true,
         ),
       ],
     );
@@ -824,62 +797,66 @@ class _BottomActions extends StatelessWidget {
 
 class _ActionFab extends StatelessWidget {
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
   final bool isPrimary;
-  final bool animated;
 
   const _ActionFab({
     super.key,
     required this.icon,
+    required this.label,
     required this.onTap,
     this.isPrimary = false,
-    this.animated = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bgColor = isPrimary
-        ? theme.colorScheme.primary
-        : theme.colorScheme.secondaryContainer;
-    final fgColor = isPrimary
-        ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSecondaryContainer;
+    final scheme = theme.colorScheme;
+    final bgColor = isPrimary ? scheme.primary : theme.cardTheme.color!;
+    final fgColor = isPrimary ? scheme.onPrimary : scheme.primary;
     final double size =
-        isPrimary ? AppConstants.fabSize : AppConstants.fabSize - 16;
+        isPrimary ? AppConstants.fabSize : AppConstants.fabSize - 18;
 
-    final fab = GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: bgColor,
-          boxShadow: [
-            BoxShadow(
-              color: bgColor.withValues(alpha: 0.35),
-              blurRadius: 20,
-              offset: const Offset(0, 6),
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Pressable(
+          pressedScale: 0.92,
+          child: Material(
+            color: bgColor,
+            shape: const CircleBorder(),
+            shadowColor: Colors.transparent,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: Ink(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: (isPrimary ? bgColor : Colors.black)
+                          .withValues(alpha: isPrimary ? 0.28 : 0.08),
+                      blurRadius: isPrimary ? 24 : 16,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  icon,
+                  size: isPrimary ? 32 : 24,
+                  color: fgColor,
+                ),
+              ),
             ),
-          ],
-        ),
-        child: Icon(
-          icon,
-          size: isPrimary ? 32 : 24,
-          color: fgColor,
+          ),
         ),
       ),
     );
-
-    if (animated) {
-      return fab.animate(onPlay: (c) => c.repeat(reverse: true)).scaleXY(
-            begin: 1.0,
-            end: 1.04,
-            duration: 1200.ms,
-            curve: Curves.easeInOut,
-          );
-    }
-    return fab;
   }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../domain/entities/project_invitation.dart';
@@ -43,7 +42,7 @@ class InvitationsScreen extends ConsumerWidget {
                   const SizedBox(height: 16),
                   Text(
                     'No pending invitations',
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
                       color: Theme.of(context)
                           .colorScheme
                           .onSurface
@@ -99,7 +98,7 @@ class _InvitationCard extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     invitation.projectName,
-                    style: GoogleFonts.inter(
+                    style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
                     ),
@@ -110,14 +109,14 @@ class _InvitationCard extends ConsumerWidget {
             const SizedBox(height: 6),
             Text(
               'From ${invitation.ownerDisplayName} (${invitation.ownerEmail})',
-              style: GoogleFonts.inter(
+              style: TextStyle(
                 fontSize: 13,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
               ),
             ),
             Text(
               'Sent $dateStr',
-              style: GoogleFonts.inter(
+              style: TextStyle(
                 fontSize: 12,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
               ),

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// One stop of a guided tour: what to highlight and what to say about it.
 class TutorialStep {
@@ -201,7 +200,7 @@ class _StepCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     step.gesture,
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: theme.colorScheme.primary,
@@ -210,7 +209,7 @@ class _StepCard extends StatelessWidget {
                   const Spacer(),
                   Text(
                     position,
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
                       fontSize: 12,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -220,7 +219,7 @@ class _StepCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 step.title,
-                style: GoogleFonts.inter(
+                style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
                 ),
@@ -228,7 +227,7 @@ class _StepCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 step.text,
-                style: GoogleFonts.inter(fontSize: 14, height: 1.4),
+                style: const TextStyle(fontSize: 14, height: 1.4),
               ),
               const SizedBox(height: 8),
               Row(

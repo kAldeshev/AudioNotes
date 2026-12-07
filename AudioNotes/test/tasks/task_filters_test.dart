@@ -52,18 +52,30 @@ void main() {
     List<String> ids(TasksState s) =>
         s.visibleTasks(TrackerInfo.local).map((t) => t.id).toList()..sort();
 
-    expect(ids(state.copyWith(priorityFilter: TaskPriority.high)), ['a', 'b']);
+    expect(
+        ids(state.copyWith(priorityFilter: {TaskPriority.high})), ['a', 'b']);
     expect(
       ids(state.copyWith(
-        priorityFilter: TaskPriority.high,
-        statusFilter: 'In progress',
+        priorityFilter: {TaskPriority.high},
+        statusFilter: {'In progress'},
       )),
       ['a'],
     );
     // Completion decides the status shown for a task without one.
-    expect(ids(state.copyWith(statusFilter: 'Done')), ['b']);
-    final foreign = state.copyWith(statusFilter: 'Waiting');
+    expect(ids(state.copyWith(statusFilter: {'Done'})), ['b']);
+    final foreign = state.copyWith(statusFilter: {'Waiting'});
     expect(ids(foreign), ['a', 'b', 'c']);
     expect(foreign.hasFilters(TrackerInfo.local), isFalse);
+    // Several values of one filter mean "any of them".
+    expect(
+      ids(state.copyWith(statusFilter: {'In progress', 'Done', 'Waiting'})),
+      ['a', 'b', 'c'],
+    );
+    expect(
+      ids(state.copyWith(
+        priorityFilter: {TaskPriority.low, TaskPriority.medium},
+      )),
+      ['c'],
+    );
   });
 }
