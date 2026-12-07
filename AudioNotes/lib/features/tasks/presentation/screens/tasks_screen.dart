@@ -826,31 +826,34 @@ class _ActionFab extends StatelessWidget {
         excludeSemantics: true,
         child: Pressable(
           pressedScale: 0.92,
-          child: Material(
-            color: bgColor,
-            shape: const CircleBorder(),
-            shadowColor: Colors.transparent,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              child: Ink(
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: (isPrimary ? bgColor : Colors.black)
-                          .withValues(alpha: isPrimary ? 0.28 : 0.08),
-                      blurRadius: isPrimary ? 24 : 16,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+          // The shadow sits outside the button, so nothing clips it to a
+          // square.
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: (isPrimary ? bgColor : Colors.black)
+                      .withValues(alpha: isPrimary ? 0.28 : 0.08),
+                  blurRadius: isPrimary ? 24 : 16,
+                  offset: const Offset(0, 8),
                 ),
-                child: Icon(
-                  icon,
-                  size: isPrimary ? 32 : 24,
-                  color: fgColor,
+              ],
+            ),
+            child: Material(
+              color: bgColor,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: SizedBox(
+                  width: size,
+                  height: size,
+                  child: Icon(
+                    icon,
+                    size: isPrimary ? 32 : 24,
+                    color: fgColor,
+                  ),
                 ),
               ),
             ),
