@@ -9,7 +9,8 @@
     <color name="widget_button_color">#FFFFFF</color>
     <string name="widget_quick_voice">Voice</string>
     <string name="widget_quick_line">One line</string>
-    <string name="widget_quick_description">AudioNotes — add a task by voice or in one line</string>
+    <string name="widget_voice_description">AudioNotes — add a task by voice</string>
+    <string name="widget_line_description">AudioNotes — add a task in one line</string>
     <string name="widget_add_task">Add task</string>
     <plurals name="widget_tasks_today">
         <item quantity="one">%d task today</item>

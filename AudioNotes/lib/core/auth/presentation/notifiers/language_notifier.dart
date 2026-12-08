@@ -10,7 +10,7 @@ enum AppLanguage {
   russian;
 
   String get displayName => switch (this) {
-        AppLanguage.system => tr('System'),
+        AppLanguage.system => tr('Same as phone'),
         // Each language in its own name, so it can be found in any language.
         AppLanguage.english => 'English',
         AppLanguage.russian => 'Русский',

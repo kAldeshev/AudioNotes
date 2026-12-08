@@ -79,16 +79,28 @@
                 android:resource="@xml/widget_medium_info" />
         </receiver>
 
-        <!-- Home screen widget — quick add (4×1): voice or one line -->
+        <!-- Home screen widget — add by voice (2×1) -->
         <receiver
-            android:name=".AudioNotesQuickWidget"
+            android:name=".AudioNotesVoiceWidget"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_quick_info" />
+                android:resource="@xml/widget_voice_info" />
+        </receiver>
+
+        <!-- Home screen widget — add in one line (2×1) -->
+        <receiver
+            android:name=".AudioNotesLineWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_line_info" />
         </receiver>
 
         <!-- flutter_local_notifications: reschedule on reboot -->

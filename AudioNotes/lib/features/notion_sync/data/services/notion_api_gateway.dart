@@ -139,11 +139,23 @@ class NotionApiGateway implements NotionGateway {
           403 => 'The integration needs read, insert and update access.',
           404 => 'Not found. Share the database with the integration.',
           429 => 'Notion is rate limiting requests. Try again later.',
-          _ => 'Notion error ${response.statusCode}.',
+          _ => 'Notion error ${response.statusCode}'
+              '${_reason(response.bodyBytes)}.',
         },
         statusCode: response.statusCode,
       );
     }
+  }
+}
+
+/// Notion's own explanation, such as a value that does not fit a column.
+String _reason(List<int> body) {
+  try {
+    final json = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+    final message = json['message'];
+    return message is String && message.isNotEmpty ? ': $message' : '';
+  } catch (_) {
+    return '';
   }
 }
 

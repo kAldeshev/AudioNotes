@@ -202,8 +202,10 @@ class NotionSyncNotifier extends StateNotifier<NotionSyncState> {
       reload = result.pulled > 0;
       await _saveTrackers(result.trackers, databases);
       if (result.failed > 0) {
-        error = '${result.failed} item(s) could not be synced. Check that '
-            'every database is shared with the integration.';
+        error = [
+          tr('Tasks not synced: {0}', {'0': result.failed}),
+          ...result.failures,
+        ].join('\n');
       }
     } on NotionException catch (e) {
       error = e.message;

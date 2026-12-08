@@ -76,7 +76,8 @@ class SyncStatus {
   }
 }
 
-/// A small line under the project name: tap to sync now, or to see what
+/// Sync arrows by the project name: yellow and turning while syncing, green
+/// when synced, red with "!" when it failed. Tap to sync now, or to see what
 /// went wrong.
 class SyncStatusIndicator extends ConsumerStatefulWidget {
   const SyncStatusIndicator({super.key});
@@ -86,8 +87,14 @@ class SyncStatusIndicator extends ConsumerStatefulWidget {
       _SyncStatusIndicatorState();
 }
 
-class _SyncStatusIndicatorState extends ConsumerState<SyncStatusIndicator> {
+class _SyncStatusIndicatorState extends ConsumerState<SyncStatusIndicator>
+    with SingleTickerProviderStateMixin {
   bool _busy = false;
+
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
 
   /// Keeps "N min ago" current.
   late final Timer _tick;
@@ -104,6 +111,7 @@ class _SyncStatusIndicatorState extends ConsumerState<SyncStatusIndicator> {
   @override
   void dispose() {
     _tick.cancel();
+    _spin.dispose();
     super.dispose();
   }
 
@@ -135,15 +143,22 @@ class _SyncStatusIndicatorState extends ConsumerState<SyncStatusIndicator> {
     );
     if (status == null) return const SizedBox.shrink();
 
-    final scheme = Theme.of(context).colorScheme;
-    final color = status.phase == SyncPhase.failed
-        ? scheme.error
-        : scheme.onSurface.withValues(alpha: 0.5);
-    final icon = switch (status.phase) {
-      SyncPhase.synced => Icons.cloud_done_outlined,
-      SyncPhase.syncing => Icons.sync_rounded,
-      SyncPhase.offline => Icons.cloud_off_outlined,
-      SyncPhase.failed => Icons.error_outline_rounded,
+    final phase = status.phase;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (phase == SyncPhase.syncing && !reduceMotion) {
+      if (!_spin.isAnimating) unawaited(_spin.repeat());
+    } else if (_spin.isAnimating || _spin.value != 0) {
+      _spin
+        ..stop()
+        ..value = 0;
+    }
+
+    final color = switch (phase) {
+      SyncPhase.syncing => const Color(0xFFF5B800),
+      SyncPhase.synced => const Color(0xFF2EAD5B),
+      SyncPhase.failed => const Color(0xFFE5484D),
+      SyncPhase.offline =>
+        Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
     };
     final label = status.label(DateTime.now());
 
@@ -151,29 +166,37 @@ class _SyncStatusIndicatorState extends ConsumerState<SyncStatusIndicator> {
       button: true,
       label: tr('{0}. Tap to sync now.', {'0': label}),
       excludeSemantics: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: status.phase == SyncPhase.failed
-            ? () => _showErrors(status.errors)
-            : status.phase == SyncPhase.synced
-                ? _syncNow
-                : null,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 13, color: color),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: color,
-                  fontWeight: FontWeight.w400,
+      child: Tooltip(
+        message: label,
+        child: InkResponse(
+          radius: 20,
+          onTap: phase == SyncPhase.failed
+              ? () => _showErrors(status.errors)
+              : phase == SyncPhase.synced
+                  ? _syncNow
+                  : null,
+          child: SizedBox.square(
+            dimension: 22,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                RotationTransition(
+                  // The arrows point counterclockwise, so they turn that way.
+                  turns: ReverseAnimation(_spin),
+                  child: Icon(Icons.sync_rounded, size: 18, color: color),
                 ),
-              ),
-            ],
+                if (phase == SyncPhase.failed)
+                  Text(
+                    '!',
+                    style: TextStyle(
+                      fontSize: 9,
+                      height: 1,
+                      fontWeight: FontWeight.w900,
+                      color: color,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

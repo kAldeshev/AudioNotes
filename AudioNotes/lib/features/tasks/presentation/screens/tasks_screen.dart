@@ -469,7 +469,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 ),
                 const SizedBox(width: 10),
               ],
-              const Flexible(child: SyncStatusIndicator()),
+              const SyncStatusIndicator(),
             ],
           ),
         ],

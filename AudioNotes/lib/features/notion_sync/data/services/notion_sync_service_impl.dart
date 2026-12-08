@@ -104,9 +104,13 @@ class NotionSyncServiceImpl implements NotionSyncService {
     var pushed = 0;
     var pulled = 0;
     var failed = 0;
+    final failures = <String>[];
 
     // One bad item must not block the rest; connection and auth errors must.
-    Future<void> guard(Future<void> Function() action) async {
+    Future<void> guard(
+      String item,
+      Future<void> Function() action,
+    ) async {
       try {
         await action();
       } on NotionException catch (e) {
@@ -114,12 +118,13 @@ class NotionSyncServiceImpl implements NotionSyncService {
           rethrow;
         }
         failed++;
+        if (failures.length < 5) failures.add('«$item»: ${e.message}');
       }
     }
 
     final byProject = <String, _Target>{};
     for (final e in mapped.entries) {
-      await guard(() async {
+      await guard(e.value, () async {
         final tracker = await _gateway.openTracker(token, e.value);
         final pages = {for (final p in await tracker.fetchPages()) p.id: p};
         byProject[e.key] = _Target(e.key, e.value, tracker, pages);
@@ -138,7 +143,7 @@ class NotionSyncServiceImpl implements NotionSyncService {
     for (final link in links) {
       final source = bySource[link.dataSourceId];
       if (source == null) continue; // database unavailable in this run
-      await guard(() async {
+      await guard(tasks[link.taskId]?.title ?? link.pageId, () async {
         if (link.pendingDelete) {
           await source.tracker.trashPage(link.pageId);
           await _links.delete(link.taskId, link.dataSourceId);
@@ -178,7 +183,7 @@ class NotionSyncServiceImpl implements NotionSyncService {
           task.isCompleted) {
         continue;
       }
-      await guard(() async {
+      await guard(task.title, () async {
         final page = await _create(target.tracker, task);
         final link = NotionLink(
           taskId: task.id,
@@ -231,7 +236,10 @@ class NotionSyncServiceImpl implements NotionSyncService {
         await _links.save(link);
         await _tasks.addTask(task);
         pulled++;
-        await guard(() => _syncChecklist(task, link, target.tracker));
+        await guard(
+          task.title,
+          () => _syncChecklist(task, link, target.tracker),
+        );
       }
     }
 
@@ -239,6 +247,7 @@ class NotionSyncServiceImpl implements NotionSyncService {
       pushed: pushed,
       pulled: pulled,
       failed: failed,
+      failures: failures,
       trackers: {for (final t in byProject.values) t.projectId: t.tracker.info},
     );
   }

@@ -148,7 +148,7 @@ class _VoiceHintsState extends ConsumerState<VoiceHints> {
                             Icon(icon, size: 16, color: muted),
                             const SizedBox(width: 8),
                             SizedBox(
-                              width: 72,
+                              width: 104, // fits "Напоминание"
                               child: Text(
                                 field,
                                 style: const TextStyle(

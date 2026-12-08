@@ -7,6 +7,7 @@ import android.content.Context
 import android.net.Uri
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
+import es.antonborri.home_widget.HomeWidgetPlugin
 
 class AudioNotesSmallWidget : AppWidgetProvider() {
     override fun onUpdate(
@@ -38,25 +39,36 @@ class AudioNotesMediumWidget : AppWidgetProvider() {
     }
 }
 
-/// Two buttons that open the app straight on voice or one-line input.
-class AudioNotesQuickWidget : AppWidgetProvider() {
+/// A button that opens the app straight on voice input.
+class AudioNotesVoiceWidget : AppWidgetProvider() {
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
-    ) {
-        for (id in appWidgetIds) {
-            val views = buildViews(context, R.layout.widget_quick)
-            views.setOnClickPendingIntent(
-                R.id.widget_quick_voice,
-                buildPendingIntent(context, "voice")
-            )
-            views.setOnClickPendingIntent(
-                R.id.widget_quick_line,
-                buildPendingIntent(context, "line")
-            )
-            appWidgetManager.updateAppWidget(id, views)
-        }
+    ) = updateButton(context, appWidgetManager, appWidgetIds, R.layout.widget_voice, R.id.widget_voice_root, "voice")
+}
+
+/// A button that opens the app straight on one-line input.
+class AudioNotesLineWidget : AppWidgetProvider() {
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) = updateButton(context, appWidgetManager, appWidgetIds, R.layout.widget_line, R.id.widget_line_root, "line")
+}
+
+private fun updateButton(
+    context: Context,
+    appWidgetManager: AppWidgetManager,
+    appWidgetIds: IntArray,
+    layoutRes: Int,
+    rootId: Int,
+    mode: String
+) {
+    for (id in appWidgetIds) {
+        val views = buildViews(context, layoutRes)
+        views.setOnClickPendingIntent(rootId, buildPendingIntent(context, mode))
+        appWidgetManager.updateAppWidget(id, views)
     }
 }
 
@@ -77,11 +89,9 @@ private fun updateWidget(
 private fun buildViews(context: Context, layoutRes: Int): RemoteViews =
     RemoteViews(context.packageName, layoutRes)
 
-private fun readTodayCount(context: Context): Int {
-    val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-    // home_widget stores values with a "flutter." prefix
-    return prefs.getInt("flutter.widget_today_count", 0)
-}
+// HomeWidget.saveWidgetData writes to its own preferences file, unprefixed.
+private fun readTodayCount(context: Context): Int =
+    (HomeWidgetPlugin.getData(context).all["widget_today_count"] as? Number)?.toInt() ?: 0
 
 // The mode tells the app which input to open; the URIs differ, so each
 // button gets its own PendingIntent.

@@ -459,6 +459,7 @@ void main() {
     notion.broken.add('dsF');
     final result = await sync(two);
     expect(result.failed, 1);
+    expect(result.failures.single, startsWith('«dsF»: '));
     expect(notion.pages.values.map((p) => p['ds']), ['dsP']);
   });
 

@@ -122,12 +122,16 @@ class NotionSyncResult {
     this.pushed = 0,
     this.pulled = 0,
     this.failed = 0,
+    this.failures = const [],
     this.trackers = const {},
   });
 
   final int pushed;
   final int pulled;
   final int failed;
+
+  /// What went wrong, as "«task»: reason", for the first few failures.
+  final List<String> failures;
 
   /// By project id.
   final Map<String, TrackerInfo> trackers;

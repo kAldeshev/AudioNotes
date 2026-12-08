@@ -260,7 +260,6 @@ class TasksNotifier extends StateNotifier<TasksState> {
     for (final task in series.where((t) => t.reminderAt != null)) {
       _scheduleRecurringNotifications(task);
     }
-    _pushWidgetCount();
   }
 
   /// Fields set in [draft] win over what the AI finds in [rawText].
@@ -507,7 +506,6 @@ class TasksNotifier extends StateNotifier<TasksState> {
     );
 
     _syncTaskToFirestore(task);
-    _pushWidgetCount();
   }
 
   void _scheduleRecurringNotifications(Task task) {
@@ -539,7 +537,6 @@ class TasksNotifier extends StateNotifier<TasksState> {
     try {
       await _updateTask(updated);
       _syncTaskToFirestore(updated);
-      _pushWidgetCount();
     } catch (_) {
       state = state.copyWith(
         tasks: state.tasks.map((t) => t.id == task.id ? task : t).toList(),
@@ -586,7 +583,6 @@ class TasksNotifier extends StateNotifier<TasksState> {
         state = state.copyWith(errorMessage: tr('Failed to update task.'));
       }
     }
-    _pushWidgetCount();
   }
 
   Future<void> deleteTasks(Set<String> ids) async {
@@ -652,7 +648,6 @@ class TasksNotifier extends StateNotifier<TasksState> {
       _calendarSync?.enqueueTask(task, SyncOperation.delete).catchError((_) {}),
     );
     _deleteTaskFromFirestore(task.id, task.projectId);
-    _pushWidgetCount();
   }
 
   Future<void> saveTask(
@@ -886,6 +881,15 @@ class TasksNotifier extends StateNotifier<TasksState> {
 
   // ── Firestore sync helpers ─────────────────────────────────────────────────
 
+  /// Every change of the list reaches the home screen widget.
+  @override
+  set state(TasksState value) {
+    super.state = value;
+    _pushWidgetCount();
+  }
+
+  int? _widgetCount;
+
   void _pushWidgetCount() {
     final today = DateTime.now();
     final todayStart = DateTime(today.year, today.month, today.day);
@@ -894,8 +898,11 @@ class TasksNotifier extends StateNotifier<TasksState> {
       if (t.isCompleted) return false;
       final due = t.dueDate;
       if (due == null) return false;
-      return due.isAfter(todayStart) && due.isBefore(todayEnd);
+      // A date without a time is stored as midnight, so include it.
+      return !due.isBefore(todayStart) && due.isBefore(todayEnd);
     }).length;
+    if (count == _widgetCount) return;
+    _widgetCount = count;
     unawaited(_widgetSync.updateTodayCount(count).catchError((_) {}));
   }
 

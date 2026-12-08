@@ -3,7 +3,8 @@
     <string name="widget_description">AudioNotes — нажмите, чтобы добавить задачу голосом</string>
     <string name="widget_quick_voice">Голосом</string>
     <string name="widget_quick_line">Одной строкой</string>
-    <string name="widget_quick_description">AudioNotes — добавить задачу голосом или одной строкой</string>
+    <string name="widget_voice_description">AudioNotes — добавить задачу голосом</string>
+    <string name="widget_line_description">AudioNotes — добавить задачу одной строкой</string>
     <string name="widget_add_task">Добавить задачу</string>
     <plurals name="widget_tasks_today">
         <item quantity="one">%d задача на сегодня</item>
