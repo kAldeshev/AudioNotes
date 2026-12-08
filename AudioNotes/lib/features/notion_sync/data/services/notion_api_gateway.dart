@@ -267,13 +267,19 @@ class _NotionApiTracker implements NotionTracker {
   }
 
   @override
-  Future<void> updateTodo(String blockId, {String? title, bool? done}) =>
-      _api.send(_token, 'PATCH', '/v1/blocks/$blockId', body: {
+  Future<void> updateTodo(String blockId, {String? title, bool? done}) async {
+    try {
+      await _api.send(_token, 'PATCH', '/v1/blocks/$blockId', body: {
         'to_do': {
           if (title != null) 'rich_text': richText(title),
           if (done != null) 'checked': done,
         },
       });
+    } on NotionException catch (e) {
+      // Deleted in Notion: nothing left to update.
+      if (!e.isArchived) rethrow;
+    }
+  }
 
   @override
   Future<void> deleteTodo(String blockId) async {
@@ -306,7 +312,8 @@ class _NotionApiTracker implements NotionTracker {
       await _api
           .send(_token, 'PATCH', '/v1/pages/$pageId', body: {'in_trash': true});
     } on NotionException catch (e) {
-      if (e.statusCode != 404) rethrow;
+      // Gone or already in the trash: the delete is done either way.
+      if (e.statusCode != 404 && !e.isArchived) rethrow;
     }
   }
 

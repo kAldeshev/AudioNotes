@@ -143,6 +143,10 @@ class NotionException implements Exception {
   final String message;
   final int? statusCode;
 
+  /// The page or block is already in Notion's trash, so it cannot be edited.
+  bool get isArchived =>
+      statusCode == 400 && message.toLowerCase().contains('archived');
+
   @override
   String toString() => message;
 }

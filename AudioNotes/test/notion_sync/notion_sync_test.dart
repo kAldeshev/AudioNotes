@@ -278,9 +278,18 @@ class FakeNotion {
       });
     }
     if (r.method == 'GET') return ok(pages[path.split('/').last]!);
-    writes.add(r);
     final body = jsonDecode(r.body) as Map<String, dynamic>;
     final id = r.method == 'POST' ? 'p${pages.length}' : path.split('/').last;
+    if (r.method == 'PATCH' && pages[id]?['in_trash'] == true) {
+      return http.Response(
+        jsonEncode({
+          'message': "Can't edit block that is archived. You must unarchive "
+              'the block before editing.',
+        }),
+        400,
+      );
+    }
+    writes.add(r);
     final parent = body['parent'] as Map<String, dynamic>?;
     final page = put(
         id, body['properties'] as Map<String, dynamic>? ?? const {},
@@ -377,6 +386,18 @@ void main() {
     await sync();
     expect(notion.pages['p0']!['in_trash'], isTrue);
     expect(tasks.items, isEmpty);
+  });
+
+  test('deleting a task already trashed in Notion is not an error', () async {
+    tasks.items['1'] = task('1');
+    await sync();
+    notion.pages['p0']!['in_trash'] = true;
+    tasks.items.remove('1');
+    await service.markTaskDeleted('1');
+    final result = await sync();
+    expect(result.failed, 0);
+    expect(links.items, isEmpty);
+    expect((await sync()).failed, 0);
   });
 
   test('a task missing without explicit delete never trashes a page', () async {

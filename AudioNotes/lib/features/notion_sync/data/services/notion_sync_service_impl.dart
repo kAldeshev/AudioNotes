@@ -353,8 +353,15 @@ class NotionSyncServiceImpl implements NotionSyncService {
 
     var editedAt = page.lastEdited;
     if (merge.toPush.isNotEmpty) {
-      final updated =
-          await target.tracker.updatePage(link.pageId, merge.toPush);
+      final NotionPage updated;
+      try {
+        updated = await target.tracker.updatePage(link.pageId, merge.toPush);
+      } on NotionException catch (e) {
+        if (!e.isArchived) rethrow;
+        // Trashed in Notion after the list was read: same as removed.
+        await _links.save(link.copyWith(detached: true));
+        return unchanged;
+      }
       editedAt = updated.lastEdited;
     }
     final base = {...merge.merged};
