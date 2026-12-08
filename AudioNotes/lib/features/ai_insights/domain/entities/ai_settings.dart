@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-enum AIProviderType { openai, anthropic, mock }
+enum AIProviderType { openai, anthropic, nvidia, mock }
 
 class AISettings extends Equatable {
   const AISettings({

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/design/motion.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../../features/tasks/domain/entities/task.dart';
 import '../../../../features/tasks/presentation/providers/providers.dart';
 import '../../../../features/tasks/presentation/widgets/edit_task_sheet.dart';
@@ -23,8 +24,8 @@ class CalendarTaskList extends ConsumerWidget {
 
     if (tasks.isEmpty) {
       final label = day != null
-          ? 'No reminders on ${DateFormat('MMM d').format(day!)}'
-          : 'No reminders on this day';
+          ? tr('No reminders on {0}', {'0': DateFormat.MMMd().format(day!)})
+          : tr('No reminders on this day');
       return Center(
         child: Text(
           label,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/design/motion.dart';
 import '../../../../core/design/swipe_to_delete.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../../core/recurrence/presentation/widgets/recurrence_summary.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../notion_sync/domain/entities/tracker_info.dart';
@@ -66,7 +67,7 @@ class _TaskListItemState extends State<TaskListItem>
           await showDialog<bool>(
             context: context,
             builder: (ctx) => AlertDialog(
-              title: const Text('Delete task?'),
+              title: Text(tr('Delete task?')),
               content: Text(
                 task.title,
                 maxLines: 2,
@@ -75,14 +76,14 @@ class _TaskListItemState extends State<TaskListItem>
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Cancel'),
+                  child: Text(tr('Cancel')),
                 ),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: theme.colorScheme.error,
                   ),
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Delete'),
+                  child: Text(tr('Delete')),
                 ),
               ],
             ),
@@ -191,7 +192,7 @@ class _SubtaskSummary extends StatelessWidget {
             Icon(Icons.checklist_rounded, size: 14, color: color),
             const SizedBox(width: 4),
             Text(
-              'Subtasks $done/${subtasks.length}',
+              tr('Subtasks {0}/{1}', {'0': done, '1': subtasks.length}),
               style: TextStyle(fontSize: 12, color: color),
             ),
             AnimatedRotation(
@@ -444,7 +445,7 @@ class _CompletedAtRow extends StatelessWidget {
         Icon(Icons.check_circle_outline_rounded, size: 12, color: color),
         const SizedBox(width: 4),
         Text(
-          'Completed ${DateFormatter.formatDueDate(completedAt)}',
+          tr('Completed {0}', {'0': DateFormatter.formatDueDate(completedAt)}),
           style: TextStyle(
             fontSize: 11,
             color: color,
@@ -598,7 +599,7 @@ class _TaskCheckbox extends StatelessWidget {
     final theme = Theme.of(context);
     return Semantics(
       button: true,
-      label: isCompleted ? 'Mark task active' : 'Mark task completed',
+      label: isCompleted ? tr('Mark task active') : tr('Mark task completed'),
       child: InkResponse(
         onTap: onToggle,
         radius: 24,

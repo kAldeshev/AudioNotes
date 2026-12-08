@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../notion_sync/domain/entities/tracker_info.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/task.dart';
@@ -11,16 +12,29 @@ enum TaskSort {
   dueDate,
   priority,
   alphabetical,
-  completedAt;
+  completedAt,
+  manual;
 
   String get label => switch (this) {
-        TaskSort.newestFirst => 'Newest first',
-        TaskSort.oldestFirst => 'Oldest first',
-        TaskSort.dueDate => 'By due date',
-        TaskSort.priority => 'By priority',
-        TaskSort.alphabetical => 'A – Z',
-        TaskSort.completedAt => 'Recently completed',
+        TaskSort.newestFirst => tr('Newest first'),
+        TaskSort.oldestFirst => tr('Oldest first'),
+        TaskSort.dueDate => tr('By due date'),
+        TaskSort.priority => tr('By priority'),
+        TaskSort.alphabetical => tr('A – Z'),
+        TaskSort.completedAt => tr('Recently completed'),
+        TaskSort.manual => tr('Manual (drag to reorder)'),
       };
+}
+
+/// [order] with the ids of [moved] put back into the places they held, in
+/// their new order. Hidden tasks keep their places.
+List<String> placeInOrder(List<String> order, List<String> moved) {
+  final movedSet = moved.toSet();
+  final next = moved.iterator;
+  return [
+    for (final id in order)
+      if (movedSet.contains(id) && next.moveNext()) next.current else id,
+  ];
 }
 
 enum DueFilter {
@@ -31,11 +45,11 @@ enum DueFilter {
   other;
 
   String get label => switch (this) {
-        DueFilter.today => 'Today',
-        DueFilter.tomorrow => 'Tomorrow',
-        DueFilter.thisWeek => 'This week',
-        DueFilter.nextWeek => 'Next week',
-        DueFilter.other => 'Other',
+        DueFilter.today => tr('Today'),
+        DueFilter.tomorrow => tr('Tomorrow'),
+        DueFilter.thisWeek => tr('This week'),
+        DueFilter.nextWeek => tr('Next week'),
+        DueFilter.other => tr('Other'),
       };
 
   /// Whether a task due on [date] belongs here at [now]. Weeks start on
@@ -75,6 +89,9 @@ class TasksState extends Equatable {
   final Task? pendingTask;
   final String? pendingProjectName;
 
+  /// Project id → task ids in the order the user dragged them into.
+  final Map<String, List<String>> manualOrder;
+
   const TasksState({
     this.tasks = const [],
     this.isLoading = false,
@@ -87,6 +104,7 @@ class TasksState extends Equatable {
     this.currentProjectId = AppConstants.inboxProjectId,
     this.pendingTask,
     this.pendingProjectName,
+    this.manualOrder = const {},
   });
 
   static const Object _keep = Object();
@@ -103,6 +121,7 @@ class TasksState extends Equatable {
     String? currentProjectId,
     Object? pendingTask = _keep,
     Object? pendingProjectName = _keep,
+    Map<String, List<String>>? manualOrder,
   }) =>
       TasksState(
         tasks: tasks ?? this.tasks,
@@ -122,6 +141,7 @@ class TasksState extends Equatable {
         pendingProjectName: identical(pendingProjectName, _keep)
             ? this.pendingProjectName
             : pendingProjectName as String?,
+        manualOrder: manualOrder ?? this.manualOrder,
       );
 
   /// Tasks of the current project after filters and sort; [info] holds the
@@ -139,6 +159,12 @@ class TasksState extends Equatable {
       priorityFilter.isNotEmpty ||
       statusFilterFor(info).isNotEmpty ||
       dueFilter.isNotEmpty;
+
+  /// Ids of every task of the current project in manual order.
+  List<String> get manualOrderOfProject => copyWith(sort: TaskSort.manual)
+      ._applySort(_tasksInCurrentProject)
+      .map((t) => t.id)
+      .toList();
 
   List<Task> get _tasksInCurrentProject =>
       tasks.where((t) => t.projectId == currentProjectId).toList();
@@ -187,6 +213,20 @@ class TasksState extends Equatable {
           final bCompletedAt = b.completedAt ?? b.lastModified;
           return bCompletedAt.compareTo(aCompletedAt);
         });
+      case TaskSort.manual:
+        final order = manualOrder[currentProjectId] ?? const <String>[];
+        final rank = {for (var i = 0; i < order.length; i++) order[i]: i};
+        result.sort((a, b) {
+          final ra = rank[a.id];
+          final rb = rank[b.id];
+          // Tasks added since the last drag go on top, newest first.
+          if (ra == null && rb == null) {
+            return b.createdAt.compareTo(a.createdAt);
+          }
+          if (ra == null) return -1;
+          if (rb == null) return 1;
+          return ra.compareTo(rb);
+        });
     }
     return result;
   }
@@ -204,5 +244,6 @@ class TasksState extends Equatable {
         currentProjectId,
         pendingTask,
         pendingProjectName,
+        manualOrder,
       ];
 }

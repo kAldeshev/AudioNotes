@@ -1,3 +1,5 @@
+import '../../../../core/l10n/l10n.dart';
+
 enum RestoreStrategy {
   replace,
   merge;
@@ -5,18 +7,18 @@ enum RestoreStrategy {
   String get label {
     switch (this) {
       case RestoreStrategy.replace:
-        return 'Replace';
+        return tr('Replace');
       case RestoreStrategy.merge:
-        return 'Merge';
+        return tr('Merge');
     }
   }
 
   String get description {
     switch (this) {
       case RestoreStrategy.replace:
-        return 'Delete all current data and replace with backup contents.';
+        return tr('Delete all current data and replace with backup contents.');
       case RestoreStrategy.merge:
-        return 'Keep current data and add/update with backup contents.';
+        return tr('Keep current data and add/update with backup contents.');
     }
   }
 }

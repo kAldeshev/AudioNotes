@@ -5,6 +5,7 @@ import '../../../../core/auth/data/services/google_auth_service.dart';
 import '../../../../core/calendar/domain/entities/sync_mode.dart';
 import '../../../../core/calendar/domain/services/calendar_sync_service.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../state/calendar_settings_state.dart';
 
 class CalendarSettingsNotifier extends StateNotifier<CalendarSettingsState> {
@@ -33,7 +34,7 @@ class CalendarSettingsNotifier extends StateNotifier<CalendarSettingsState> {
       if (!granted) {
         state = state.copyWith(
           isRequestingPermission: false,
-          errorMessage: 'Calendar permission denied',
+          errorMessage: tr('Calendar permission denied'),
         );
         return;
       }

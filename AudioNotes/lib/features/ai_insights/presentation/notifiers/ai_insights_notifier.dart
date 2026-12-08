@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../../tasks/domain/entities/project.dart';
 import '../../../tasks/domain/entities/task.dart';
 import '../../data/providers/ai_provider_factory.dart';
@@ -35,7 +36,7 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
   ) async {
     if (!_settings.isEnabled) {
       state = state.copyWith(
-        errorMessage: 'AI Insights is disabled. Enable it in Settings.',
+        errorMessage: tr('AI Insights is disabled. Enable it in Settings.'),
       );
       return;
     }
@@ -113,7 +114,7 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
       await _persistConversation(messages);
     } catch (_) {
       state = state.copyWith(
-        errorMessage: 'Conversation history could not be saved.',
+        errorMessage: tr('Conversation history could not be saved.'),
       );
     }
   }
@@ -171,20 +172,20 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
 
   String _formatError(String raw) {
     if (raw.contains('Invalid API key')) {
-      return 'Invalid API key. Check Settings → AI Insights.';
+      return tr('Invalid API key. Check Settings → AI Insights.');
     }
     if (raw.contains('Rate limit')) {
-      return 'Rate limit reached. Please wait a moment.';
+      return tr('Rate limit reached. Please wait a moment.');
     }
     if (raw.contains('unavailable') || raw.contains('500')) {
-      return 'AI service unavailable. Please try again.';
+      return tr('AI service unavailable. Please try again.');
     }
     if (raw.contains('TimeoutException') || raw.contains('timed out')) {
-      return 'Request timed out. Please try again.';
+      return tr('Request timed out. Please try again.');
     }
     if (raw.contains('No response')) {
-      return 'No response received. Please try again.';
+      return tr('No response received. Please try again.');
     }
-    return 'Something went wrong. Please try again.';
+    return tr('Something went wrong. Please try again.');
   }
 }

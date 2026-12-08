@@ -5,6 +5,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../state/voice_input_state.dart';
 
 class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
@@ -49,7 +50,7 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
     if (!available) {
       state = state.copyWith(
         status: VoiceInputStatus.error,
-        errorMessage: 'Speech recognition is not available on this device.',
+        errorMessage: tr('Speech recognition is not available on this device.'),
       );
       return;
     }
@@ -269,10 +270,10 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
 
   String _friendlyError(String raw) {
     if (raw.contains('network')) {
-      return 'No internet. Offline recognition may be limited.';
+      return tr('No internet. Offline recognition may be limited.');
     }
     if (raw.contains('permission')) return 'Microphone permission denied.';
-    return 'Could not recognize speech. Please try again.';
+    return tr('Could not recognize speech. Please try again.');
   }
 
   @override

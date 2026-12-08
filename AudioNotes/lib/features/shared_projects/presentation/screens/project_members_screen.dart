@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/auth/presentation/providers/auth_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../tasks/domain/entities/project.dart';
 import '../../domain/entities/project_member.dart';
 import '../providers/shared_projects_providers.dart';
@@ -36,7 +37,7 @@ class ProjectMembersScreen extends ConsumerWidget {
     });
 
     return Scaffold(
-      appBar: AppBar(title: Text('Members — ${project.name}')),
+      appBar: AppBar(title: Text(tr('Members — {0}', {'0': project.name}))),
       body: Column(
         children: [
           Expanded(
@@ -67,7 +68,7 @@ class ProjectMembersScreen extends ConsumerWidget {
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text('Stop Sharing'),
+                    : Text(tr('Stop Sharing')),
                 style: FilledButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.error,
                   minimumSize: const Size.fromHeight(48),
@@ -91,18 +92,18 @@ class ProjectMembersScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remove member?'),
-        content: Text(
-            '${member.displayName} (${member.email}) will lose access to this project.'),
+        title: Text(tr('Remove member?')),
+        content: Text(tr('{0} ({1}) will lose access to this project.',
+            {'0': member.displayName, '1': member.email})),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
             style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Remove'),
+            child: Text(tr('Remove')),
           ),
         ],
       ),
@@ -118,18 +119,18 @@ class ProjectMembersScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Stop sharing?'),
-        content: const Text(
-            'All members will lose access. Tasks remain on your device.'),
+        title: Text(tr('Stop sharing?')),
+        content: Text(
+            tr('All members will lose access. Tasks remain on your device.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
             style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Stop Sharing'),
+            child: Text(tr('Stop Sharing')),
           ),
         ],
       ),
@@ -183,7 +184,7 @@ class _MemberTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                'Owner',
+                tr('Owner'),
                 style: TextStyle(
                   fontSize: 11,
                   color: theme.colorScheme.onPrimaryContainer,
@@ -197,7 +198,7 @@ class _MemberTile extends StatelessWidget {
         children: [
           Text(member.email, style: const TextStyle(fontSize: 12)),
           Text(
-            'Joined ${DateFormat('MMM d, y').format(member.joinedAt)}',
+            tr('Joined {0}', {'0': DateFormat.yMMMd().format(member.joinedAt)}),
             style: TextStyle(
               fontSize: 11,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.45),

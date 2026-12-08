@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../../tasks/domain/entities/project.dart';
 import '../../../tasks/presentation/providers/providers.dart';
 import '../../domain/entities/notion_entities.dart';
@@ -20,8 +21,8 @@ class NotionSettingsSection extends ConsumerWidget {
     if (!state.isConnected) {
       return ListTile(
         leading: const Icon(Icons.sync_alt_rounded),
-        title: const Text('Connect Notion'),
-        subtitle: const Text('Two-way sync, one database per project'),
+        title: Text(tr('Connect Notion')),
+        subtitle: Text(tr('Two-way sync, one database per project')),
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: () => showDialog<void>(
           context: context,
@@ -38,18 +39,19 @@ class NotionSettingsSection extends ConsumerWidget {
         if (state.isSyncing) const LinearProgressIndicator(minHeight: 2),
         ListTile(
           leading: const Icon(Icons.sync_alt_rounded),
-          title: const Text('Notion connected'),
+          title: Text(tr('Notion connected')),
           subtitle: Text(
             state.errorMessage ??
                 (lastSync == null
-                    ? 'Choose a database for each project'
-                    : 'Synced at ${DateFormat.Hm().format(lastSync)}'),
+                    ? tr('Choose a database for each project')
+                    : tr('Synced at {0}',
+                        {'0': DateFormat.Hm().format(lastSync)})),
             style: state.errorMessage == null
                 ? null
                 : TextStyle(color: Theme.of(context).colorScheme.error),
           ),
           trailing: IconButton(
-            tooltip: 'Sync now',
+            tooltip: tr('Sync now'),
             icon: const Icon(Icons.refresh_rounded),
             onPressed: state.isSyncing ? null : () => notifier.sync(full: true),
           ),
@@ -58,7 +60,8 @@ class NotionSettingsSection extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.folder_outlined),
             title: Text(project.name),
-            subtitle: Text(state.databases[project.id]?.title ?? 'Not synced'),
+            subtitle:
+                Text(state.databases[project.id]?.title ?? tr('Not synced')),
             trailing: const Icon(Icons.chevron_right_rounded),
             enabled: !state.isSyncing,
             onTap: () => showDialog<void>(
@@ -68,8 +71,8 @@ class NotionSettingsSection extends ConsumerWidget {
           ),
         ListTile(
           leading: const Icon(Icons.link_off_rounded),
-          title: const Text('Disconnect Notion'),
-          subtitle: const Text('Tasks stay in both places'),
+          title: Text(tr('Disconnect Notion')),
+          subtitle: Text(tr('Tasks stay in both places')),
           onTap: notifier.disconnect,
         ),
       ],
@@ -107,7 +110,7 @@ class _DatabaseDialogState extends ConsumerState<_DatabaseDialog> {
     final current = linked[widget.project.id];
 
     return AlertDialog(
-      title: Text('Database for «${widget.project.name}»'),
+      title: Text(tr('Database for «{0}»', {'0': widget.project.name})),
       content: SizedBox(
         width: double.maxFinite,
         child: FutureBuilder<List<NotionDataSource>>(
@@ -117,7 +120,7 @@ class _DatabaseDialogState extends ConsumerState<_DatabaseDialog> {
               final error = snapshot.error;
               return Text(error is NotionException
                   ? error.message
-                  : 'Could not load databases.');
+                  : tr('Could not load databases.'));
             }
             final databases = snapshot.data;
             if (databases == null) {
@@ -130,9 +133,9 @@ class _DatabaseDialogState extends ConsumerState<_DatabaseDialog> {
               shrinkWrap: true,
               children: [
                 if (databases.isEmpty)
-                  const Text(
-                    'No databases found. In Notion open the database → ••• → '
-                    'Connections and add your integration.',
+                  Text(
+                    tr('No databases found. In Notion open the database → ••• → '
+                        'Connections and add your integration.'),
                   ),
                 for (final db in databases)
                   Builder(builder: (_) {
@@ -146,8 +149,10 @@ class _DatabaseDialogState extends ConsumerState<_DatabaseDialog> {
                       title: Text(db.title),
                       subtitle: owner == null
                           ? null
-                          : Text('Used by «${names[owner.key]}». Its synced '
-                              'tasks will move here.'),
+                          : Text(tr(
+                              'Used by «{0}». Its synced '
+                              'tasks will move here.',
+                              {'0': names[owner.key]})),
                       trailing: db == current
                           ? const Icon(Icons.check_rounded)
                           : null,
@@ -156,7 +161,7 @@ class _DatabaseDialogState extends ConsumerState<_DatabaseDialog> {
                   }),
                 if (current != null)
                   ListTile(
-                    title: const Text('Do not sync'),
+                    title: Text(tr('Do not sync')),
                     onTap: () => _select(null),
                   ),
               ],
@@ -167,7 +172,7 @@ class _DatabaseDialogState extends ConsumerState<_DatabaseDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
       ],
     );
@@ -206,8 +211,9 @@ class _ConnectDialogState extends ConsumerState<_ConnectDialog> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error =
-            e is NotionException ? e.message : 'Could not connect to Notion.';
+        _error = e is NotionException
+            ? e.message
+            : tr('Could not connect to Notion.');
       });
     }
   }
@@ -215,7 +221,7 @@ class _ConnectDialogState extends ConsumerState<_ConnectDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Connect Notion'),
+      title: Text(tr('Connect Notion')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -235,9 +241,9 @@ class _ConnectDialogState extends ConsumerState<_ConnectDialog> {
               enableSuggestions: false,
               autocorrect: false,
               enabled: !_loading,
-              decoration: const InputDecoration(
-                labelText: 'Integration secret',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Integration secret'),
+                border: const OutlineInputBorder(),
               ),
             ),
             if (_error != null) ...[
@@ -253,11 +259,11 @@ class _ConnectDialogState extends ConsumerState<_ConnectDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton(
           onPressed: _loading ? null : _connect,
-          child: Text(_loading ? 'Connecting…' : 'Connect'),
+          child: Text(_loading ? tr('Connecting…') : tr('Connect')),
         ),
       ],
     );

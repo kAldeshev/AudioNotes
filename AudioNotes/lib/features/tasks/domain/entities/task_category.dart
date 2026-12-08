@@ -1,3 +1,5 @@
+import '../../../../core/l10n/l10n.dart';
+
 enum TaskCategory {
   shopping,
   work,
@@ -11,16 +13,16 @@ enum TaskCategory {
   other;
 
   String get label => switch (this) {
-        shopping => 'Shopping',
-        work => 'Work',
-        personal => 'Personal',
-        health => 'Health',
-        finance => 'Finance',
-        home => 'Home',
-        family => 'Family',
-        travel => 'Travel',
-        education => 'Education',
-        other => 'Other',
+        shopping => tr('Shopping'),
+        work => tr('Work'),
+        personal => tr('Personal'),
+        health => tr('Health'),
+        finance => tr('Finance'),
+        home => tr('Home'),
+        family => tr('Family'),
+        travel => tr('Travel'),
+        education => tr('Education'),
+        other => tr('Other'),
       };
 
   static TaskCategory fromString(String? s) {

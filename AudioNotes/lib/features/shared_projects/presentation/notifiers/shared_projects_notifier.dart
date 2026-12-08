@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/auth/domain/entities/app_user.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../tasks/data/datasources/task_local_datasource.dart';
 import '../../../tasks/data/models/task_model.dart';
 import '../../../tasks/domain/entities/project.dart';
@@ -88,12 +89,12 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
     final uid = _firebaseUid;
     if (user == null || uid == null) {
       state = state.copyWith(
-        errorMessage: 'You must be signed in to share projects.',
+        errorMessage: tr('You must be signed in to share projects.'),
       );
       return;
     }
     if (project.id == AppConstants.inboxProjectId) {
-      state = state.copyWith(errorMessage: 'The Inbox cannot be shared.');
+      state = state.copyWith(errorMessage: tr('The Inbox cannot be shared.'));
       return;
     }
 
@@ -106,7 +107,7 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
       if (inviteeData == null) {
         state = state.copyWith(
           isLoading: false,
-          errorMessage: "This user hasn't registered with Voice ToDo yet.",
+          errorMessage: tr("This user hasn't registered with Voice ToDo yet."),
         );
         return;
       }
@@ -115,7 +116,7 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
           (m) => m.email.toLowerCase() == inviteeEmail.trim().toLowerCase())) {
         state = state.copyWith(
           isLoading: false,
-          errorMessage: 'This person is already a member of the project.',
+          errorMessage: tr('This person is already a member of the project.'),
         );
         return;
       }
@@ -156,17 +157,18 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
 
       state = state.copyWith(
         isLoading: false,
-        successMessage: 'Invitation sent to ${inviteeEmail.trim()}',
+        successMessage:
+            tr('Invitation sent to {0}', {'0': inviteeEmail.trim()}),
       );
     } on Exception catch (e) {
       final msg = e.toString().contains('Duplicate')
-          ? 'An invitation has already been sent to this address.'
-          : 'Failed to share project. Please try again.';
+          ? tr('An invitation has already been sent to this address.')
+          : tr('Failed to share project. Please try again.');
       state = state.copyWith(isLoading: false, errorMessage: msg);
     } catch (_) {
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Failed to share project. Please try again.',
+        errorMessage: tr('Failed to share project. Please try again.'),
       );
     }
   }
@@ -176,7 +178,7 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
     final uid = _firebaseUid;
     if (user == null || uid == null) {
       state = state.copyWith(
-          errorMessage: 'You must be signed in to accept invitations.');
+          errorMessage: tr('You must be signed in to accept invitations.'));
       return;
     }
 
@@ -230,14 +232,14 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
         pendingInvitations: state.pendingInvitations
             .where((i) => i.id != invitation.id)
             .toList(),
-        successMessage: 'You joined "${invitation.projectName}"',
+        successMessage: tr('You joined "{0}"', {'0': invitation.projectName}),
       );
 
       unawaited(_ref.read(projectsProvider.notifier).loadProjects());
     } catch (_) {
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Failed to accept invitation. Please try again.',
+        errorMessage: tr('Failed to accept invitation. Please try again.'),
       );
     }
   }
@@ -251,7 +253,7 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
             .toList(),
       );
     } catch (_) {
-      state = state.copyWith(errorMessage: 'Failed to decline invitation.');
+      state = state.copyWith(errorMessage: tr('Failed to decline invitation.'));
     }
   }
 
@@ -259,7 +261,8 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
     final uid = _firebaseUid;
     if (uid == null) return;
     if (project.ownerId != uid) {
-      state = state.copyWith(errorMessage: 'Only the owner can stop sharing.');
+      state =
+          state.copyWith(errorMessage: tr('Only the owner can stop sharing.'));
       return;
     }
 
@@ -283,11 +286,11 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
 
       unawaited(_ref.read(projectsProvider.notifier).loadProjects());
 
-      state =
-          state.copyWith(isLoading: false, successMessage: 'Sharing stopped.');
+      state = state.copyWith(
+          isLoading: false, successMessage: tr('Sharing stopped.'));
     } catch (_) {
       state = state.copyWith(
-          isLoading: false, errorMessage: 'Failed to stop sharing.');
+          isLoading: false, errorMessage: tr('Failed to stop sharing.'));
     }
   }
 
@@ -306,7 +309,7 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
       await _projectRepo.updateProject(updated);
       unawaited(_ref.read(projectsProvider.notifier).loadProjects());
     } catch (_) {
-      state = state.copyWith(errorMessage: 'Failed to remove member.');
+      state = state.copyWith(errorMessage: tr('Failed to remove member.'));
     }
   }
 

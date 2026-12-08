@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// One stop of a guided tour: what to highlight and what to say about it.
 class TutorialStep {
@@ -7,7 +8,7 @@ class TutorialStep {
     required this.target,
     required this.title,
     required this.text,
-    this.gesture = 'Tap',
+    this.gesture,
   });
 
   final GlobalKey target;
@@ -15,7 +16,8 @@ class TutorialStep {
   final String text;
 
   /// How to use the highlighted control, e.g. "Tap" or "Press and hold".
-  final String gesture;
+  /// Defaults to "Tap".
+  final String? gesture;
 }
 
 /// Shows [steps] one by one over the current screen. Steps whose target is
@@ -199,7 +201,7 @@ class _StepCard extends StatelessWidget {
                       size: 18, color: theme.colorScheme.primary),
                   const SizedBox(width: 6),
                   Text(
-                    step.gesture,
+                    step.gesture ?? tr('Tap'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -232,14 +234,14 @@ class _StepCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  TextButton(onPressed: onSkip, child: const Text('Skip tour')),
+                  TextButton(onPressed: onSkip, child: Text(tr('Skip tour'))),
                   const Spacer(),
                   if (onBack != null)
-                    TextButton(onPressed: onBack, child: const Text('Back')),
+                    TextButton(onPressed: onBack, child: Text(tr('Back'))),
                   const SizedBox(width: 4),
                   FilledButton(
                     onPressed: onNext,
-                    child: Text(isLast ? 'Got it' : 'Next'),
+                    child: Text(isLast ? tr('Got it') : tr('Next')),
                   ),
                 ],
               ),

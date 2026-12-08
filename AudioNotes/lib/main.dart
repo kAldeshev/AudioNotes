@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -15,6 +16,9 @@ import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Month and weekday names for both interface languages.
+  await initializeDateFormatting('en');
+  await initializeDateFormatting('ru');
 
   // Widget tap: register app group so HomeWidget.widgetClicked fires on launch
   await HomeWidget.setAppGroupId('group.com.audionotes.audio_notes');
@@ -62,12 +66,14 @@ void main() async {
   );
 
   // Listen for widget taps while the app is running (resume from background)
-  HomeWidget.widgetClicked.listen((_) {
-    container.read(widgetLaunchProvider.notifier).state = true;
+  HomeWidget.widgetClicked.listen((uri) {
+    container.read(widgetLaunchProvider.notifier).state =
+        WidgetLaunch.fromUri(uri);
   });
 
   if (launchedFromWidget) {
-    container.read(widgetLaunchProvider.notifier).state = true;
+    container.read(widgetLaunchProvider.notifier).state =
+        WidgetLaunch.fromUri(launchUri);
   }
 
   runApp(

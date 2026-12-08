@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/auth/presentation/providers/auth_providers.dart';
 import '../../../../core/auth/presentation/state/auth_state.dart';
 import '../../../../core/design/motion.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
@@ -74,7 +75,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             ),
         const SizedBox(height: 32),
         Text(
-          'Voice ToDo',
+          tr('Voice ToDo'),
           style: TextStyle(
             fontSize: 36,
             letterSpacing: -0.7,
@@ -92,7 +93,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             ),
         const SizedBox(height: 12),
         Text(
-          'Organise your life with AI.',
+          tr('Organise your life with AI.'),
           style: TextStyle(
             fontSize: 16,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
@@ -123,7 +124,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 )
               : const Icon(Icons.login_rounded, size: 20),
           label: Text(
-            authState.isLoading ? 'Signing in…' : 'Continue with Google',
+            authState.isLoading
+                ? tr('Signing in…')
+                : tr('Continue with Google'),
           ),
           style: FilledButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 16),
@@ -144,7 +147,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
           child: Text(
-            'Continue Offline',
+            tr('Continue Offline'),
             style: TextStyle(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/auth/domain/entities/auth_status.dart';
 import '../../../../core/auth/presentation/providers/auth_providers.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../notion_sync/presentation/providers/notion_providers.dart';
 import '../../../shared_projects/presentation/providers/shared_projects_providers.dart';
 import '../../../shared_projects/presentation/screens/project_members_screen.dart';
@@ -37,11 +38,11 @@ class ProjectSelectorSheet extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(
               children: [
-                Text('Projects', style: theme.textTheme.titleLarge),
+                Text(tr('Projects'), style: theme.textTheme.titleLarge),
                 const Spacer(),
                 TextButton.icon(
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('New'),
+                  label: Text(tr('New')),
                   onPressed: () => _showCreateDialog(context, ref),
                 ),
               ],
@@ -90,24 +91,24 @@ class ProjectSelectorSheet extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('New project'),
+        title: Text(tr('New project')),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Project name…',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            hintText: tr('Project name…'),
+            border: const OutlineInputBorder(),
           ),
           onSubmitted: (_) => Navigator.pop(ctx, true),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Create'),
+            child: Text(tr('Create')),
           ),
         ],
       ),
@@ -126,7 +127,7 @@ class ProjectSelectorSheet extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Rename project'),
+        title: Text(tr('Rename project')),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -136,11 +137,11 @@ class ProjectSelectorSheet extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Rename'),
+            child: Text(tr('Rename')),
           ),
         ],
       ),
@@ -164,20 +165,21 @@ class ProjectSelectorSheet extends ConsumerWidget {
       builder: (ctx) {
         final theme = Theme.of(ctx);
         return AlertDialog(
-          title: const Text('Delete project?'),
+          title: Text(tr('Delete project?')),
           content: Text(
-            'All tasks in «${project.name}» will be moved to Inbox.',
+            tr('All tasks in «{0}» will be moved to Inbox.',
+                {'0': project.name}),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
                   backgroundColor: theme.colorScheme.error),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete'),
+              child: Text(tr('Delete')),
             ),
           ],
         );
@@ -263,7 +265,7 @@ class _ProjectTile extends ConsumerWidget {
       ),
       subtitle: notionDatabase == null
           ? null
-          : Text('Notion: ${notionDatabase.title}'),
+          : Text(tr('Notion: {0}', {'0': notionDatabase.title})),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -273,32 +275,32 @@ class _ProjectTile extends ConsumerWidget {
           if (!isInbox)
             PopupMenuButton<_ProjectAction>(
               icon: const Icon(Icons.more_vert_rounded, size: 18),
-              tooltip: 'Project options',
+              tooltip: tr('Project options'),
               itemBuilder: (ctx) => [
                 if (onRename != null)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: _ProjectAction.rename,
                     child: ListTile(
-                      leading: Icon(Icons.edit_outlined, size: 18),
-                      title: Text('Rename'),
+                      leading: const Icon(Icons.edit_outlined, size: 18),
+                      title: Text(tr('Rename')),
                       dense: true,
                     ),
                   ),
                 if (showShare)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: _ProjectAction.share,
                     child: ListTile(
-                      leading: Icon(Icons.group_add_outlined, size: 18),
-                      title: Text('Share'),
+                      leading: const Icon(Icons.group_add_outlined, size: 18),
+                      title: Text(tr('Share')),
                       dense: true,
                     ),
                   ),
                 if (showMembers)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: _ProjectAction.members,
                     child: ListTile(
-                      leading: Icon(Icons.group_outlined, size: 18),
-                      title: Text('Members'),
+                      leading: const Icon(Icons.group_outlined, size: 18),
+                      title: Text(tr('Members')),
                       dense: true,
                     ),
                   ),
@@ -308,7 +310,7 @@ class _ProjectTile extends ConsumerWidget {
                     child: ListTile(
                       leading: Icon(Icons.link_off_rounded,
                           size: 18, color: theme.colorScheme.error),
-                      title: Text('Stop Sharing',
+                      title: Text(tr('Stop Sharing'),
                           style: TextStyle(color: theme.colorScheme.error)),
                       dense: true,
                     ),
@@ -319,7 +321,7 @@ class _ProjectTile extends ConsumerWidget {
                     child: ListTile(
                       leading: Icon(Icons.delete_outline_rounded,
                           size: 18, color: theme.colorScheme.error),
-                      title: Text('Delete',
+                      title: Text(tr('Delete'),
                           style: TextStyle(color: theme.colorScheme.error)),
                       dense: true,
                     ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/calendar/domain/entities/sync_queue_entry.dart';
 import '../../../../core/calendar/domain/services/calendar_sync_service.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_edit_scope.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
 import '../../../../core/recurrence/domain/services/occurrence_generator.dart';
@@ -16,6 +18,7 @@ import '../../../../core/recurrence/domain/services/rrule_generator.dart';
 import '../../../../core/widget/widget_sync_service.dart';
 import '../../../notion_sync/domain/entities/tracker_info.dart';
 import '../../../shared_projects/domain/repositories/shared_project_repository.dart';
+import '../../domain/entities/persistent_reminders.dart';
 import '../../domain/entities/priority.dart';
 import '../../domain/entities/project.dart';
 import '../../domain/entities/subtask.dart';
@@ -28,6 +31,7 @@ import '../../domain/usecases/add_task_usecase.dart';
 import '../../domain/usecases/delete_task_usecase.dart';
 import '../../domain/usecases/get_tasks_usecase.dart';
 import '../../domain/usecases/update_task_usecase.dart';
+import '../state/persistent_reminders_store.dart';
 import '../state/tasks_state.dart';
 
 class TasksNotifier extends StateNotifier<TasksState> {
@@ -57,6 +61,13 @@ class TasksNotifier extends StateNotifier<TasksState> {
   final TrackerInfo Function(String projectId)? _trackerInfo;
 
   late final WidgetSyncService _widgetSync;
+  StreamSubscription<void>? _doneSub;
+
+  /// Set once the first load is done, so reminder taps find their tasks.
+  bool _loaded = false;
+
+  /// Tasks whose repeats were already stopped after they were done.
+  final _stoppedFollowUps = <String>{};
 
   TasksNotifier({
     required GetTasksUseCase getTasks,
@@ -100,6 +111,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
         _uuid = const Uuid(),
         super(TasksState(
           sort: _loadSort(prefs),
+          manualOrder: _loadManualOrder(prefs),
           priorityFilter: _byNames(TaskPriority.values, prefs, _priorityKey),
           statusFilter: _names(prefs, _statusKey).toSet(),
           dueFilter: _byNames(DueFilter.values, prefs, _dueKey),
@@ -108,7 +120,89 @@ class TasksNotifier extends StateNotifier<TasksState> {
                   AppConstants.inboxProjectId,
         )) {
     _widgetSync = WidgetSyncService(prefs);
-    loadTasks().then((_) => createDueRecurringTasks());
+    _doneSub = _reminderService.doneTapped.listen((_) => _applyDoneTaps());
+    loadTasks().then((_) {
+      _loaded = true;
+      createDueRecurringTasks();
+      _applyDoneTaps();
+    });
+  }
+
+  @override
+  void dispose() {
+    _doneSub?.cancel();
+    super.dispose();
+  }
+
+  PersistentReminders get _persistent => PersistentRemindersStore.read(_prefs);
+
+  /// The reminder of [task] and, for a high-priority one, its repeats.
+  Future<void> _scheduleReminder(Task task) async {
+    await _reminderService.schedule(task.id, task.title, task.reminderAt!);
+    await _scheduleFollowUps(task);
+  }
+
+  Future<void> _scheduleFollowUps(Task task) async {
+    final settings = _persistent;
+    if (!settings.appliesTo(task)) {
+      await _reminderService.cancelFollowUps(task.id);
+      return;
+    }
+    _stoppedFollowUps.remove(task.id);
+    await _reminderService.scheduleFollowUps(
+      task.id,
+      task.title,
+      settings.followUps(task.reminderAt!, DateTime.now()),
+    );
+  }
+
+  /// Applies new repeat settings, changed from [old], to reminders whose
+  /// repeats are still ahead.
+  Future<void> rescheduleFollowUps(PersistentReminders old) async {
+    final settings = _persistent;
+    final now = DateTime.now();
+    for (final task in state.tasks) {
+      final at = task.reminderAt;
+      if (at == null ||
+          task.isRecurring ||
+          task.priority != TaskPriority.high ||
+          !(old.pendingAfter(at, now) || settings.pendingAfter(at, now))) {
+        continue;
+      }
+      try {
+        await _scheduleFollowUps(task);
+      } catch (_) {}
+    }
+  }
+
+  /// Marks tasks done whose reminder "Done" button was tapped.
+  Future<void> _applyDoneTaps() async {
+    if (!_loaded || !mounted) return;
+    for (final id in _reminderService.takeDone()) {
+      final task = state.tasks.where((t) => t.id == id).firstOrNull;
+      if (task != null && !task.isCompleted) {
+        await toggleTask(task);
+      } else {
+        unawaited(_reminderService.cancelFollowUps(id).catchError((_) {}));
+      }
+    }
+  }
+
+  /// Stops repeats of tasks finished elsewhere, e.g. in Notion.
+  void _stopFollowUpsOfDoneTasks() {
+    final settings = _persistent;
+    final now = DateTime.now();
+    for (final task in state.tasks) {
+      final at = task.reminderAt;
+      if (!task.isCompleted ||
+          at == null ||
+          task.priority != TaskPriority.high ||
+          !settings.pendingAfter(at, now) ||
+          !_stoppedFollowUps.add(task.id)) {
+        continue;
+      }
+      unawaited(_reminderService.cancelFollowUps(task.id).catchError((_) {}));
+    }
   }
 
   Future<void> loadTasks() async {
@@ -116,10 +210,11 @@ class TasksNotifier extends StateNotifier<TasksState> {
     try {
       final tasks = await _getTasks();
       state = state.copyWith(tasks: tasks, isLoading: false);
+      _stopFollowUpsOfDoneTasks();
     } catch (_) {
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Failed to load tasks. Please restart the app.',
+        errorMessage: tr('Failed to load tasks. Please restart the app.'),
       );
     }
   }
@@ -155,7 +250,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     } catch (_) {
       if (mounted) {
         state = state.copyWith(
-          errorMessage: 'Could not create recurring tasks.',
+          errorMessage: tr('Could not create recurring tasks.'),
         );
       }
     }
@@ -192,8 +287,9 @@ class TasksNotifier extends StateNotifier<TasksState> {
     } catch (_) {
       understanding = TaskUnderstanding(title: trimmed);
       state = state.copyWith(
-        errorMessage: 'AI analysis failed. The task was saved as plain text; '
-            'check the AI key and internet connection.',
+        errorMessage:
+            tr('AI analysis failed. The task was saved as plain text; '
+                'check the AI key and internet connection.'),
       );
     }
 
@@ -387,7 +483,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     } catch (_) {
       state = state.copyWith(
         tasks: state.tasks.where((t) => t.id != task.id).toList(),
-        errorMessage: 'Failed to save task.',
+        errorMessage: tr('Failed to save task.'),
         isAddingTask: false,
       );
       return;
@@ -397,11 +493,11 @@ class TasksNotifier extends StateNotifier<TasksState> {
       _scheduleRecurringNotifications(task);
     } else if (task.reminderAt != null) {
       try {
-        await _reminderService.schedule(task.id, task.title, task.reminderAt!);
+        await _scheduleReminder(task);
       } catch (_) {
         state = state.copyWith(
-          errorMessage: 'Task saved, but reminder failed. '
-              'Grant "Alarms & Reminders" in Settings → Apps → AudioNotes.',
+          errorMessage: tr('Task saved, but reminder failed. '
+              'Grant "Alarms & Reminders" in Settings → Apps → AudioNotes.'),
         );
       }
     }
@@ -447,8 +543,12 @@ class TasksNotifier extends StateNotifier<TasksState> {
     } catch (_) {
       state = state.copyWith(
         tasks: state.tasks.map((t) => t.id == task.id ? task : t).toList(),
-        errorMessage: 'Failed to update task.',
+        errorMessage: tr('Failed to update task.'),
       );
+      return;
+    }
+    if (updated.reminderAt != null && !updated.isRecurring) {
+      unawaited(_scheduleFollowUps(updated).catchError((_) {}));
     }
   }
 
@@ -477,8 +577,13 @@ class TasksNotifier extends StateNotifier<TasksState> {
           tasks: state.tasks.map((t) => t.id == id ? updated : t).toList(),
         );
         _syncTaskToFirestore(updated);
+        if (done != task.isCompleted &&
+            updated.reminderAt != null &&
+            !updated.isRecurring) {
+          unawaited(_scheduleFollowUps(updated).catchError((_) {}));
+        }
       } catch (_) {
-        state = state.copyWith(errorMessage: 'Failed to update task.');
+        state = state.copyWith(errorMessage: tr('Failed to update task.'));
       }
     }
     _pushWidgetCount();
@@ -530,7 +635,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     } catch (_) {
       state = state.copyWith(
         tasks: previousTasks,
-        errorMessage: 'Failed to delete task.',
+        errorMessage: tr('Failed to delete task.'),
       );
       return;
     }
@@ -574,7 +679,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
       _syncTaskToFirestore(updated);
     } catch (_) {
       state = prev;
-      state = state.copyWith(errorMessage: 'Could not save changes.');
+      state = state.copyWith(errorMessage: tr('Could not save changes.'));
       return;
     }
 
@@ -586,16 +691,13 @@ class TasksNotifier extends StateNotifier<TasksState> {
         }
       } else {
         await _reminderService.cancel(updated.id);
-        if (updated.reminderAt != null) {
-          await _reminderService.schedule(
-              updated.id, updated.title, updated.reminderAt!);
-        }
+        if (updated.reminderAt != null) await _scheduleReminder(updated);
       }
     } catch (e) {
       if (updated.reminderAt != null) {
         state = state.copyWith(
-          errorMessage: 'Saved, but reminder failed. '
-              'Grant "Alarms & Reminders" in Settings → Apps → AudioNotes.',
+          errorMessage: tr('Saved, but reminder failed. '
+              'Grant "Alarms & Reminders" in Settings → Apps → AudioNotes.'),
         );
       }
     }
@@ -676,7 +778,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
       await _addTask(storedOccurrence);
       await _updateTask(updatedMaster);
     } catch (_) {
-      state = state.copyWith(errorMessage: 'Could not save occurrence.');
+      state = state.copyWith(errorMessage: tr('Could not save occurrence.'));
     }
   }
 
@@ -702,7 +804,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
       _syncTaskToFirestore(updated);
     } catch (_) {
       state = prev;
-      state = state.copyWith(errorMessage: 'Could not update subtask.');
+      state = state.copyWith(errorMessage: tr('Could not update subtask.'));
     }
   }
 
@@ -718,6 +820,34 @@ class TasksNotifier extends StateNotifier<TasksState> {
   void setSort(TaskSort sort) {
     _prefs.setString('task_sort', sort.name);
     state = state.copyWith(sort: sort);
+  }
+
+  static const _manualOrderKey = 'task_manual_order';
+
+  /// Moves a task among [visible], the ids on screen; tasks hidden by a
+  /// filter or search keep their places.
+  void reorder(List<String> visible, int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= visible.length) return;
+    final moved = [...visible];
+    final id = moved.removeAt(oldIndex);
+    moved.insert(newIndex.clamp(0, moved.length), id);
+    final order = placeInOrder(state.manualOrderOfProject, moved);
+    final all = {...state.manualOrder, state.currentProjectId: order};
+    state = state.copyWith(manualOrder: all, sort: TaskSort.manual);
+    _prefs.setString(_manualOrderKey, jsonEncode(all));
+    _prefs.setString('task_sort', TaskSort.manual.name);
+  }
+
+  static Map<String, List<String>> _loadManualOrder(SharedPreferences prefs) {
+    try {
+      final raw = jsonDecode(prefs.getString(_manualOrderKey) ?? '{}');
+      return {
+        for (final e in (raw as Map<String, dynamic>).entries)
+          e.key: (e.value as List<dynamic>).whereType<String>().toList(),
+      };
+    } catch (_) {
+      return const {};
+    }
   }
 
   static const _priorityKey = 'filter_priority';

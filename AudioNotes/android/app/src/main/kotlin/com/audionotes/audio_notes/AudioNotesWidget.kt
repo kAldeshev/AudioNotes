@@ -29,9 +29,32 @@ class AudioNotesMediumWidget : AppWidgetProvider() {
         for (id in appWidgetIds) {
             val views = buildViews(context, R.layout.widget_medium)
             val count = readTodayCount(context)
-            val label = if (count == 1) "1 task today" else "$count tasks today"
+            val label = context.resources
+                .getQuantityString(R.plurals.widget_tasks_today, count, count)
             views.setTextViewText(R.id.widget_task_count, label)
             views.setOnClickPendingIntent(R.id.widget_medium_root, buildPendingIntent(context))
+            appWidgetManager.updateAppWidget(id, views)
+        }
+    }
+}
+
+/// Two buttons that open the app straight on voice or one-line input.
+class AudioNotesQuickWidget : AppWidgetProvider() {
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        for (id in appWidgetIds) {
+            val views = buildViews(context, R.layout.widget_quick)
+            views.setOnClickPendingIntent(
+                R.id.widget_quick_voice,
+                buildPendingIntent(context, "voice")
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_quick_line,
+                buildPendingIntent(context, "line")
+            )
             appWidgetManager.updateAppWidget(id, views)
         }
     }
@@ -60,9 +83,11 @@ private fun readTodayCount(context: Context): Int {
     return prefs.getInt("flutter.widget_today_count", 0)
 }
 
-private fun buildPendingIntent(context: Context): PendingIntent =
+// The mode tells the app which input to open; the URIs differ, so each
+// button gets its own PendingIntent.
+private fun buildPendingIntent(context: Context, mode: String = "voice"): PendingIntent =
     HomeWidgetLaunchIntent.getActivity(
         context,
         MainActivity::class.java,
-        Uri.parse("audionotes://add-task?source=widget")
+        Uri.parse("audionotes://add-task?source=widget&mode=$mode")
     )

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../domain/entities/backup_entry.dart';
 
 class BackupListTile extends StatelessWidget {
@@ -18,7 +19,7 @@ class BackupListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final fmt = DateFormat('MMM d, y — HH:mm');
+    final fmt = DateFormat.yMMMd().add_Hm();
     final sizeStr = _formatBytes(backup.sizeBytes);
     final displayName = backup.fileName.length > 40
         ? '${backup.fileName.substring(0, 37)}…'
@@ -41,12 +42,12 @@ class BackupListTile extends StatelessWidget {
         children: [
           IconButton(
             icon: const Icon(Icons.restore_outlined),
-            tooltip: 'Restore',
+            tooltip: tr('Restore'),
             onPressed: onRestore,
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete',
+            tooltip: tr('Delete'),
             color: theme.colorScheme.error,
             onPressed: () => _confirmDelete(context),
           ),
@@ -59,21 +60,22 @@ class BackupListTile extends StatelessWidget {
     showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete backup?'),
+        title: Text(tr('Delete backup?')),
         content: Text(
-          'This will permanently delete "${backup.fileName}" from Google Drive.',
+          tr('This will permanently delete "{0}" from Google Drive.',
+              {'0': backup.fileName}),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx, true);
               onDelete();
             },
-            child: const Text('Delete'),
+            child: Text(tr('Delete')),
           ),
         ],
       ),

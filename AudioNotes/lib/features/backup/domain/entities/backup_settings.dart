@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../../../core/l10n/l10n.dart';
 
 enum BackupFrequency {
   manual,
@@ -9,13 +10,13 @@ enum BackupFrequency {
   String get label {
     switch (this) {
       case BackupFrequency.manual:
-        return 'Manual';
+        return tr('Manual');
       case BackupFrequency.daily:
-        return 'Daily';
+        return tr('Daily');
       case BackupFrequency.weekly:
-        return 'Weekly';
+        return tr('Weekly');
       case BackupFrequency.monthly:
-        return 'Monthly';
+        return tr('Monthly');
     }
   }
 

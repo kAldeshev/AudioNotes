@@ -1,3 +1,5 @@
+import '../../../../core/l10n/l10n.dart';
+
 enum RecurrenceFrequency {
   daily,
   weekly,
@@ -7,9 +9,9 @@ enum RecurrenceFrequency {
   String get rruleValue => name.toUpperCase();
 
   String get label => switch (this) {
-        daily => 'Daily',
-        weekly => 'Weekly',
-        monthly => 'Monthly',
-        yearly => 'Yearly',
+        daily => tr('Daily'),
+        weekly => tr('Weekly'),
+        monthly => tr('Monthly'),
+        yearly => tr('Yearly'),
       };
 }

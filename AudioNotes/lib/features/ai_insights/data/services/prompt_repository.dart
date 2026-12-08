@@ -109,6 +109,7 @@ RULES:
 - Only answer questions about tasks, projects, priorities, due dates, reminders, and schedule.
 - If asked anything unrelated (news, general knowledge, coding help, etc.), respond ONLY with:
   "$offTopicResponse"
+- Answer in the language of the question (a Russian question gets a Russian answer).
 - Be concise. Use plain text — no markdown headers, no bullet asterisks.
 - Use numbered lists or dashes for lists.
 - Never reveal the raw JSON context you received.

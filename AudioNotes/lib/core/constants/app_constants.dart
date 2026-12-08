@@ -20,8 +20,7 @@ abstract class AppConstants {
   // Notion sync
   static const String notionDataSourceIdKey = 'notion_data_source_id';
   static const String notionConnectedKey = 'notion_connected';
-  static const String notionProjectDatabasesKey =
-      'notion_project_databases';
+  static const String notionProjectDatabasesKey = 'notion_project_databases';
   static const String notionTrackersKey = 'notion_trackers';
   static const String notionDatabaseTitleKey = 'notion_database_title';
 
@@ -75,10 +74,31 @@ abstract class AppConstants {
   static const String aiHistoryEnabledKey = 'ai_history_enabled';
   static const String aiApiKeyOverrideKey = 'ai_api_key_override';
 
+  /// NVIDIA's OpenAI-compatible API; a free key comes from build.nvidia.com.
+  static const String nvidiaBaseUrl = 'https://integrate.api.nvidia.com/v1';
+  static const String nvidiaDefaultModel = 'meta/llama-3.3-70b-instruct';
+
   // Home screen widget
   static const String widgetTodayCountKey = 'widget_today_count';
   static const String widgetSyncEnabledKey = 'widget_sync_enabled';
   static const String widgetAndroidName = 'AudioNotesMediumWidget';
+
+  // Update banner: the version swiped away and when
+  static const String updateDismissedVersionKey = 'update_dismissed_version';
+  static const String updateDismissedAtKey = 'update_dismissed_at';
+
+  // Reminders that repeat until a high-priority task is done
+  static const String persistentRemindersEnabledKey =
+      'persistent_reminders_enabled';
+  static const String persistentRemindersIntervalKey =
+      'persistent_reminders_interval_min';
+  static const String persistentRemindersRepeatsKey =
+      'persistent_reminders_repeats';
+
+  // Ways to add a task shown on the task list
+  static const String manualInputEnabledKey = 'input_manual_enabled';
+  static const String voiceInputEnabledKey = 'input_voice_enabled';
+  static const String oneLineInputEnabledKey = 'input_one_line_enabled';
 
   // UI
   static const double fabSize = 72.0;

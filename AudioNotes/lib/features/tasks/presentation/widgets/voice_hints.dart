@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../notion_sync/presentation/providers/notion_providers.dart';
 import '../providers/providers.dart';
 
 /// Words to say so that the AI fills in the fields of a voice task. Names of
 /// priorities, statuses and projects are the user's own.
 class VoiceHints extends ConsumerStatefulWidget {
-  const VoiceHints({super.key});
+  const VoiceHints({super.key, this.title});
+
+  /// Defaults to "What to say".
+  final String? title;
 
   @override
   ConsumerState<VoiceHints> createState() => _VoiceHintsState();
@@ -51,36 +55,36 @@ class _VoiceHintsState extends ConsumerState<VoiceHints> {
     final hints = <(IconData, String, String)>[
       (
         Icons.event_outlined,
-        'Due date',
+        tr('Due date'),
         quoted(['до пятницы', 'срок 15 декабря'])
       ),
-      (Icons.alarm_rounded, 'Reminder', quoted(['напомни завтра в 9:00'])),
+      (Icons.alarm_rounded, tr('Reminder'), quoted(['напомни завтра в 9:00'])),
       (
         Icons.flag_outlined,
-        'Priority',
+        tr('Priority'),
         priorityNames.isEmpty
             ? quoted(['срочно', 'важно', 'не срочно'])
             : quoted(priorityNames.map((n) => 'приоритет $n')),
       ),
       (
         Icons.radio_button_checked_rounded,
-        'Status',
+        tr('Status'),
         quoted(info.choices.take(3).map((s) => 'статус ${s.name}')),
       ),
-      (Icons.folder_outlined, 'Project', quoted(['в проект $project'])),
+      (Icons.folder_outlined, tr('Project'), quoted(['в проект $project'])),
       (
         Icons.category_outlined,
-        'Category',
+        tr('Category'),
         quoted(['категория покупки', 'категория здоровье']),
       ),
       (
         Icons.repeat_rounded,
-        'Repeat',
+        tr('Repeat'),
         quoted(['каждый понедельник в 9', 'каждые 2 недели']),
       ),
       (
         Icons.checklist_rounded,
-        'Subtasks',
+        tr('Subtasks'),
         quoted(['подзадачи: молоко, хлеб, яйца']),
       ),
     ];
@@ -108,10 +112,10 @@ class _VoiceHintsState extends ConsumerState<VoiceHints> {
                     Icon(Icons.lightbulb_outline_rounded,
                         size: 18, color: theme.colorScheme.primary),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'What to say',
-                        style: TextStyle(
+                        widget.title ?? tr('What to say'),
+                        style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -180,9 +184,9 @@ class _VoiceHintsState extends ConsumerState<VoiceHints> {
                     if (!hasAiKey) ...[
                       const SizedBox(height: 8),
                       Text(
-                        'These words work once an AI key is added in '
-                        'Settings → AI Insights. Without it, the task keeps '
-                        'only the text.',
+                        tr('These words work once an AI key is added in '
+                            'Settings → AI Insights. Without it, the task keeps '
+                            'only the text.'),
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.35,

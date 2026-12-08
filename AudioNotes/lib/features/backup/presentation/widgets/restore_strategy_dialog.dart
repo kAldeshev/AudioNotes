@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../domain/entities/backup_entry.dart';
 import '../../domain/entities/restore_strategy.dart';
 
@@ -26,7 +27,7 @@ class _RestoreStrategyDialogState extends State<RestoreStrategyDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Restore backup'),
+      title: Text(tr('Restore backup')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -56,7 +57,7 @@ class _RestoreStrategyDialogState extends State<RestoreStrategyDialog> {
                 controller: _passwordController,
                 obscureText: _obscurePassword,
                 decoration: InputDecoration(
-                  labelText: 'Backup password',
+                  labelText: tr('Backup password'),
                   border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     icon: Icon(
@@ -76,7 +77,7 @@ class _RestoreStrategyDialogState extends State<RestoreStrategyDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton(
           onPressed: () {
@@ -88,7 +89,7 @@ class _RestoreStrategyDialogState extends State<RestoreStrategyDialog> {
               (strategy: _strategy, password: password),
             );
           },
-          child: const Text('Restore'),
+          child: Text(tr('Restore')),
         ),
       ],
     );

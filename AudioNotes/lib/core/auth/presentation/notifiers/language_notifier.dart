@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 
 enum AppLanguage {
   system,
@@ -9,9 +10,17 @@ enum AppLanguage {
   russian;
 
   String get displayName => switch (this) {
-        AppLanguage.system => 'System',
+        AppLanguage.system => tr('System'),
+        // Each language in its own name, so it can be found in any language.
         AppLanguage.english => 'English',
-        AppLanguage.russian => 'Russian',
+        AppLanguage.russian => 'Русский',
+      };
+
+  /// The interface language; "System" follows the phone.
+  AppLocale resolve(String deviceLanguageCode) => switch (this) {
+        AppLanguage.system => AppLocale.fromCode(deviceLanguageCode),
+        AppLanguage.english => AppLocale.en,
+        AppLanguage.russian => AppLocale.ru,
       };
 }
 

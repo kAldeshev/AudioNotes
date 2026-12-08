@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/design/motion.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../providers/providers.dart';
 import '../state/voice_input_state.dart';
 import 'voice_hints.dart';
@@ -129,27 +130,27 @@ class _StatusHeader extends StatelessWidget {
     final (icon, label, color) = switch (status) {
       VoiceInputStatus.initializing => (
           Icons.hourglass_top_rounded,
-          'Initializing…',
+          tr('Initializing…'),
           theme.colorScheme.secondary,
         ),
       VoiceInputStatus.listening => (
           Icons.mic_rounded,
-          'Listening…',
+          tr('Listening…'),
           theme.colorScheme.primary,
         ),
       VoiceInputStatus.done => (
           Icons.check_circle_rounded,
-          'Done',
+          tr('Done'),
           theme.colorScheme.tertiary,
         ),
       VoiceInputStatus.error => (
           Icons.error_outline_rounded,
-          'Error',
+          tr('Error'),
           theme.colorScheme.error,
         ),
       VoiceInputStatus.idle => (
           Icons.mic_none_rounded,
-          'Tap mic to start',
+          tr('Tap mic to start'),
           theme.colorScheme.outline,
         ),
     };
@@ -198,7 +199,7 @@ class _StatusHeader extends StatelessWidget {
         if (status == VoiceInputStatus.listening) ...[
           const SizedBox(height: 8),
           Text(
-            'Short pauses resume automatically. Recording stops after one minute.',
+            tr('Short pauses resume automatically. Recording stops after one minute.'),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,
@@ -233,7 +234,7 @@ class _TranscriptBox extends StatelessWidget {
       child: text.isEmpty
           ? Center(
               child: Text(
-                'Your words will appear here…',
+                tr('Your words will appear here…'),
                 style: TextStyle(
                   fontSize: 14,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
@@ -279,7 +280,7 @@ class _ActionRow extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: onCancel,
             icon: const Icon(Icons.close_rounded),
-            label: const Text('Cancel'),
+            label: Text(tr('Cancel')),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
@@ -293,7 +294,7 @@ class _ActionRow extends StatelessWidget {
               ? FilledButton.icon(
                   onPressed: onStop,
                   icon: const Icon(Icons.stop_rounded),
-                  label: const Text('Stop'),
+                  label: Text(tr('Stop')),
                   style: FilledButton.styleFrom(
                     backgroundColor: theme.colorScheme.error,
                     padding: const EdgeInsets.symmetric(vertical: 14),
@@ -302,7 +303,7 @@ class _ActionRow extends StatelessWidget {
               : FilledButton.icon(
                   onPressed: voiceState.hasText ? onConfirm : null,
                   icon: const Icon(Icons.add_task_rounded),
-                  label: const Text('Add Task'),
+                  label: Text(tr('Add Task')),
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),

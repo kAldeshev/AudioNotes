@@ -5,4 +5,5 @@
     <color name="widget_text_color">#E6E0E9</color>
     <color name="widget_text_secondary">#CAC4D0</color>
     <color name="widget_mic_color">#D0BCFF</color>
+    <color name="widget_button_color">#2A2540</color>
 </resources>

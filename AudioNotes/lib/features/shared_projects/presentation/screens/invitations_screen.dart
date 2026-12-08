@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../domain/entities/project_invitation.dart';
 import '../providers/shared_projects_providers.dart';
 import '../state/shared_projects_state.dart';
@@ -25,7 +26,7 @@ class InvitationsScreen extends ConsumerWidget {
     });
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Invitations')),
+      appBar: AppBar(title: Text(tr('Invitations'))),
       body: state.pendingInvitations.isEmpty
           ? Center(
               child: Column(
@@ -41,7 +42,7 @@ class InvitationsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'No pending invitations',
+                    tr('No pending invitations'),
                     style: TextStyle(
                       color: Theme.of(context)
                           .colorScheme
@@ -83,7 +84,7 @@ class _InvitationCard extends ConsumerWidget {
     final color = invitation.projectColor != 0
         ? Color(invitation.projectColor)
         : theme.colorScheme.primary;
-    final dateStr = DateFormat('MMM d').format(invitation.createdAt);
+    final dateStr = DateFormat.MMMd().format(invitation.createdAt);
 
     return Card(
       child: Padding(
@@ -108,14 +109,17 @@ class _InvitationCard extends ConsumerWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'From ${invitation.ownerDisplayName} (${invitation.ownerEmail})',
+              tr('From {0} ({1})', {
+                '0': invitation.ownerDisplayName,
+                '1': invitation.ownerEmail
+              }),
               style: TextStyle(
                 fontSize: 13,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
               ),
             ),
             Text(
-              'Sent $dateStr',
+              tr('Sent {0}', {'0': dateStr}),
               style: TextStyle(
                 fontSize: 12,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
@@ -131,7 +135,7 @@ class _InvitationCard extends ConsumerWidget {
                         : () => ref
                             .read(sharedProjectsProvider.notifier)
                             .declineInvitation(invitation),
-                    child: const Text('Decline'),
+                    child: Text(tr('Decline')),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -142,7 +146,7 @@ class _InvitationCard extends ConsumerWidget {
                         : () => ref
                             .read(sharedProjectsProvider.notifier)
                             .acceptInvitation(invitation),
-                    child: const Text('Accept'),
+                    child: Text(tr('Accept')),
                   ),
                 ),
               ],

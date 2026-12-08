@@ -24,6 +24,16 @@ class AIProviderFactory {
         if (key.isEmpty) return const MockProvider();
         return AnthropicProvider(apiKey: key, model: settings.model);
 
+      case AIProviderType.nvidia:
+        // No built-in key: NVIDIA needs the user's own free key.
+        if (override == null || override.isEmpty) return const MockProvider();
+        return OpenAIProvider(
+          apiKey: override,
+          model: settings.model,
+          baseUrl: AppConstants.nvidiaBaseUrl,
+          name: 'NVIDIA',
+        );
+
       case AIProviderType.mock:
         return const MockProvider();
     }

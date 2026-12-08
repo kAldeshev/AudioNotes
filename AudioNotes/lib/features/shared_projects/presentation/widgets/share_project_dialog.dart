@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../../tasks/domain/entities/project.dart';
 import '../providers/shared_projects_providers.dart';
 import '../state/shared_projects_state.dart';
@@ -46,14 +47,14 @@ class _ShareProjectDialogState extends ConsumerState<ShareProjectDialog> {
     });
 
     return AlertDialog(
-      title: Text('Share "${widget.project.name}"'),
+      title: Text(tr('Share "{0}"', {'0': widget.project.name})),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Enter the email address of a Voice ToDo user.',
-            style: TextStyle(fontSize: 13),
+          Text(
+            tr('Enter the email address of a Voice ToDo user.'),
+            style: const TextStyle(fontSize: 13),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -77,7 +78,7 @@ class _ShareProjectDialogState extends ConsumerState<ShareProjectDialog> {
         TextButton(
           onPressed:
               shared.isLoading ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton(
           onPressed: shared.isLoading ? null : _submit,
@@ -87,7 +88,7 @@ class _ShareProjectDialogState extends ConsumerState<ShareProjectDialog> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Send invite'),
+              : Text(tr('Send invite')),
         ),
       ],
     );
@@ -96,11 +97,11 @@ class _ShareProjectDialogState extends ConsumerState<ShareProjectDialog> {
   void _submit() {
     final email = _controller.text.trim();
     if (email.isEmpty) {
-      setState(() => _localError = 'Please enter an email address.');
+      setState(() => _localError = tr('Please enter an email address.'));
       return;
     }
     if (!email.contains('@')) {
-      setState(() => _localError = 'Please enter a valid email address.');
+      setState(() => _localError = tr('Please enter a valid email address.'));
       return;
     }
     ref

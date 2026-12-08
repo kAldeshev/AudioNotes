@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/auth/data/services/google_auth_service.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../domain/entities/backup_settings.dart';
 import '../../domain/entities/export_format.dart';
 import '../../domain/entities/import_preview.dart';
@@ -44,7 +45,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
     } catch (e) {
       state = state.copyWith(
         isLoadingBackups: false,
-        errorMessage: 'Failed to load backups: ${e.toString()}',
+        errorMessage: tr('Failed to load backups: {0}', {'0': e.toString()}),
       );
     }
   }
@@ -71,13 +72,13 @@ class BackupNotifier extends StateNotifier<BackupState> {
       state = state.copyWith(
         isCreatingBackup: false,
         settings: state.settings.copyWith(lastBackupAt: now),
-        successMessage: 'Backup created: $filename',
+        successMessage: tr('Backup created: {0}', {'0': filename}),
       );
       unawaited(loadBackups());
     } catch (e) {
       state = state.copyWith(
         isCreatingBackup: false,
-        errorMessage: 'Backup failed: ${e.toString()}',
+        errorMessage: tr('Backup failed: {0}', {'0': e.toString()}),
       );
     }
   }
@@ -90,7 +91,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
       unawaited(loadBackups());
     } catch (e) {
       state = state.copyWith(
-        errorMessage: 'Delete failed: ${e.toString()}',
+        errorMessage: tr('Delete failed: {0}', {'0': e.toString()}),
       );
     }
   }
@@ -115,12 +116,13 @@ class BackupNotifier extends StateNotifier<BackupState> {
       );
       state = state.copyWith(
         isRestoring: false,
-        successMessage: 'Restore complete. Reload the app to see all changes.',
+        successMessage:
+            tr('Restore complete. Reload the app to see all changes.'),
       );
     } catch (e) {
       state = state.copyWith(
         isRestoring: false,
-        errorMessage: 'Restore failed: ${e.toString()}',
+        errorMessage: tr('Restore failed: {0}', {'0': e.toString()}),
       );
     }
   }
@@ -152,12 +154,12 @@ class BackupNotifier extends StateNotifier<BackupState> {
       );
       state = state.copyWith(
         isImporting: false,
-        successMessage: 'Import complete.',
+        successMessage: tr('Import complete.'),
       );
     } catch (e) {
       state = state.copyWith(
         isImporting: false,
-        errorMessage: 'Import failed: ${e.toString()}',
+        errorMessage: tr('Import failed: {0}', {'0': e.toString()}),
       );
     }
   }
@@ -174,12 +176,12 @@ class BackupNotifier extends StateNotifier<BackupState> {
       await _repository.exportData(format);
       state = state.copyWith(
         isExporting: false,
-        successMessage: '${format.label} export ready.',
+        successMessage: tr('{0} export ready.', {'0': format.label}),
       );
     } catch (e) {
       state = state.copyWith(
         isExporting: false,
-        errorMessage: 'Export failed: ${e.toString()}',
+        errorMessage: tr('Export failed: {0}', {'0': e.toString()}),
       );
     }
   }
@@ -191,8 +193,8 @@ class BackupNotifier extends StateNotifier<BackupState> {
       final granted = await _authService.requestDriveScope();
       if (!granted) {
         state = state.copyWith(
-          errorMessage:
-              'Drive access denied. Enable it in your Google account settings.',
+          errorMessage: tr(
+              'Drive access denied. Enable it in your Google account settings.'),
         );
         return;
       }
@@ -203,7 +205,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
       unawaited(loadBackups());
     } catch (e) {
       state = state.copyWith(
-        errorMessage: 'Drive setup failed: ${e.toString()}',
+        errorMessage: tr('Drive setup failed: {0}', {'0': e.toString()}),
       );
     }
   }

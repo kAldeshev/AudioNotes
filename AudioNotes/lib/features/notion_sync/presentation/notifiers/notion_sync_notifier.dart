@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../domain/entities/notion_entities.dart';
 import '../../domain/entities/tracker_info.dart';
 import '../../domain/services/notion_sync_service.dart';
@@ -77,7 +78,7 @@ class NotionSyncNotifier extends StateNotifier<NotionSyncState> {
           AppConstants.inboxProjectId: NotionDataSource(
             id: legacyId,
             title: prefs.getString(AppConstants.notionDatabaseTitleKey) ??
-                'Notion',
+                tr('Notion'),
           ),
       },
     );
@@ -208,7 +209,7 @@ class NotionSyncNotifier extends StateNotifier<NotionSyncState> {
       error = e.message;
       reload = true; // the run may have stopped halfway
     } catch (_) {
-      error = 'Notion sync failed.';
+      error = tr('Notion sync failed.');
       reload = true;
     }
 

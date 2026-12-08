@@ -6,10 +6,19 @@ import '../../domain/entities/ai_message.dart';
 import '../../domain/services/ai_provider.dart';
 
 class OpenAIProvider implements AIProvider {
-  const OpenAIProvider({required this.apiKey, required this.model});
+  const OpenAIProvider({
+    required this.apiKey,
+    required this.model,
+    this.baseUrl = 'https://api.openai.com/v1',
+    this.name = 'OpenAI',
+  });
 
   final String apiKey;
   final String model;
+
+  /// Any OpenAI-compatible API, such as NVIDIA's.
+  final String baseUrl;
+  final String name;
 
   @override
   Future<String> query({
@@ -28,7 +37,7 @@ class OpenAIProvider implements AIProvider {
 
     final response = await http
         .post(
-          Uri.parse('https://api.openai.com/v1/chat/completions'),
+          Uri.parse('$baseUrl/chat/completions'),
           headers: {
             'Authorization': 'Bearer $apiKey',
             'Content-Type': 'application/json',
@@ -51,7 +60,7 @@ class OpenAIProvider implements AIProvider {
       throw Exception('AI service unavailable. Please try again.');
     }
     if (response.statusCode != 200) {
-      throw Exception('OpenAI ${response.statusCode}: ${response.body}');
+      throw Exception('$name ${response.statusCode}: ${response.body}');
     }
 
     final body = jsonDecode(response.body) as Map<String, dynamic>;

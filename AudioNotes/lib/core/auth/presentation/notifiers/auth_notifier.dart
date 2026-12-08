@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../domain/entities/auth_exceptions.dart';
 import '../../domain/entities/auth_status.dart';
 import '../../domain/repositories/authentication_repository.dart';
@@ -97,7 +98,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sign in failed. Please check your connection.',
+        errorMessage: tr('Sign in failed. Please check your connection.'),
       );
     }
   }

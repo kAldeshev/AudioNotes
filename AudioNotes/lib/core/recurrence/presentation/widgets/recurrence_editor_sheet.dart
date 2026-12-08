@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../domain/entities/recurrence_frequency.dart';
 import '../../domain/entities/recurrence_rule.dart';
 import '../../domain/entities/rrule_weekday.dart';
@@ -173,12 +174,12 @@ class _RecurrenceEditorSheetState extends ConsumerState<RecurrenceEditorSheet> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
               child: Row(
                 children: [
-                  Text('Repeat',
+                  Text(tr('Repeat'),
                       style: Theme.of(context).textTheme.titleMedium),
                   const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancel'),
+                    child: Text(tr('Cancel')),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
@@ -186,7 +187,7 @@ class _RecurrenceEditorSheetState extends ConsumerState<RecurrenceEditorSheet> {
                       widget.onSave(_buildRule());
                       Navigator.pop(context);
                     },
-                    child: const Text('Save'),
+                    child: Text(tr('Save')),
                   ),
                 ],
               ),
@@ -253,9 +254,9 @@ class _RecurrenceEditorSheetState extends ConsumerState<RecurrenceEditorSheet> {
                     // ── Start ─────────────────────────────────────────────
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Starts'),
+                      title: Text(tr('Starts')),
                       trailing: Text(_startDate == null
-                          ? 'On the due date'
+                          ? tr('On the due date')
                           : MaterialLocalizations.of(context)
                               .formatMediumDate(_startDate!)),
                       onTap: () async {
@@ -273,13 +274,13 @@ class _RecurrenceEditorSheetState extends ConsumerState<RecurrenceEditorSheet> {
                     ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Create task at'),
+                      title: Text(tr('Create task at')),
                       trailing: Text(_createAt?.format(context) ?? '00:00'),
                       onTap: () async {
                         final picked = await showTimePicker(
                           context: context,
-                          initialTime: _createAt ??
-                              const TimeOfDay(hour: 0, minute: 0),
+                          initialTime:
+                              _createAt ?? const TimeOfDay(hour: 0, minute: 0),
                         );
                         if (picked != null) setState(() => _createAt = picked);
                       },
@@ -359,11 +360,11 @@ class _PresetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final presets = <(String, RecurrenceFrequency?)>[
-      ('None', null),
-      ('Daily', RecurrenceFrequency.daily),
-      ('Weekly', RecurrenceFrequency.weekly),
-      ('Monthly', RecurrenceFrequency.monthly),
-      ('Yearly', RecurrenceFrequency.yearly),
+      (tr('None'), null),
+      (tr('Daily'), RecurrenceFrequency.daily),
+      (tr('Weekly'), RecurrenceFrequency.weekly),
+      (tr('Monthly'), RecurrenceFrequency.monthly),
+      (tr('Yearly'), RecurrenceFrequency.yearly),
     ];
 
     return SingleChildScrollView(
@@ -407,7 +408,7 @@ class _IntervalRow extends StatelessWidget {
 
     return Row(
       children: [
-        const Text('Every'),
+        Text(tr('Every')),
         const SizedBox(width: 8),
         SizedBox(
           width: 56,
@@ -484,7 +485,7 @@ class _MonthlyDetail extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: Row(
               children: [
-                const Text('On day '),
+                Text(tr('On day ')),
                 SizedBox(
                   width: 56,
                   child: TextField(
@@ -509,16 +510,16 @@ class _MonthlyDetail extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: Row(
               children: [
-                const Text('On the '),
+                Text(tr('On the ')),
                 DropdownButton<int>(
                   value: bySetPos,
-                  items: const [
-                    DropdownMenuItem(value: 1, child: Text('1st')),
-                    DropdownMenuItem(value: 2, child: Text('2nd')),
-                    DropdownMenuItem(value: 3, child: Text('3rd')),
-                    DropdownMenuItem(value: 4, child: Text('4th')),
-                    DropdownMenuItem(value: 5, child: Text('5th')),
-                    DropdownMenuItem(value: -1, child: Text('Last')),
+                  items: [
+                    const DropdownMenuItem(value: 1, child: Text('1st')),
+                    const DropdownMenuItem(value: 2, child: Text('2nd')),
+                    const DropdownMenuItem(value: 3, child: Text('3rd')),
+                    const DropdownMenuItem(value: 4, child: Text('4th')),
+                    const DropdownMenuItem(value: 5, child: Text('5th')),
+                    DropdownMenuItem(value: -1, child: Text(tr('Last'))),
                   ],
                   onChanged: useNthWeekday
                       ? (v) {
@@ -564,26 +565,26 @@ class _YearlyDetail extends StatelessWidget {
   final void Function(int) onMonthChanged;
   final void Function(String) onDayChanged;
 
-  static const _months = [
-    (1, 'January'),
-    (2, 'February'),
-    (3, 'March'),
-    (4, 'April'),
-    (5, 'May'),
-    (6, 'June'),
-    (7, 'July'),
-    (8, 'August'),
-    (9, 'September'),
-    (10, 'October'),
-    (11, 'November'),
-    (12, 'December'),
-  ];
+  static List<(int, String)> get _months => [
+        (1, tr('January')),
+        (2, tr('February')),
+        (3, tr('March')),
+        (4, tr('April')),
+        (5, tr('May')),
+        (6, tr('June')),
+        (7, tr('July')),
+        (8, tr('August')),
+        (9, tr('September')),
+        (10, tr('October')),
+        (11, tr('November')),
+        (12, tr('December')),
+      ];
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Text('On '),
+        Text(tr('On ')),
         DropdownButton<int>(
           value: byMonth,
           items: _months
@@ -637,7 +638,7 @@ class _EndConditionPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('End', style: Theme.of(context).textTheme.labelLarge),
+        Text(tr('End'), style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 4),
         RadioGroup<_EndCondition>(
           groupValue: condition,
@@ -646,10 +647,10 @@ class _EndConditionPicker extends StatelessWidget {
           },
           child: Column(
             children: [
-              const RadioListTile<_EndCondition>(
+              RadioListTile<_EndCondition>(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                title: Text('Never'),
+                title: Text(tr('Never')),
                 value: _EndCondition.never,
               ),
               RadioListTile<_EndCondition>(
@@ -657,7 +658,7 @@ class _EndConditionPicker extends StatelessWidget {
                 dense: true,
                 title: Row(
                   children: [
-                    const Text('On '),
+                    Text(tr('On ')),
                     if (condition == _EndCondition.until)
                       TextButton(
                         onPressed: () async {
@@ -672,7 +673,7 @@ class _EndConditionPicker extends StatelessWidget {
                         },
                         child: Text(until != null
                             ? '${until!.year}-${until!.month.toString().padLeft(2, '0')}-${until!.day.toString().padLeft(2, '0')}'
-                            : 'Pick date'),
+                            : tr('Pick date')),
                       ),
                   ],
                 ),
@@ -683,7 +684,7 @@ class _EndConditionPicker extends StatelessWidget {
                 dense: true,
                 title: Row(
                   children: [
-                    const Text('After '),
+                    Text(tr('After ')),
                     SizedBox(
                       width: 56,
                       child: TextField(

@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../domain/entities/recurrence_frequency.dart';
 import '../../domain/entities/recurrence_rule.dart';
 import '../../domain/entities/rrule_weekday.dart';
@@ -70,9 +71,10 @@ class RRuleGeneratorImpl implements RRuleGenerator {
 
   @override
   String humanReadable(RecurrenceRule rule) {
+    final n = rule.interval;
     switch (rule.frequency) {
       case RecurrenceFrequency.daily:
-        return rule.interval == 1 ? 'Every day' : 'Every ${rule.interval} days';
+        return n == 1 ? tr('Every day') : tr('Every {0} days', {'0': n});
 
       case RecurrenceFrequency.weekly:
         return _weeklyLabel(rule);
@@ -90,7 +92,9 @@ class RRuleGeneratorImpl implements RRuleGenerator {
     final interval = rule.interval;
 
     if (days.isEmpty) {
-      return interval == 1 ? 'Every week' : 'Every $interval weeks';
+      return interval == 1
+          ? tr('Every week')
+          : tr('Every {0} weeks', {'0': interval});
     }
 
     final weekdaysFull = {
@@ -104,69 +108,76 @@ class RRuleGeneratorImpl implements RRuleGenerator {
 
     if (interval == 1) {
       if (days.length == 5 && days.toSet().containsAll(weekdaysFull)) {
-        return 'Every weekday';
+        return tr('Every weekday');
       }
       if (days.length == 2 && days.toSet().containsAll(weekendFull)) {
-        return 'Every weekend';
+        return tr('Every weekend');
       }
       if (days.length == 1) {
-        return 'Every ${days.first.fullLabel}';
+        return tr('Every {0}', {'0': days.first.fullLabel});
       }
-      return 'Every week on ${_joinDays(days)}';
+      return tr('Every week on {0}', {'0': _joinDays(days)});
     }
 
-    if (days.length == 1) {
-      return 'Every $interval weeks on ${days.first.fullLabel}';
-    }
-    return 'Every $interval weeks on ${_joinDays(days)}';
+    final on = days.length == 1 ? days.first.fullLabel : _joinDays(days);
+    return tr('Every {0} weeks on {1}', {'0': interval, '1': on});
   }
 
   String _monthlyLabel(RecurrenceRule rule) {
+    final n = rule.interval;
     if (rule.bySetPos != null && rule.byWeekDays.isNotEmpty) {
-      final posLabel = _positionLabel(rule.bySetPos!);
-      final dayLabel = rule.byWeekDays.first.fullLabel;
-      if (rule.interval == 1) {
-        return 'Every $posLabel $dayLabel';
-      }
-      return 'Every ${rule.interval} months on $posLabel $dayLabel';
+      final pos = _positionLabel(rule.bySetPos!);
+      final day = rule.byWeekDays.first.fullLabel;
+      if (n == 1) return tr('Every {0} {1}', {'0': pos, '1': day});
+      return tr(
+        'Every {0} months on {1} {2}',
+        {'0': n, '1': pos, '2': day},
+      );
     }
 
-    if (rule.byMonthDay != null) {
-      final suffix = _ordinalSuffix(rule.byMonthDay!);
-      if (rule.interval == 1) {
-        return 'Monthly on the ${rule.byMonthDay}$suffix';
+    final monthDay = rule.byMonthDay;
+    if (monthDay != null) {
+      final suffix = _ordinalSuffix(monthDay);
+      if (n == 1) {
+        return tr('Monthly on the {0}{1}', {'0': monthDay, '1': suffix});
       }
-      return 'Every ${rule.interval} months on the ${rule.byMonthDay}$suffix';
+      return tr(
+        'Every {0} months on the {1}{2}',
+        {'0': n, '1': monthDay, '2': suffix},
+      );
     }
 
-    return rule.interval == 1 ? 'Every month' : 'Every ${rule.interval} months';
+    return n == 1 ? tr('Every month') : tr('Every {0} months', {'0': n});
   }
 
   String _yearlyLabel(RecurrenceRule rule) {
+    final n = rule.interval;
     if (rule.byMonth != null && rule.byMonthDay != null) {
-      final monthName =
-          DateFormat('MMMM').format(DateTime(2000, rule.byMonth!));
-      if (rule.interval == 1) {
-        return 'Every year on $monthName ${rule.byMonthDay}';
-      }
-      return 'Every ${rule.interval} years on $monthName ${rule.byMonthDay}';
+      // "January 5" / "5 января": the locale orders and inflects it.
+      final date = DateFormat.MMMMd()
+          .format(DateTime(2000, rule.byMonth!, rule.byMonthDay!));
+      if (n == 1) return tr('Every year on {0}', {'0': date});
+      return tr('Every {0} years on {1}', {'0': n, '1': date});
     }
-    return rule.interval == 1 ? 'Every year' : 'Every ${rule.interval} years';
+    return n == 1 ? tr('Every year') : tr('Every {0} years', {'0': n});
   }
 
   String _joinDays(List<RRuleWeekday> days) {
     if (days.length == 1) return days.first.fullLabel;
     final labels = days.map((d) => d.shortLabel).toList();
-    return '${labels.sublist(0, labels.length - 1).join(', ')} & ${labels.last}';
+    return tr('{0} & {1}', {
+      '0': labels.sublist(0, labels.length - 1).join(', '),
+      '1': labels.last,
+    });
   }
 
   String _positionLabel(int pos) => switch (pos) {
-        1 => 'first',
-        2 => 'second',
-        3 => 'third',
-        4 => 'fourth',
-        5 => 'fifth',
-        -1 => 'last',
+        1 => tr('first'),
+        2 => tr('second'),
+        3 => tr('third'),
+        4 => tr('fourth'),
+        5 => tr('fifth'),
+        -1 => tr('last'),
         _ => pos.toString(),
       };
 

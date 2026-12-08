@@ -20,7 +20,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="Add task"
+        android:text="@string/widget_add_task"
         android:textColor="@color/widget_text_color"
         android:textSize="14sp"
         android:fontFamily="sans-serif-medium" />
@@ -30,7 +30,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="0 tasks today"
+        android:text=""
         android:textColor="@color/widget_text_secondary"
         android:textSize="12sp"
         android:fontFamily="sans-serif" />

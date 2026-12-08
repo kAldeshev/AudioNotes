@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/design/motion.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../notion_sync/domain/entities/tracker_info.dart';
 import '../../domain/entities/priority.dart';
 import '../state/tasks_state.dart';
@@ -39,26 +40,26 @@ class TaskFilterBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         children: [
           _FilterMenu<TaskPriority>(
-            label: 'Priority',
+            label: tr('Priority'),
             selected: state.priorityFilter,
             options: {
               for (final p in priorities)
                 p: p == TaskPriority.none
-                    ? 'No priority'
+                    ? tr('No priority')
                     : info.priorities[p.name] ?? p.label,
             },
             onChanged: onPriorityChanged,
           ),
           const SizedBox(width: 8),
           _FilterMenu<String>(
-            label: 'Status',
+            label: tr('Status'),
             selected: state.statusFilterFor(info),
             options: {for (final s in info.choices) s.name: s.name},
             onChanged: onStatusChanged,
           ),
           const SizedBox(width: 8),
           _FilterMenu<DueFilter>(
-            label: 'Due',
+            label: tr('Due'),
             selected: state.dueFilter,
             options: {for (final d in DueFilter.values) d: d.label},
             onChanged: onDueChanged,
@@ -71,7 +72,7 @@ class TaskFilterBar extends StatelessWidget {
                 onStatusChanged(const {});
                 onDueChanged(const {});
               },
-              child: const Text('Clear', style: TextStyle(fontSize: 12)),
+              child: Text(tr('Clear'), style: const TextStyle(fontSize: 12)),
             ),
           ],
         ],
@@ -126,7 +127,7 @@ class _FilterMenu<T extends Object> extends StatelessWidget {
             size: 20,
           ),
           onPressed: () => onChanged(const {}),
-          child: Text('Any ${label.toLowerCase()}'),
+          child: Text(tr('Any {0}', {'0': label.toLowerCase()})),
         ),
         const Divider(height: 1),
         for (final e in options.entries)
@@ -138,7 +139,7 @@ class _FilterMenu<T extends Object> extends StatelessWidget {
           ),
       ],
       builder: (context, controller, _) => Tooltip(
-        message: '$label filter',
+        message: tr('{0} filter', {'0': label}),
         child: Pressable(
           child: InkWell(
             borderRadius: BorderRadius.circular(10),

@@ -13,6 +13,7 @@ import '../../data/repositories/task_repository_impl.dart';
 import '../../data/services/claude_task_understanding_service.dart';
 import '../../data/services/fallback_task_understanding_service.dart';
 import '../../data/services/openai_task_understanding_service.dart';
+import '../../domain/entities/persistent_reminders.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/task_repository.dart';
 import '../../domain/services/reminder_service.dart';
@@ -26,6 +27,7 @@ import '../../domain/usecases/get_tasks_usecase.dart';
 import '../../domain/usecases/toggle_task_usecase.dart';
 import '../../domain/usecases/update_project_usecase.dart';
 import '../../domain/usecases/update_task_usecase.dart';
+import '../notifiers/persistent_reminders_notifier.dart';
 import '../notifiers/projects_notifier.dart';
 import '../notifiers/tasks_notifier.dart';
 import '../notifiers/voice_input_notifier.dart';
@@ -43,9 +45,19 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
 /// Holds the current Firebase UID; updated by sharedProjectsProvider on auth change.
 final currentFirebaseUidProvider = StateProvider<String?>((ref) => null);
 
-/// Set to true when the app is launched / resumed from a home screen widget tap.
-/// TasksScreen reads and resets this flag to auto-open the voice recording overlay.
-final widgetLaunchProvider = StateProvider<bool>((ref) => false);
+/// Which input a home screen widget asked for.
+enum WidgetLaunch {
+  voice,
+  oneLine;
+
+  /// From audionotes://add-task?mode=…; older widgets send no mode.
+  static WidgetLaunch fromUri(Uri? uri) =>
+      uri?.queryParameters['mode'] == 'line' ? oneLine : voice;
+}
+
+/// Set when the app is launched or resumed from a home screen widget tap.
+/// TasksScreen reads and resets it to open the input the widget asked for.
+final widgetLaunchProvider = StateProvider<WidgetLaunch?>((ref) => null);
 
 /// Whether the home screen widget data sync is enabled (persisted in SharedPreferences).
 final widgetSyncEnabledProvider =
@@ -58,6 +70,46 @@ final widgetSyncEnabledProvider =
       defaultValue: true,
     );
   },
+);
+
+/// Whether the "+" button for typing a task is shown on the task list.
+final manualInputEnabledProvider =
+    StateNotifierProvider<_BoolPrefNotifier, bool>(
+  (ref) => _BoolPrefNotifier(
+    ref.watch(sharedPreferencesProvider),
+    AppConstants.manualInputEnabledKey,
+    defaultValue: true,
+  ),
+);
+
+/// Whether the microphone button for dictating a task is shown.
+final voiceInputEnabledProvider =
+    StateNotifierProvider<_BoolPrefNotifier, bool>(
+  (ref) => _BoolPrefNotifier(
+    ref.watch(sharedPreferencesProvider),
+    AppConstants.voiceInputEnabledKey,
+    defaultValue: true,
+  ),
+);
+
+/// Whether the button for typing a whole task in one line is shown.
+final oneLineInputEnabledProvider =
+    StateNotifierProvider<_BoolPrefNotifier, bool>(
+  (ref) => _BoolPrefNotifier(
+    ref.watch(sharedPreferencesProvider),
+    AppConstants.oneLineInputEnabledKey,
+    defaultValue: true,
+  ),
+);
+
+/// How reminders of high-priority tasks repeat until the task is done.
+final persistentRemindersProvider =
+    StateNotifierProvider<PersistentRemindersNotifier, PersistentReminders>(
+  (ref) => PersistentRemindersNotifier(
+    ref.watch(sharedPreferencesProvider),
+    onChanged: (old) =>
+        ref.read(tasksProvider.notifier).rescheduleFollowUps(old),
+  ),
 );
 
 class _BoolPrefNotifier extends StateNotifier<bool> {
@@ -165,6 +217,18 @@ class _PreferencesTaskUnderstandingService implements TaskUnderstandingService {
     final providerName =
         _prefs.getString(AppConstants.aiProviderTypeKey) ?? 'openai';
     final isAnthropic = providerName == 'anthropic';
+
+    // NVIDIA works only with the user's own free key.
+    if (providerName == 'nvidia' && keyOverride.isNotEmpty) {
+      return OpenAITaskUnderstandingService(
+        apiKey: keyOverride,
+        baseUrl: AppConstants.nvidiaBaseUrl,
+        model: _prefs.getString(AppConstants.aiModelKey) ??
+            AppConstants.nvidiaDefaultModel,
+        name: 'NVIDIA',
+        jsonMode: false,
+      ).understand(text, now, vocabulary: vocabulary);
+    }
 
     // Runtime key from Settings wins over compile-time --dart-define key.
     final openAiKey = (!isAnthropic && keyOverride.isNotEmpty)

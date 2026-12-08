@@ -6,4 +6,13 @@
     <color name="widget_text_secondary">#49454F</color>
     <color name="widget_mic_color">#6750A4</color>
     <string name="widget_description">AudioNotes — tap to add a voice task</string>
+    <color name="widget_button_color">#FFFFFF</color>
+    <string name="widget_quick_voice">Voice</string>
+    <string name="widget_quick_line">One line</string>
+    <string name="widget_quick_description">AudioNotes — add a task by voice or in one line</string>
+    <string name="widget_add_task">Add task</string>
+    <plurals name="widget_tasks_today">
+        <item quantity="one">%d task today</item>
+        <item quantity="other">%d tasks today</item>
+    </plurals>
 </resources>

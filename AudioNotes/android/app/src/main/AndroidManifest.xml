@@ -79,6 +79,18 @@
                 android:resource="@xml/widget_medium_info" />
         </receiver>
 
+        <!-- Home screen widget — quick add (4×1): voice or one line -->
+        <receiver
+            android:name=".AudioNotesQuickWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_info" />
+        </receiver>
+
         <!-- flutter_local_notifications: reschedule on reboot -->
         <receiver
             android:exported="false"
@@ -94,6 +106,10 @@
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <!-- flutter_local_notifications: buttons on reminders -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
 
         <!-- share_plus: required for sharing files on Android 7+ -->
         <provider

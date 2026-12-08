@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
 import '../../../../features/tasks/domain/entities/task.dart';
 import '../../../../features/tasks/presentation/providers/providers.dart';
@@ -74,9 +75,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Calendar',
-          style: TextStyle(fontWeight: FontWeight.w600),
+        title: Text(
+          tr('Calendar'),
+          style: const TextStyle(fontWeight: FontWeight.w600),
         ),
       ),
       body: Column(
@@ -86,7 +87,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             lastDay: DateTime.utc(2030, 12, 31),
             focusedDay: _focusedDay,
             selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-            availableCalendarFormats: const {CalendarFormat.month: 'Month'},
+            availableCalendarFormats: {CalendarFormat.month: tr('Month')},
             eventLoader: (day) {
               final key = _dateKey(day);
               return eventMap[key] ?? [];
@@ -125,8 +126,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               markersMaxCount: 3,
               markerMargin: const EdgeInsets.symmetric(horizontal: 1),
               defaultTextStyle: const TextStyle(fontSize: 13),
-              weekendTextStyle: TextStyle(
-                  fontSize: 13, color: theme.colorScheme.error),
+              weekendTextStyle:
+                  TextStyle(fontSize: 13, color: theme.colorScheme.error),
               outsideTextStyle: TextStyle(
                   fontSize: 13,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.3)),

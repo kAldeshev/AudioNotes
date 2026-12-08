@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../domain/entities/import_preview.dart';
 import '../../domain/entities/restore_strategy.dart';
 import '../providers/backup_providers.dart';
@@ -52,7 +53,7 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
     });
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Import Preview')),
+      appBar: AppBar(title: Text(tr('Import Preview'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -60,33 +61,38 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
           children: [
             _statRow(
               theme,
-              label: 'New tasks',
+              label: tr('New tasks'),
               value: widget.preview.newTaskCount.toString(),
               color: theme.colorScheme.primary,
             ),
             _statRow(
               theme,
-              label: 'Updated tasks',
+              label: tr('Updated tasks'),
               value: widget.preview.updatedTaskCount.toString(),
               color: theme.colorScheme.secondary,
             ),
             _statRow(
               theme,
-              label: 'Skipped tasks (same or older)',
+              label: tr('Skipped tasks (same or older)'),
               value: widget.preview.skippedTaskCount.toString(),
               color: theme.colorScheme.onSurfaceVariant,
             ),
             if (widget.preview.newProjectCount > 0)
               _statRow(
                 theme,
-                label: 'New projects',
+                label: tr('New projects'),
                 value: widget.preview.newProjectCount.toString(),
                 color: theme.colorScheme.tertiary,
               ),
             const SizedBox(height: 8),
             Text(
-              'Total in file: ${widget.preview.totalTasksInFile} tasks, '
-              '${widget.preview.totalProjectsInFile} projects',
+              tr(
+                  'Total in file: {0} tasks, '
+                  '{1} projects',
+                  {
+                    '0': widget.preview.totalTasksInFile,
+                    '1': widget.preview.totalProjectsInFile
+                  }),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -116,7 +122,7 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            Text('Restore strategy', style: theme.textTheme.titleSmall),
+            Text(tr('Restore strategy'), style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             SegmentedButton<RestoreStrategy>(
               segments: RestoreStrategy.values
@@ -136,7 +142,7 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
                 controller: _passwordController,
                 obscureText: _obscurePassword,
                 decoration: InputDecoration(
-                  labelText: 'File password',
+                  labelText: tr('File password'),
                   border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     icon: Icon(
@@ -157,7 +163,7 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
               FilledButton.icon(
                 onPressed: _executeImport,
                 icon: const Icon(Icons.download_outlined),
-                label: const Text('Import'),
+                label: Text(tr('Import')),
               ),
           ],
         ),

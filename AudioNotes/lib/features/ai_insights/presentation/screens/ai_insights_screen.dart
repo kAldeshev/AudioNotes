@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../../tasks/presentation/providers/providers.dart';
 import '../providers/ai_insights_providers.dart';
 import '../state/ai_insights_state.dart';
@@ -51,12 +52,12 @@ class _AIInsightsScreenState extends ConsumerState<AIInsightsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AI Insights'),
+        title: Text(tr('AI Insights')),
         actions: [
           if (settings.historyEnabled)
             IconButton(
               icon: const Icon(Icons.history_outlined),
-              tooltip: 'History',
+              tooltip: tr('History'),
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(
@@ -66,7 +67,7 @@ class _AIInsightsScreenState extends ConsumerState<AIInsightsScreen> {
             ),
           IconButton(
             icon: const Icon(Icons.add_comment_outlined),
-            tooltip: 'New conversation',
+            tooltip: tr('New conversation'),
             onPressed: () =>
                 ref.read(aiInsightsProvider.notifier).startNewConversation(),
           ),
@@ -76,13 +77,13 @@ class _AIInsightsScreenState extends ConsumerState<AIInsightsScreen> {
         children: [
           if (!settings.isEnabled)
             MaterialBanner(
-              content: const Text(
-                'AI Insights is disabled. Enable it in Settings → AI Insights.',
+              content: Text(
+                tr('AI Insights is disabled. Enable it in Settings → AI Insights.'),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Go back'),
+                  child: Text(tr('Go back')),
                 ),
               ],
             ),
@@ -124,7 +125,7 @@ class _AIInsightsScreenState extends ConsumerState<AIInsightsScreen> {
                 controller: _controller,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
-                  hintText: 'Ask about your tasks…',
+                  hintText: tr('Ask about your tasks…'),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
                   ),

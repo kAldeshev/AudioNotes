@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/design/motion.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_edit_scope.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
 import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
@@ -115,7 +116,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.task == null ? 'New task' : 'Edit task',
+            Text(widget.task == null ? tr('New task') : tr('Edit task'),
                 style: theme.textTheme.titleLarge),
             const SizedBox(height: 16),
             _buildTitleField(),
@@ -155,9 +156,9 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       autofocus: true,
       maxLines: 3,
       minLines: 1,
-      decoration: const InputDecoration(
-        labelText: 'Title',
-        border: OutlineInputBorder(),
+      decoration: InputDecoration(
+        labelText: tr('Title'),
+        border: const OutlineInputBorder(),
       ),
     );
   }
@@ -170,10 +171,10 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       maxLines: 6,
       minLines: 2,
       keyboardType: TextInputType.multiline,
-      decoration: const InputDecoration(
-        labelText: 'Description',
+      decoration: InputDecoration(
+        labelText: tr('Description'),
         alignLabelWithHint: true,
-        border: OutlineInputBorder(),
+        border: const OutlineInputBorder(),
       ),
     );
   }
@@ -185,7 +186,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Status',
+          tr('Status'),
           style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -230,7 +231,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Assignee',
+          tr('Assignee'),
           style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -243,7 +244,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
           children: [
             for (final id in ids)
               FilterChip(
-                label: Text(info.people[id] ?? 'Notion user'),
+                label: Text(info.people[id] ?? tr('Notion user')),
                 selected: selected.contains(id),
                 onSelected: (on) => setState(() => _assigneeIds = [
                       ...selected.where((s) => s != id),
@@ -254,8 +255,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
         ),
         if (info.people.isEmpty)
           Text(
-            'To see names, allow the Notion integration to read user '
-            'information, then sync.',
+            tr('To see names, allow the Notion integration to read user '
+                'information, then sync.'),
             style: theme.textTheme.bodySmall,
           ),
       ],
@@ -269,7 +270,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Project',
+          tr('Project'),
           style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -308,7 +309,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Category',
+          tr('Category'),
           style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -344,7 +345,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Priority',
+          tr('Priority'),
           style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -381,7 +382,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Reminder',
+          tr('Reminder'),
           style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -397,7 +398,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                 label: Text(
                   _reminderDate != null
                       ? DateFormatter.formatDueDate(_reminderDate!)
-                      : 'No reminder',
+                      : tr('No reminder'),
                 ),
                 style:
                     OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
@@ -407,7 +408,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
             if (_reminderDate != null)
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 18),
-                tooltip: 'Clear reminder',
+                tooltip: tr('Clear reminder'),
                 onPressed: () => setState(() {
                   _reminderDate = null;
                   _reminderTime = null;
@@ -425,7 +426,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                   label: Text(
                     _reminderTime != null
                         ? _reminderTime!.format(context)
-                        : 'No time set',
+                        : tr('No time set'),
                   ),
                   style:
                       OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
@@ -435,7 +436,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
               if (_reminderTime != null)
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 18),
-                  tooltip: 'Clear time',
+                  tooltip: tr('Clear time'),
                   onPressed: () => setState(() => _reminderTime = null),
                 ),
             ],
@@ -450,7 +451,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Due date',
+          tr('Due date'),
           style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -466,7 +467,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                 label: Text(
                   _dueDate != null
                       ? DateFormatter.formatDueDate(_dueDate!)
-                      : 'No due date',
+                      : tr('No due date'),
                 ),
                 style:
                     OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
@@ -476,7 +477,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
             if (_dueDate != null)
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 18),
-                tooltip: 'Clear date',
+                tooltip: tr('Clear date'),
                 onPressed: () => setState(() {
                   _dueDate = null;
                   _dueTime = null;
@@ -494,7 +495,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                   label: Text(
                     _dueTime != null
                         ? _dueTime!.format(context)
-                        : 'No time set',
+                        : tr('No time set'),
                   ),
                   style:
                       OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
@@ -504,7 +505,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
               if (_dueTime != null)
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 18),
-                  tooltip: 'Clear time',
+                  tooltip: tr('Clear time'),
                   onPressed: () => setState(() => _dueTime = null),
                 ),
             ],
@@ -521,7 +522,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
         Row(
           children: [
             Text(
-              'Subtasks',
+              tr('Subtasks'),
               style: TextStyle(
                 fontSize: 12,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -531,7 +532,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
             const Spacer(),
             TextButton.icon(
               icon: const Icon(Icons.add_rounded, size: 16),
-              label: const Text('Add'),
+              label: Text(tr('Add')),
               onPressed: _addSubtask,
             ),
           ],
@@ -599,11 +600,11 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
                   ? theme.colorScheme.onSurface.withValues(alpha: 0.4)
                   : theme.colorScheme.onSurface,
             ),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               border: InputBorder.none,
-              hintText: 'Subtask…',
+              hintText: tr('Subtask…'),
               isDense: true,
-              contentPadding: EdgeInsets.symmetric(vertical: 8),
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
             ),
           ),
         ),
@@ -621,7 +622,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Repeat',
+          tr('Repeat'),
           style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -643,7 +644,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
             if (_recurrenceRule != null)
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 18),
-                tooltip: 'Clear recurrence',
+                tooltip: tr('Clear recurrence'),
                 onPressed: () => setState(() {
                   _recurrenceRule = null;
                   _recurrenceChanged = true;
@@ -682,7 +683,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         const SizedBox(width: 8),
         FilledButton(
@@ -766,7 +767,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Title cannot be empty')),
+        SnackBar(content: Text(tr('Title cannot be empty'))),
       );
       return;
     }
@@ -774,7 +775,8 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     for (int i = 0; i < _subtasks.length; i++) {
       if (_subtasks[i].controller.text.trim().isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Subtask ${i + 1} cannot be empty')),
+          SnackBar(
+              content: Text(tr('Subtask {0} cannot be empty', {'0': i + 1}))),
         );
         return;
       }
@@ -895,22 +897,22 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     return showDialog<RecurrenceEditScope>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Edit recurring task'),
-        content: const Text('Which occurrences do you want to change?'),
+        title: Text(tr('Edit recurring task')),
+        content: Text(tr('Which occurrences do you want to change?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () =>
                 Navigator.pop(ctx, RecurrenceEditScope.thisOccurrence),
-            child: const Text('This occurrence'),
+            child: Text(tr('This occurrence')),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.pop(ctx, RecurrenceEditScope.entireSeries),
-            child: const Text('Entire series'),
+            child: Text(tr('Entire series')),
           ),
         ],
       ),

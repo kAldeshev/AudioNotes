@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../domain/entities/backup_entry.dart';
 
 class BackupStatsCard extends StatelessWidget {
@@ -14,7 +15,7 @@ class BackupStatsCard extends StatelessWidget {
     final totalBytes = backups.fold<int>(0, (sum, b) => sum + b.sizeBytes);
     final oldest = backups.isNotEmpty ? backups.last.createdAt : null;
     final newest = backups.isNotEmpty ? backups.first.createdAt : null;
-    final fmt = DateFormat('MMM d, y');
+    final fmt = DateFormat.yMMMd();
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -25,25 +26,25 @@ class BackupStatsCard extends StatelessWidget {
             _statItem(
               theme,
               icon: Icons.backup_outlined,
-              label: 'Backups',
+              label: tr('Backups'),
               value: backups.length.toString(),
             ),
             _statItem(
               theme,
               icon: Icons.storage_outlined,
-              label: 'Total size',
+              label: tr('Total size'),
               value: _formatBytes(totalBytes),
             ),
             _statItem(
               theme,
               icon: Icons.calendar_today_outlined,
-              label: 'Oldest',
+              label: tr('Oldest'),
               value: oldest != null ? fmt.format(oldest) : '—',
             ),
             _statItem(
               theme,
               icon: Icons.update_outlined,
-              label: 'Newest',
+              label: tr('Newest'),
               value: newest != null ? fmt.format(newest) : '—',
             ),
           ],

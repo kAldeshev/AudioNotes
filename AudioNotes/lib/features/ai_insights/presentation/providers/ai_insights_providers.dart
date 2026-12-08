@@ -42,6 +42,7 @@ class AISettingsNotifier extends StateNotifier<AISettings> {
   static String _defaultModel(AIProviderType type) => switch (type) {
         AIProviderType.openai => 'gpt-4o-mini',
         AIProviderType.anthropic => 'claude-haiku-4-5-20251001',
+        AIProviderType.nvidia => AppConstants.nvidiaDefaultModel,
         AIProviderType.mock => 'mock',
       };
 

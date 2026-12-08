@@ -8,8 +8,9 @@ import '../../../../core/auth/presentation/state/auth_state.dart';
 import '../../../../core/calendar/domain/entities/sync_mode.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/calendar/presentation/state/calendar_settings_state.dart';
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../../core/update/presentation/widgets/app_update_tile.dart';
-
 import '../../../ai_insights/domain/entities/ai_settings.dart';
 import '../../../ai_insights/presentation/providers/ai_insights_providers.dart';
 import '../../../ai_insights/presentation/screens/ai_history_screen.dart';
@@ -17,6 +18,7 @@ import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../../backup/presentation/screens/backup_screen.dart';
 import '../../../backup/presentation/state/backup_state.dart';
 import '../../../notion_sync/presentation/widgets/notion_settings_section.dart';
+import '../../../tasks/domain/entities/persistent_reminders.dart';
 import '../../../tasks/presentation/providers/providers.dart';
 import '../../../tutorial/presentation/tutorial_overlay.dart';
 import '../../../tutorial/presentation/tutorial_progress.dart';
@@ -58,35 +60,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await showTutorial(context, [
       TutorialStep(
         target: _calendarKey,
-        title: 'Google Calendar',
-        text: 'Turn this on to put tasks with a due date or reminder into '
+        title: tr('Google Calendar'),
+        text: tr('Turn this on to put tasks with a due date or reminder into '
             'the "Voice ToDo" calendar. Sync now shows what went wrong, if '
-            'anything.',
+            'anything.'),
       ),
       TutorialStep(
         target: _backupKey,
-        title: 'Backups',
-        text: 'Save your tasks to Google Drive and restore them on a new '
-            'phone.',
+        title: tr('Backups'),
+        text: tr('Save your tasks to Google Drive and restore them on a new '
+            'phone.'),
       ),
       TutorialStep(
         target: _notionKey,
-        title: 'Notion',
-        text: 'Connect Notion and choose a database for each project. '
+        title: tr('Notion'),
+        text: tr('Connect Notion and choose a database for each project. '
             'Statuses, priorities and people then come from it, and changes '
-            'sync both ways.',
+            'sync both ways.'),
       ),
       TutorialStep(
         target: _aiKey,
-        title: 'Voice understanding',
-        text: 'Add an OpenAI or Anthropic key here. Without it, a voice task '
+        title: tr('Voice understanding'),
+        text: tr('Add an OpenAI, Anthropic or free NVIDIA key here. Without '
+            'it, a voice task '
             'keeps only its text: dates, priority and project are not '
-            'picked up.',
+            'picked up.'),
       ),
       TutorialStep(
         target: _tourKey,
-        title: 'See the tour again',
-        text: 'Start the tour from the beginning here whenever you like.',
+        title: tr('See the tour again'),
+        text: tr('Start the tour from the beginning here whenever you like.'),
       ),
     ]);
     await progress.finishSettings();
@@ -136,7 +139,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Settings', style: theme.textTheme.titleLarge),
+        title: Text(tr('Settings'), style: theme.textTheme.titleLarge),
       ),
       // Not a lazy list: the tour needs every section built to scroll to it.
       body: SingleChildScrollView(
@@ -144,38 +147,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildSectionHeader(theme, 'Account'),
+            _buildSectionHeader(theme, tr('Account')),
             _group(_buildAccountSection(context, ref, authState, theme)),
-            _buildSectionHeader(theme, 'Appearance'),
+            _buildSectionHeader(theme, tr('Appearance')),
             _group(_buildThemeSection(ref, themeMode, theme)),
-            _buildSectionHeader(theme, 'Language'),
+            _buildSectionHeader(theme, tr('Language')),
             _group(_buildLanguageSection(ref, language, theme)),
+            _buildSectionHeader(theme, tr('Ways to add tasks')),
+            _group(_buildInputMethodsSection(ref, theme)),
+            _buildSectionHeader(theme, tr('Reminders')),
+            _group(_buildRemindersSection(context, ref, theme)),
             if (authState.status == AuthStatus.authenticated) ...[
-              _buildSectionHeader(theme, 'Calendar Sync'),
+              _buildSectionHeader(theme, tr('Calendar Sync')),
               KeyedSubtree(
                 key: _calendarKey,
                 child: _group(_buildCalendarSection(
                     context, ref, calendarSettings, theme)),
               ),
-              _buildSectionHeader(theme, 'Backup & Restore'),
+              _buildSectionHeader(theme, tr('Backup & Restore')),
               KeyedSubtree(
                 key: _backupKey,
                 child: _group(_buildBackupSection(context, backupState, theme)),
               ),
             ],
-            _buildSectionHeader(theme, 'Notion'),
+            _buildSectionHeader(theme, tr('Notion')),
             KeyedSubtree(
               key: _notionKey,
               child: _group(const NotionSettingsSection()),
             ),
-            _buildSectionHeader(theme, 'AI Insights'),
+            _buildSectionHeader(theme, tr('AI Insights')),
             KeyedSubtree(
               key: _aiKey,
               child: _group(const _AIInsightsSection()),
             ),
-            _buildSectionHeader(theme, 'Home Screen Widget'),
+            _buildSectionHeader(theme, tr('Home Screen Widget')),
             _group(_buildWidgetSection(ref, theme)),
-            _buildSectionHeader(theme, 'About'),
+            _buildSectionHeader(theme, tr('About')),
             _group(_buildAboutSection(context, ref, theme)),
             const SizedBox(height: 32),
           ],
@@ -263,7 +270,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: OutlinedButton.icon(
                 onPressed: () => ref.read(authStateProvider.notifier).signOut(),
                 icon: const Icon(Icons.logout_rounded, size: 18),
-                label: const Text('Sign out'),
+                label: Text(tr('Sign out')),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: theme.colorScheme.error,
                   side: BorderSide(
@@ -288,12 +295,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
-          title: const Text(
-            'Offline Mode',
-            style: TextStyle(fontWeight: FontWeight.w500),
+          title: Text(
+            tr('Offline Mode'),
+            style: const TextStyle(fontWeight: FontWeight.w500),
           ),
           subtitle: Text(
-            'Not signed in',
+            tr('Not signed in'),
             style: TextStyle(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
@@ -309,7 +316,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onPressed: () =>
                         ref.read(authStateProvider.notifier).signInWithGoogle(),
                     icon: const Icon(Icons.login_rounded, size: 18),
-                    label: const Text('Sign in with Google'),
+                    label: Text(tr('Sign in with Google')),
                   ),
           ),
         ),
@@ -324,28 +331,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Theme',
+            tr('Theme'),
             style: TextStyle(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
           ),
           const SizedBox(height: 8),
           SegmentedButton<ThemeMode>(
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: ThemeMode.system,
-                label: Text('System'),
-                icon: Icon(Icons.brightness_auto_rounded, size: 18),
+                label: Text(tr('System')),
+                icon: const Icon(Icons.brightness_auto_rounded, size: 18),
               ),
               ButtonSegment(
                 value: ThemeMode.light,
-                label: Text('Light'),
-                icon: Icon(Icons.light_mode_rounded, size: 18),
+                label: Text(tr('Light')),
+                icon: const Icon(Icons.light_mode_rounded, size: 18),
               ),
               ButtonSegment(
                 value: ThemeMode.dark,
-                label: Text('Dark'),
-                icon: Icon(Icons.dark_mode_rounded, size: 18),
+                label: Text(tr('Dark')),
+                icon: const Icon(Icons.dark_mode_rounded, size: 18),
               ),
             ],
             selected: {current},
@@ -363,16 +370,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget _buildLanguageSection(
       WidgetRef ref, AppLanguage current, ThemeData theme) {
     return ListTile(
-      title: const Text(
-        'Language',
-        style: TextStyle(),
-      ),
-      subtitle: Text(
-        'Applies after restart',
-        style: TextStyle(
-          fontSize: 12,
-          color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-        ),
+      title: Text(
+        tr('Language'),
+        style: const TextStyle(),
       ),
       trailing: DropdownButton<AppLanguage>(
         value: current,
@@ -392,6 +392,184 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Widget _buildInputMethodsSection(WidgetRef ref, ThemeData theme) {
+    final ways = [
+      (
+        manualInputEnabledProvider,
+        Icons.add_rounded,
+        tr('Type a task'),
+        tr('The "+" button: a form with every field'),
+      ),
+      (
+        voiceInputEnabledProvider,
+        Icons.mic_none_rounded,
+        tr('Dictate a task'),
+        tr('The microphone button'),
+      ),
+      (
+        oneLineInputEnabledProvider,
+        Icons.short_text_rounded,
+        tr('Write in one line'),
+        tr('AI fills in the date, priority and project from one line'),
+      ),
+    ];
+    final on = [for (final w in ways) ref.watch(w.$1)];
+    final count = on.where((v) => v).length;
+    final hint = TextStyle(
+      fontSize: 12,
+      color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+    );
+    // One way always stays on, so a task can still be added.
+    return Column(
+      children: [
+        for (var i = 0; i < ways.length; i++)
+          SwitchListTile(
+            secondary: Icon(ways[i].$2),
+            title: Text(ways[i].$3),
+            subtitle: Text(
+              on[i] && count == 1
+                  ? tr('Turn on another way to hide this one')
+                  : ways[i].$4,
+              style: hint,
+            ),
+            value: on[i],
+            onChanged: on[i] && count == 1
+                ? null
+                : (v) => ref.read(ways[i].$1.notifier).setValue(v),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildRemindersSection(
+    BuildContext context,
+    WidgetRef ref,
+    ThemeData theme,
+  ) {
+    final settings = ref.watch(persistentRemindersProvider);
+    final notifier = ref.read(persistentRemindersProvider.notifier);
+    final hint = TextStyle(
+      fontSize: 12,
+      color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+    );
+    return Column(
+      children: [
+        SwitchListTile(
+          secondary: const Icon(Icons.notifications_active_outlined),
+          title: Text(tr('Repeat high-priority reminders')),
+          subtitle: Text(
+            tr('Until you tap Done on the reminder or finish the task'),
+            style: hint,
+          ),
+          value: settings.enabled,
+          onChanged: (v) => notifier.update(settings.copyWith(enabled: v)),
+        ),
+        if (settings.enabled) ...[
+          ListTile(
+            leading: const Icon(Icons.timelapse_rounded),
+            title: Text(tr('Repeat every')),
+            trailing: Text(_formatMinutes(settings.interval.inMinutes)),
+            onTap: () async {
+              final minutes = await _askNumber(
+                context,
+                title: tr('Repeat every'),
+                unit: tr('minutes'),
+                initial: settings.interval.inMinutes,
+                max: PersistentReminders.maxInterval.inMinutes,
+              );
+              if (minutes != null) {
+                await notifier.update(
+                  settings.copyWith(interval: Duration(minutes: minutes)),
+                );
+              }
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.repeat_rounded),
+            title: Text(tr('Repeat at most')),
+            trailing: Text(
+              trCount(
+                settings.repeats,
+                one: 'time',
+                other: 'times',
+                ruOne: 'раз',
+                ruFew: 'раза',
+                ruMany: 'раз',
+              ),
+            ),
+            onTap: () async {
+              final times = await _askNumber(
+                context,
+                title: tr('Repeat at most'),
+                unit: tr('times'),
+                initial: settings.repeats,
+                max: PersistentReminders.maxRepeats,
+              );
+              if (times != null) {
+                await notifier.update(settings.copyWith(repeats: times));
+              }
+            },
+          ),
+        ],
+      ],
+    );
+  }
+
+  static String _formatMinutes(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    final min = tr('{0} min', {'0': m});
+    final hours = tr('{0} h', {'0': h});
+    if (h == 0) return min;
+    return m == 0 ? hours : '$hours $min';
+  }
+
+  /// A whole number from 1 to [max], or null if cancelled.
+  Future<int?> _askNumber(
+    BuildContext context, {
+    required String title,
+    required String unit,
+    required int initial,
+    required int max,
+  }) {
+    final controller = TextEditingController(text: '$initial');
+    return showDialog<int>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) {
+          final value = int.tryParse(controller.text.trim());
+          final valid = value != null && value >= 1 && value <= max;
+          return AlertDialog(
+            title: Text(title),
+            content: TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) {
+                if (valid) Navigator.pop(ctx, value);
+              },
+              decoration: InputDecoration(
+                suffixText: unit,
+                errorText: valid ? null : tr('From 1 to {0}', {'0': max}),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(tr('Cancel')),
+              ),
+              FilledButton(
+                onPressed: valid ? () => Navigator.pop(ctx, value) : null,
+                child: Text(tr('Save')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildCalendarSection(
     BuildContext context,
     WidgetRef ref,
@@ -404,10 +582,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         if (settings.isRequestingPermission)
           const LinearProgressIndicator(minHeight: 2),
         SwitchListTile(
-          title:
-              const Text('Sync tasks to Google Calendar', style: TextStyle()),
+          title: Text(tr('Sync tasks to Google Calendar'),
+              style: const TextStyle()),
           subtitle: Text(
-            'Tasks with a reminder or due date appear in "Voice ToDo" calendar',
+            tr('Tasks with a reminder or due date appear in "Voice ToDo" calendar'),
             style: TextStyle(
               fontSize: 12,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
@@ -421,7 +599,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         if (settings.isSyncEnabled) ...[
           ListTile(
-            title: const Text('Sync mode', style: TextStyle()),
+            title: Text(tr('Sync mode'), style: const TextStyle()),
             trailing: DropdownButton<SyncMode>(
               value: settings.syncMode,
               underline: const SizedBox.shrink(),
@@ -440,15 +618,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.calendar_today_outlined),
-            title: const Text('Sync now', style: TextStyle()),
+            title: Text(tr('Sync now'), style: const TextStyle()),
             trailing: const Icon(Icons.sync_rounded),
             onTap: settings.isRequestingPermission
                 ? null
                 : () => ref.read(calendarSettingsProvider.notifier).syncNow(),
             subtitle: Text(
               calendarError == null
-                  ? 'Voice ToDo'
-                  : 'Last sync failed. $calendarError',
+                  ? tr('Voice ToDo')
+                  : tr('Last sync failed. {0}', {'0': calendarError}),
               style: TextStyle(
                 fontSize: 12,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
@@ -468,11 +646,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final lastBackup = backupState.settings.lastBackupAt;
     final subtitle = lastBackup != null
         ? 'Last backup: ${lastBackup.year}-${lastBackup.month.toString().padLeft(2, '0')}-${lastBackup.day.toString().padLeft(2, '0')}'
-        : 'No backups yet';
+        : tr('No backups yet');
 
     return ListTile(
       leading: const Icon(Icons.backup_outlined),
-      title: const Text('Backup & Restore', style: TextStyle()),
+      title: Text(tr('Backup & Restore'), style: const TextStyle()),
       subtitle: Text(
         subtitle,
         style: TextStyle(
@@ -494,9 +672,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SwitchListTile(
-          title: const Text('Enable widget data sync', style: TextStyle()),
+          title: Text(tr('Enable widget data sync'), style: const TextStyle()),
           subtitle: Text(
-            'Updates the task count shown on the widget',
+            tr('Updates the task count shown on the widget'),
             style: TextStyle(
               fontSize: 12,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
@@ -509,7 +687,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text(
-            'Long-press your home screen → Widgets → AudioNotes to add the widget.',
+            tr('Long-press your home screen → Widgets → AudioNotes to add the widget.'),
             style: TextStyle(
               fontSize: 12,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
@@ -528,7 +706,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ListTile(
           key: _tourKey,
           leading: const Icon(Icons.school_outlined),
-          title: const Text('Show the tour again'),
+          title: Text(tr('Show the tour again')),
           onTap: () async {
             await ref.read(tutorialProgressProvider).restart();
             if (context.mounted) Navigator.pop(context);
@@ -536,7 +714,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         ListTile(
           leading: const Icon(Icons.info_outline_rounded),
-          title: const Text('Version'),
+          title: Text(tr('Version')),
           trailing: packageInfo.when(
             data: (info) => Text(
               '${info.version} (${info.buildNumber})',
@@ -562,11 +740,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         ListTile(
           leading: const Icon(Icons.balance_rounded),
-          title: const Text('Open Source Licenses'),
+          title: Text(tr('Open Source Licenses')),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => showLicensePage(
             context: context,
-            applicationName: 'AudioNotes',
+            applicationName: tr('AudioNotes'),
             applicationVersion: packageInfo.valueOrNull?.version ?? '',
           ),
         ),
@@ -593,11 +771,19 @@ class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
     'claude-haiku-4-5-20251001',
     'claude-sonnet-5',
   ];
+  // Free endpoints on build.nvidia.com; the catalogue changes over time.
+  static const _nvidiaModels = [
+    AppConstants.nvidiaDefaultModel,
+    'openai/gpt-oss-120b',
+    'deepseek-ai/deepseek-v3.1',
+    'qwen/qwen3-next-80b-a3b-instruct',
+  ];
   static const _mockModels = ['mock'];
 
   List<String> _modelsFor(AIProviderType type) => switch (type) {
         AIProviderType.openai => _openAiModels,
         AIProviderType.anthropic => _anthropicModels,
+        AIProviderType.nvidia => _nvidiaModels,
         AIProviderType.mock => _mockModels,
       };
 
@@ -625,13 +811,13 @@ class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
     return Column(
       children: [
         SwitchListTile(
-          title: const Text('Enable AI Insights'),
-          subtitle: const Text('Ask questions about your tasks'),
+          title: Text(tr('Enable AI Insights')),
+          subtitle: Text(tr('Ask questions about your tasks')),
           value: settings.isEnabled,
           onChanged: (v) => _update(settings.copyWith(isEnabled: v)),
         ),
         ListTile(
-          title: const Text('Provider'),
+          title: Text(tr('Provider')),
           trailing: DropdownButton<AIProviderType>(
             value: settings.providerType,
             underline: const SizedBox.shrink(),
@@ -652,7 +838,7 @@ class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
           ),
         ),
         ListTile(
-          title: const Text('Model'),
+          title: Text(tr('Model')),
           trailing: DropdownButton<String>(
             value: safeModel,
             underline: const SizedBox.shrink(),
@@ -670,8 +856,12 @@ class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
             controller: _keyController,
             obscureText: _obscureKey,
             decoration: InputDecoration(
-              labelText: 'API key override (optional)',
-              helperText: 'Leave empty to use the --dart-define key',
+              labelText: settings.providerType == AIProviderType.nvidia
+                  ? tr('NVIDIA API key')
+                  : tr('API key override (optional)'),
+              helperText: settings.providerType == AIProviderType.nvidia
+                  ? tr('Free key: build.nvidia.com → API Keys')
+                  : tr('Leave empty to use the --dart-define key'),
               border: const OutlineInputBorder(),
               suffixIcon: IconButton(
                 icon: Icon(_obscureKey
@@ -685,14 +875,14 @@ class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
         ),
         const SizedBox(height: 4),
         SwitchListTile(
-          title: const Text('Save conversation history'),
+          title: Text(tr('Save conversation history')),
           value: settings.historyEnabled,
           onChanged: (v) => _update(settings.copyWith(historyEnabled: v)),
         ),
         if (settings.historyEnabled) ...[
           ListTile(
             leading: const Icon(Icons.history_outlined),
-            title: const Text('View history'),
+            title: Text(tr('View history')),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => Navigator.push(
               context,
@@ -704,7 +894,7 @@ class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
           ListTile(
             leading: Icon(Icons.delete_sweep_outlined,
                 color: theme.colorScheme.error),
-            title: Text('Clear all history',
+            title: Text(tr('Clear all history'),
                 style: TextStyle(color: theme.colorScheme.error)),
             onTap: () => _confirmClearHistory(context),
           ),
@@ -717,17 +907,17 @@ class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Clear all AI history?'),
+        title: Text(tr('Clear all AI history?')),
         content:
-            const Text('This will permanently delete all saved conversations.'),
+            Text(tr('This will permanently delete all saved conversations.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Clear'),
+            child: Text(tr('Clear')),
           ),
         ],
       ),
@@ -743,8 +933,9 @@ class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
   }
 
   String _providerLabel(AIProviderType type) => switch (type) {
-        AIProviderType.openai => 'OpenAI',
-        AIProviderType.anthropic => 'Anthropic',
-        AIProviderType.mock => 'Mock (offline)',
+        AIProviderType.openai => tr('OpenAI'),
+        AIProviderType.anthropic => tr('Anthropic'),
+        AIProviderType.nvidia => tr('NVIDIA (free)'),
+        AIProviderType.mock => tr('Mock (offline)'),
       };
 }

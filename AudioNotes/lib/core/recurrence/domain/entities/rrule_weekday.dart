@@ -1,3 +1,5 @@
+import '../../../l10n/l10n.dart';
+
 enum RRuleWeekday {
   monday('MO'),
   tuesday('TU'),
@@ -12,23 +14,23 @@ enum RRuleWeekday {
   final String rruleCode;
 
   String get shortLabel => switch (this) {
-        monday => 'Mo',
-        tuesday => 'Tu',
-        wednesday => 'We',
-        thursday => 'Th',
-        friday => 'Fr',
-        saturday => 'Sa',
-        sunday => 'Su',
+        monday => tr('Mo'),
+        tuesday => tr('Tu'),
+        wednesday => tr('We'),
+        thursday => tr('Th'),
+        friday => tr('Fr'),
+        saturday => tr('Sa'),
+        sunday => tr('Su'),
       };
 
   String get fullLabel => switch (this) {
-        monday => 'Monday',
-        tuesday => 'Tuesday',
-        wednesday => 'Wednesday',
-        thursday => 'Thursday',
-        friday => 'Friday',
-        saturday => 'Saturday',
-        sunday => 'Sunday',
+        monday => tr('Monday'),
+        tuesday => tr('Tuesday'),
+        wednesday => tr('Wednesday'),
+        thursday => tr('Thursday'),
+        friday => tr('Friday'),
+        saturday => tr('Saturday'),
+        sunday => tr('Sunday'),
       };
 
   static RRuleWeekday? fromCode(String code) {

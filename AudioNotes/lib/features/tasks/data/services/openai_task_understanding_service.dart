@@ -12,10 +12,24 @@ import '../../domain/services/task_understanding_service.dart';
 import 'task_prompt.dart';
 
 class OpenAITaskUnderstandingService implements TaskUnderstandingService {
-  const OpenAITaskUnderstandingService(
-      {this.apiKey = AppConstants.openAiApiKey});
+  const OpenAITaskUnderstandingService({
+    this.apiKey = AppConstants.openAiApiKey,
+    this.baseUrl = 'https://api.openai.com/v1',
+    this.model = 'gpt-4o-mini',
+    this.name = 'OpenAI',
+    this.jsonMode = true,
+  });
 
   final String apiKey;
+
+  /// Any OpenAI-compatible API, such as NVIDIA's.
+  final String baseUrl;
+  final String model;
+  final String name;
+
+  /// Asks the API for a JSON object. Not every compatible API supports it;
+  /// without it the prompt alone asks for JSON.
+  final bool jsonMode;
 
   @override
   Future<TaskUnderstanding> understand(
@@ -24,15 +38,15 @@ class OpenAITaskUnderstandingService implements TaskUnderstandingService {
     TaskVocabulary vocabulary = const TaskVocabulary(),
   }) async {
     final response = await http.post(
-      Uri.parse('https://api.openai.com/v1/chat/completions'),
+      Uri.parse('$baseUrl/chat/completions'),
       headers: {
         'Authorization': 'Bearer $apiKey',
         'Content-Type': 'application/json',
       },
       body: jsonEncode({
-        'model': 'gpt-4o-mini',
+        'model': model,
         'max_tokens': 500,
-        'response_format': {'type': 'json_object'},
+        if (jsonMode) 'response_format': {'type': 'json_object'},
         'messages': [
           {'role': 'system', 'content': taskExtractionPrompt(now, vocabulary)},
           {'role': 'user', 'content': text},
@@ -42,15 +56,15 @@ class OpenAITaskUnderstandingService implements TaskUnderstandingService {
 
     if (response.statusCode != 200) {
       throw TaskUnderstandingException(
-          'OpenAI ${response.statusCode}: ${response.body}');
+          '$name ${response.statusCode}: ${response.body}');
     }
 
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     final choices = body['choices'] as List<dynamic>;
     final message = (choices.first as Map<String, dynamic>)['message']
         as Map<String, dynamic>;
-    final content = message['content'] as String;
-    return _parse(content.trim());
+    final content = message['content'] as String? ?? '';
+    return _parse(extractJsonObject(content));
   }
 
   TaskUnderstanding _parse(String jsonText) {
@@ -171,4 +185,13 @@ class OpenAITaskUnderstandingService implements TaskUnderstandingService {
         .where((s) => s.title.isNotEmpty)
         .toList();
   }
+}
+
+/// The JSON object in a model's reply, without code fences or any text
+/// before and after it.
+String extractJsonObject(String reply) {
+  final start = reply.indexOf('{');
+  final end = reply.lastIndexOf('}');
+  if (start < 0 || end < start) return reply.trim();
+  return reply.substring(start, end + 1);
 }

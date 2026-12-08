@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class EmptyTasksWidget extends StatelessWidget {
   const EmptyTasksWidget({super.key});
@@ -24,7 +25,7 @@ class EmptyTasksWidget extends StatelessWidget {
                 .scale(begin: const Offset(0.8, 0.8)),
             const SizedBox(height: 24),
             Text(
-              'No tasks yet',
+              tr('No tasks yet'),
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w600,
@@ -36,7 +37,7 @@ class EmptyTasksWidget extends StatelessWidget {
                 .slideY(begin: 0.2),
             const SizedBox(height: 12),
             Text(
-              'Tap the microphone button below\nand dictate your first task.',
+              tr('Tap the microphone button below\nand dictate your first task.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 15,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../domain/entities/ai_conversation.dart';
 import '../../domain/entities/ai_message.dart';
 import '../providers/ai_insights_providers.dart';
@@ -16,23 +17,23 @@ class AIHistoryScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AI History'),
+        title: Text(tr('AI History')),
         actions: [
           IconButton(
             icon: const Icon(Icons.delete_sweep_outlined),
-            tooltip: 'Clear all',
+            tooltip: tr('Clear all'),
             onPressed: () => _confirmClearAll(context, ref),
           ),
         ],
       ),
       body: asyncConversations.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        error: (e, _) => Center(child: Text(tr('Error: {0}', {'0': e}))),
         data: (conversations) {
           if (conversations.isEmpty) {
             return Center(
               child: Text(
-                'No saved conversations.',
+                tr('No saved conversations.'),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                 ),
@@ -56,11 +57,11 @@ class AIHistoryScreen extends ConsumerWidget {
                   ),
                 ),
                 subtitle: Text(
-                  DateFormat('MMM d, y · HH:mm').format(c.updatedAt),
+                  DateFormat.yMMMd().add_Hm().format(c.updatedAt),
                 ),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Delete',
+                  tooltip: tr('Delete'),
                   onPressed: () async {
                     await ref
                         .read(aiConversationRepositoryProvider)
@@ -80,16 +81,16 @@ class AIHistoryScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Clear all history?'),
-        content: const Text('This will delete all saved conversations.'),
+        title: Text(tr('Clear all history?')),
+        content: Text(tr('This will delete all saved conversations.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Clear all'),
+            child: Text(tr('Clear all')),
           ),
         ],
       ),
@@ -100,7 +101,6 @@ class AIHistoryScreen extends ConsumerWidget {
     }
   }
 }
-
 
 class AIConversationDetailScreen extends StatelessWidget {
   const AIConversationDetailScreen({super.key, required this.conversation});
@@ -141,7 +141,7 @@ class AIConversationDetailScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isUser ? 'You' : 'AI Insights',
+                        isUser ? tr('You') : tr('AI Insights'),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -150,7 +150,7 @@ class AIConversationDetailScreen extends StatelessWidget {
                       SelectableText(message.content),
                       const SizedBox(height: 4),
                       Text(
-                        DateFormat('MMM d · HH:mm').format(message.timestamp),
+                        DateFormat.MMMd().add_Hm().format(message.timestamp),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

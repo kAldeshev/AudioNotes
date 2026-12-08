@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../data/services/prompt_repository.dart';
 
 class SuggestedQuestionsWidget extends StatelessWidget {
@@ -16,7 +17,7 @@ class SuggestedQuestionsWidget extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Ask about your tasks',
+            tr('Ask about your tasks'),
             style: theme.textTheme.titleMedium?.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
@@ -28,8 +29,8 @@ class SuggestedQuestionsWidget extends StatelessWidget {
             children: PromptRepository.suggestedQuestions
                 .map(
                   (q) => ActionChip(
-                    label: Text(q),
-                    onPressed: () => onSelected(q),
+                    label: Text(tr(q)),
+                    onPressed: () => onSelected(tr(q)),
                   ),
                 )
                 .toList(),

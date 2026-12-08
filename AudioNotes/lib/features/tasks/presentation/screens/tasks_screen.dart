@@ -10,6 +10,7 @@ import '../../../../core/auth/presentation/state/auth_state.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/design/motion.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../../features/calendar/presentation/screens/calendar_screen.dart';
 import '../../../../features/settings/presentation/screens/settings_screen.dart';
 import '../../../ai_insights/presentation/screens/ai_insights_screen.dart';
@@ -26,8 +27,11 @@ import '../state/tasks_state.dart';
 import '../widgets/edit_task_sheet.dart';
 import '../widgets/empty_tasks_widget.dart';
 import '../widgets/project_selector_sheet.dart';
+import '../widgets/quick_add_sheet.dart';
 import '../widgets/sort_filter_bar.dart';
+import '../widgets/sync_status_indicator.dart';
 import '../widgets/task_list_item.dart';
+import '../widgets/update_banner.dart';
 import '../widgets/voice_overlay.dart';
 
 class TasksScreen extends ConsumerStatefulWidget {
@@ -65,7 +69,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     );
     WidgetsBinding.instance.addObserver(this);
     _launchStage = ref.read(tutorialProgressProvider).stage;
-    // Open voice overlay if launched from home screen widget
+    // Open the input a home screen widget asked for
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkWidgetLaunch();
       _scheduleTutorial();
@@ -119,63 +123,67 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         0 => [
             TutorialStep(
               target: _micKey,
-              title: 'Add a task by voice',
-              text: 'Tap the microphone and say what to do. Add a due date, '
+              title: tr('Add a task by voice'),
+              text: tr('Tap the microphone and say what to do. Add a due date, '
                   'priority, project or repeat in the same sentence: the '
-                  'recording window shows which words to use.',
+                  'recording window shows which words to use.'),
             ),
             TutorialStep(
               target: _addKey,
-              title: 'Or type it',
-              text: 'The plus button opens the full form: description, '
-                  'status, due date, reminder, repeat and subtasks.',
+              title: tr('Or type it'),
+              text: tr('The plus button opens the full form: description, '
+                  'status, due date, reminder, repeat and subtasks.'),
             ),
           ],
         1 => [
             TutorialStep(
               target: _firstTaskKey,
-              title: 'Work with a task',
-              text: 'Tap the circle to complete the task. Tap the card to '
+              title: tr('Work with a task'),
+              text: tr('Tap the circle to complete the task. Tap the card to '
                   'show its subtasks, the pencil to edit it, or swipe it '
-                  'left to delete.',
+                  'left to delete.'),
             ),
             TutorialStep(
               target: _firstTaskKey,
-              gesture: 'Press and hold',
-              title: 'Change several at once',
-              text: 'Press and hold a task to select it, then tap the others. '
-                  'Set a status for all of them or delete them together.',
+              gesture: tr('Press and hold'),
+              title: tr('Change several at once'),
+              text:
+                  tr('Press and hold a task to select it, then tap the others. '
+                      'Set a status for all of them or delete them together.'),
             ),
             TutorialStep(
               target: _filtersKey,
-              title: 'Filter the list',
-              text: 'Show tasks by priority, status or due date. With Notion '
-                  'connected, the names come from your database.',
+              title: tr('Filter the list'),
+              text:
+                  tr('Show tasks by priority, status or due date. With Notion '
+                      'connected, the names come from your database.'),
             ),
             TutorialStep(
               target: _sortKey,
-              title: 'Sort',
-              text: 'Order tasks by date, priority, title or when they were '
-                  'finished.',
+              title: tr('Sort'),
+              text: tr('Order tasks by date, priority, title or when they were '
+                  'finished.'),
             ),
           ],
         _ => [
             TutorialStep(
               target: _projectKey,
-              title: 'Projects',
-              text: 'Tap the project name to switch projects or create a new '
-                  'one. Each project can sync with its own Notion database.',
+              title: tr('Projects'),
+              text: tr(
+                  'Tap the project name to switch projects or create a new '
+                  'one. Each project can sync with its own Notion database.'),
             ),
             TutorialStep(
               target: _calendarKey,
-              title: 'Calendar',
-              text: 'See your tasks day by day.',
+              title: tr('Calendar'),
+              text: tr('See your tasks day by day.'),
             ),
             TutorialStep(
               target: _settingsKey,
-              title: 'Sync and settings',
-              text: 'Connect Google Calendar, Notion and Google Drive backups '
-                  'here. The tour continues when you open it.',
+              title: tr('Sync and settings'),
+              text:
+                  tr('Connect Google Calendar, Notion and Google Drive backups '
+                      'here. The tour continues when you open it.'),
             ),
           ],
       };
@@ -189,10 +197,14 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   }
 
   void _checkWidgetLaunch() {
-    final launched = ref.read(widgetLaunchProvider);
-    if (launched && mounted) {
-      ref.read(widgetLaunchProvider.notifier).state = false;
-      _openVoiceInput(context);
+    final launch = ref.read(widgetLaunchProvider);
+    if (launch == null || !mounted) return;
+    ref.read(widgetLaunchProvider.notifier).state = null;
+    switch (launch) {
+      case WidgetLaunch.voice:
+        _openVoiceInput(context);
+      case WidgetLaunch.oneLine:
+        _openOneLineInput(context);
     }
   }
 
@@ -222,6 +234,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     final theme = Theme.of(context);
     // Keeps automatic sync alive while the task list is open.
     ref.listen(notionSyncProvider, (_, __) {});
+    // A widget tap may arrive after the app is already resumed.
+    ref.listen<WidgetLaunch?>(widgetLaunchProvider, (_, next) {
+      if (next != null) {
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => _checkWidgetLaunch());
+      }
+    });
 
     ref.listen<TasksState>(tasksProvider, (prev, next) {
       if (prev?.tasks.length != next.tasks.length ||
@@ -235,7 +254,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           SnackBar(
             content: Text(next.errorMessage!),
             action: SnackBarAction(
-              label: 'Dismiss',
+              label: tr('Dismiss'),
               onPressed: () => ref.read(tasksProvider.notifier).clearError(),
             ),
           ),
@@ -285,13 +304,22 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         appBar: selecting
             ? _buildSelectionBar(tasksState, selected, visible)
             : _buildAppBar(theme, tasksState),
-        body: _buildBody(tasksState, selected),
+        body: Column(
+          children: [
+            const UpdateBanner(),
+            Expanded(child: _buildBody(tasksState, selected)),
+          ],
+        ),
         floatingActionButton: selecting
             ? null
             : _BottomActions(
                 addKey: _addKey,
                 micKey: _micKey,
+                showAdd: ref.watch(manualInputEnabledProvider),
+                showMic: ref.watch(voiceInputEnabledProvider),
+                showLine: ref.watch(oneLineInputEnabledProvider),
                 onAddTap: () => _openManualInput(context),
+                onLineTap: () => _openOneLineInput(context),
                 onMicTap: () => _openVoiceInput(context),
               ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
@@ -322,19 +350,19 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     return AppBar(
       leading: IconButton(
         icon: const Icon(Icons.close_rounded),
-        tooltip: 'Cancel selection',
+        tooltip: tr('Cancel selection'),
         onPressed: _clearSelection,
       ),
-      title: Text('${selected.length} selected'),
+      title: Text(tr('{0} selected', {'0': selected.length})),
       actions: [
         IconButton(
           icon: const Icon(Icons.select_all_rounded),
-          tooltip: 'Select all',
+          tooltip: tr('Select all'),
           onPressed: () => setState(() => _selectedIds.addAll(visible)),
         ),
         PopupMenuButton<String>(
           icon: const Icon(Icons.flag_outlined),
-          tooltip: 'Set status',
+          tooltip: tr('Set status'),
           onSelected: (status) {
             ref.read(tasksProvider.notifier).setStatus(
                   selected,
@@ -350,7 +378,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         ),
         IconButton(
           icon: const Icon(Icons.delete_outline_rounded),
-          tooltip: 'Delete',
+          tooltip: tr('Delete'),
           onPressed: () => _deleteSelected(selected),
         ),
       ],
@@ -362,19 +390,21 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          ids.length == 1 ? 'Delete task?' : 'Delete ${ids.length} tasks?',
+          ids.length == 1
+              ? tr('Delete task?')
+              : tr('Delete {0} tasks?', {'0': ids.length}),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(ctx).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(tr('Delete')),
           ),
         ],
       ),
@@ -413,7 +443,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  currentProject?.name ?? 'AudioNotes',
+                  currentProject?.name ?? tr('AudioNotes'),
                   style: theme.textTheme.titleLarge,
                 ),
                 const SizedBox(width: 4),
@@ -425,22 +455,30 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               ],
             ),
           ),
-          if (total > 0)
-            Text(
-              '$completed / $total completed',
-              style: TextStyle(
-                fontSize: 12,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                fontWeight: FontWeight.w400,
-              ),
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (total > 0) ...[
+                Text(
+                  tr('{0} / {1} completed', {'0': completed, '1': total}),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              const Flexible(child: SyncStatusIndicator()),
+            ],
+          ),
         ],
       ),
       actions: [
         IconButton(
           key: _calendarKey,
           icon: const Icon(Icons.calendar_month_outlined),
-          tooltip: 'Calendar view',
+          tooltip: tr('Calendar view'),
           onPressed: () => Navigator.push(
             context,
             MaterialPageRoute<void>(
@@ -450,7 +488,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         ),
         IconButton(
           icon: const Icon(Icons.auto_awesome_outlined),
-          tooltip: 'AI Insights',
+          tooltip: tr('AI Insights'),
           onPressed: () => Navigator.push(
             context,
             MaterialPageRoute<void>(
@@ -463,7 +501,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           label: Text('$pendingInvitationsCount'),
           child: IconButton(
             icon: const Icon(Icons.mail_outline_rounded),
-            tooltip: 'Invitations',
+            tooltip: tr('Invitations'),
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute<void>(
@@ -475,13 +513,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         IconButton(
           key: _settingsKey,
           icon: const Icon(Icons.settings_outlined),
-          tooltip: 'Settings',
+          tooltip: tr('Settings'),
           onPressed: _openSettings,
         ),
         PopupMenuButton<TaskSort>(
           key: _sortKey,
           icon: const Icon(Icons.sort_rounded),
-          tooltip: 'Sort tasks',
+          tooltip: tr('Sort tasks'),
           initialValue: state.sort,
           onSelected: (sort) => ref.read(tasksProvider.notifier).setSort(sort),
           itemBuilder: (ctx) => TaskSort.values
@@ -530,12 +568,12 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             onChanged: (_) => setState(() {}),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Search tasks',
+              hintText: tr('Search tasks'),
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _searchController.text.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: 'Clear search',
+                      tooltip: tr('Clear search'),
                       onPressed: () {
                         _searchController.clear();
                         setState(() {});
@@ -562,8 +600,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               ? Center(
                   child: Text(
                     query.isEmpty
-                        ? 'No tasks match these filters'
-                        : 'No tasks match your search',
+                        ? tr('No tasks match these filters')
+                        : tr('No tasks match your search'),
                     style: TextStyle(
                       color: Theme.of(context)
                           .colorScheme
@@ -574,6 +612,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 )
               : _TaskList(
                   tasks: searchedTasks,
+                  manual: state.sort == TaskSort.manual,
                   firstKey: _firstTaskKey,
                   selected: selected,
                   onSelect: (id) => setState(() {
@@ -616,6 +655,21 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     );
   }
 
+  void _openOneLineInput(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      sheetAnimationStyle: AppMotion.sheet,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: QuickAddSheet(
+          onSubmit: (text) => ref.read(tasksProvider.notifier).addTask(text),
+        ),
+      ),
+    );
+  }
+
   void _openManualInput(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
@@ -632,15 +686,15 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('New project detected'),
-        content: Text('Add «$projectName» as a new project?'),
+        title: Text(tr('New project detected')),
+        content: Text(tr('Add «{0}» as a new project?', {'0': projectName})),
         actions: [
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               ref.read(tasksProvider.notifier).dismissPendingTask();
             },
-            child: const Text('Use current'),
+            child: Text(tr('Use current')),
           ),
           FilledButton(
             onPressed: () {
@@ -652,7 +706,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               // Reload projects list so new project appears
               ref.read(projectsProvider.notifier).loadProjects();
             },
-            child: Text('Create «$projectName»'),
+            child: Text(tr('Create «{0}»', {'0': projectName})),
           ),
         ],
       ),
@@ -673,6 +727,9 @@ void _showEditDialog(BuildContext context, Task task) {
 class _TaskList extends ConsumerWidget {
   final List<Task> tasks;
 
+  /// Shows drag handles to reorder the tasks.
+  final bool manual;
+
   final Set<String> selected;
   final void Function(String id) onSelect;
 
@@ -681,39 +738,111 @@ class _TaskList extends ConsumerWidget {
 
   const _TaskList({
     required this.tasks,
+    this.manual = false,
     required this.firstKey,
     required this.selected,
     required this.onSelect,
   });
 
+  static const _padding = EdgeInsets.only(
+    top: 10,
+    left: 16,
+    right: 16,
+    bottom: 120,
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    Widget card(Task task) => TaskListItem(
+          key: ValueKey(task.id),
+          task: task,
+          selecting: selected.isNotEmpty,
+          selected: selected.contains(task.id),
+          onSelect: () => onSelect(task.id),
+          info: ref.watch(trackerInfoProvider(task.projectId)),
+          onToggle: () => ref.read(tasksProvider.notifier).toggleTask(task),
+          onDelete: () => ref.read(tasksProvider.notifier).deleteTask(task),
+          onEdit: () => _showEditDialog(context, task),
+          onToggleSubtask: (subtask) =>
+              ref.read(tasksProvider.notifier).toggleSubtask(task, subtask),
+        );
+
+    if (manual) return _reorderable(context, ref, card);
+
     return ScrollEdgeFade(
       child: ListView.separated(
-        padding: const EdgeInsets.only(
-          top: 10,
-          left: 16,
-          right: 16,
-          bottom: 120,
-        ),
+        padding: _padding,
         itemCount: tasks.length,
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
-          final task = tasks[index];
-          final item = TaskListItem(
-            key: ValueKey(task.id),
-            task: task,
-            selecting: selected.isNotEmpty,
-            selected: selected.contains(task.id),
-            onSelect: () => onSelect(task.id),
-            info: ref.watch(trackerInfoProvider(task.projectId)),
-            onToggle: () => ref.read(tasksProvider.notifier).toggleTask(task),
-            onDelete: () => ref.read(tasksProvider.notifier).deleteTask(task),
-            onEdit: () => _showEditDialog(context, task),
-            onToggleSubtask: (subtask) =>
-                ref.read(tasksProvider.notifier).toggleSubtask(task, subtask),
-          );
+          final item = card(tasks[index]);
           return index == 0 ? KeyedSubtree(key: firstKey, child: item) : item;
+        },
+      ),
+    );
+  }
+
+  /// The list with a handle on each card: long press still selects, so
+  /// dragging starts from the handle.
+  Widget _reorderable(
+    BuildContext context,
+    WidgetRef ref,
+    Widget Function(Task) card,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return ScrollEdgeFade(
+      child: ReorderableListView.builder(
+        padding: _padding,
+        buildDefaultDragHandles: false,
+        itemCount: tasks.length,
+        // newIndex already accounts for the removed item.
+        onReorderItem: (oldIndex, newIndex) =>
+            ref.read(tasksProvider.notifier).reorder(
+          [for (final t in tasks) t.id],
+          oldIndex,
+          newIndex,
+        ),
+        proxyDecorator: (child, _, animation) => AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) => Transform.scale(
+            scale: 1 + 0.03 * Curves.easeOut.transform(animation.value),
+            child: Material(
+              color: Colors.transparent,
+              elevation: 8 * animation.value,
+              shadowColor: Colors.black.withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(18),
+              child: child,
+            ),
+          ),
+          child: child,
+        ),
+        itemBuilder: (context, index) {
+          final task = tasks[index];
+          final row = Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                Expanded(child: card(task)),
+                ReorderableDragStartListener(
+                  index: index,
+                  child: Semantics(
+                    label: tr('Drag to reorder'),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 12, 0, 12),
+                      child: Icon(
+                        Icons.drag_indicator_rounded,
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+          return KeyedSubtree(
+            key: ValueKey('order-${task.id}'),
+            child: index == 0 ? KeyedSubtree(key: firstKey, child: row) : row,
+          );
         },
       ),
     );
@@ -739,7 +868,7 @@ class _EmptyProjectWidget extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'No tasks in this project',
+            tr('No tasks in this project'),
             style: TextStyle(
               fontSize: 16,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
@@ -749,7 +878,7 @@ class _EmptyProjectWidget extends StatelessWidget {
           FilledButton.icon(
             onPressed: onAddTask,
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Add task'),
+            label: Text(tr('Add task')),
           ),
         ],
       ),
@@ -760,36 +889,68 @@ class _EmptyProjectWidget extends StatelessWidget {
 class _BottomActions extends StatelessWidget {
   final VoidCallback onAddTap;
   final VoidCallback onMicTap;
+  final VoidCallback onLineTap;
   final GlobalKey addKey;
   final GlobalKey micKey;
+  final bool showAdd;
+  final bool showMic;
+  final bool showLine;
 
   const _BottomActions({
     required this.onAddTap,
     required this.onMicTap,
+    required this.onLineTap,
     required this.addKey,
     required this.micKey,
+    this.showAdd = true,
+    this.showMic = true,
+    this.showLine = true,
   });
 
   @override
   Widget build(BuildContext context) {
+    // Settings keep at least one way on; if all are off anyway, show all.
+    final none = !showAdd && !showMic && !showLine;
+    final add = none || showAdd;
+    final mic = none || showMic;
+    final line = none || showLine;
+    // The main button: voice, else one line, else the form.
+    final primaryLine = line && !mic;
+    final primaryAdd = add && !mic && !line;
+
+    final buttons = [
+      if (add)
+        _ActionFab(
+          key: addKey,
+          icon: Icons.add_rounded,
+          label: tr('Add task'),
+          onTap: onAddTap,
+          isPrimary: primaryAdd,
+        ),
+      if (mic)
+        _ActionFab(
+          key: micKey,
+          icon: Icons.mic_rounded,
+          label: tr('Add task by voice'),
+          onTap: onMicTap,
+          isPrimary: true,
+        ),
+      if (line)
+        _ActionFab(
+          icon: Icons.short_text_rounded,
+          label: tr('Add task in one line'),
+          onTap: onLineTap,
+          isPrimary: primaryLine,
+        ),
+    ];
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        _ActionFab(
-          key: addKey,
-          icon: Icons.add_rounded,
-          label: 'Add task',
-          onTap: onAddTap,
-        ),
-        const SizedBox(width: 20),
-        _ActionFab(
-          key: micKey,
-          icon: Icons.mic_rounded,
-          label: 'Add task by voice',
-          onTap: onMicTap,
-          isPrimary: true,
-        ),
+        for (var i = 0; i < buttons.length; i++) ...[
+          if (i > 0) const SizedBox(width: 20),
+          buttons[i],
+        ],
       ],
     );
   }
