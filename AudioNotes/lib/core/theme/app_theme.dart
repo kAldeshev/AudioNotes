@@ -17,7 +17,7 @@ abstract class AppTheme {
           seedColor: _seedColor,
           dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
         ).copyWith(
-          primary: const Color(0xFF2B7A8F),
+          primary: _seedColor,
           onPrimary: const Color(0xFFFFFFFF),
           primaryContainer: const Color(0xFFD5ECEE),
           onPrimaryContainer: const Color(0xFF0D3440),

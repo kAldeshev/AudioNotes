@@ -55,6 +55,12 @@ class _Ink {
     required this.highlighted,
   });
 
+  /// A highlighted card: muted text and lines are drawn in [text].
+  _Ink.on(this.background, this.text)
+      : muted = text.withValues(alpha: 0.7),
+        line = text.withValues(alpha: 0.25),
+        highlighted = true;
+
   final Color background;
   final Color text;
   final Color muted;
@@ -78,23 +84,11 @@ class _TaskListItemState extends State<TaskListItem>
   _Ink _ink(ThemeData theme, AppPalette palette) {
     final scheme = theme.colorScheme;
     if (widget.selected) {
-      return _Ink(
-        background: scheme.primaryContainer,
-        text: scheme.onPrimaryContainer,
-        muted: scheme.onPrimaryContainer.withValues(alpha: 0.7),
-        line: scheme.onPrimaryContainer.withValues(alpha: 0.25),
-        highlighted: true,
-      );
+      return _Ink.on(scheme.primaryContainer, scheme.onPrimaryContainer);
     }
     final task = widget.task;
     if (!task.isCompleted && task.priority == TaskPriority.high) {
-      return _Ink(
-        background: palette.highlight,
-        text: palette.onHighlight,
-        muted: palette.onHighlight.withValues(alpha: 0.7),
-        line: palette.onHighlight.withValues(alpha: 0.25),
-        highlighted: true,
-      );
+      return _Ink.on(palette.highlight, palette.onHighlight);
     }
     return _Ink(
       background: theme.cardTheme.color ?? scheme.surfaceContainerLow,
@@ -350,12 +344,12 @@ class _MetaRows extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = DateUtils.dateOnly(now);
 
     final rows = <Widget>[];
     final due = task.dueDate;
     if (due != null) {
-      final day = DateTime(due.year, due.month, due.day);
+      final day = DateUtils.dateOnly(due);
       final overdue = day.isBefore(today) && !task.isCompleted;
       final isToday = day == today;
       rows.add(_Meta(
@@ -403,12 +397,8 @@ class _MetaRows extends StatelessWidget {
       padding: const EdgeInsets.only(top: Space.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) const SizedBox(height: Space.xxs),
-            rows[i],
-          ],
-        ],
+        spacing: Space.xxs,
+        children: rows,
       ),
     );
   }

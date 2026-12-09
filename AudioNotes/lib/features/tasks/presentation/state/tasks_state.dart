@@ -53,14 +53,20 @@ enum DueFilter {
       };
 
   /// Whether a task due on [date] belongs here at [now]. Weeks start on
-  /// Monday; "Other" is everything outside this week and the next one.
-  bool matches(DateTime? date, DateTime now) {
+  /// [firstWeekday] (as in Settings); "Other" is everything outside this
+  /// week and the next one.
+  bool matches(
+    DateTime? date,
+    DateTime now, {
+    int firstWeekday = DateTime.monday,
+  }) {
     final today = DateTime(now.year, now.month, now.day);
     DateTime day(int offset) =>
         DateTime(today.year, today.month, today.day + offset);
-    final thisWeek = day(1 - today.weekday);
-    final nextWeek = day(8 - today.weekday);
-    final afterNextWeek = day(15 - today.weekday);
+    final back = (today.weekday - firstWeekday) % 7;
+    final thisWeek = day(-back);
+    final nextWeek = day(7 - back);
+    final afterNextWeek = day(14 - back);
     final d = date == null ? null : DateTime(date.year, date.month, date.day);
     bool within(DateTime from, DateTime to) =>
         d != null && !d.isBefore(from) && d.isBefore(to);
@@ -145,9 +151,12 @@ class TasksState extends Equatable {
       );
 
   /// Tasks of the current project after filters and sort; [info] holds the
-  /// statuses of that project.
-  List<Task> visibleTasks(TrackerInfo info) =>
-      _applySort(_applyFilters(_tasksInCurrentProject, info));
+  /// statuses of that project, [firstWeekday] the first day of a week.
+  List<Task> visibleTasks(
+    TrackerInfo info, {
+    int firstWeekday = DateTime.monday,
+  }) =>
+      _applySort(_applyFilters(tasksInCurrentProject, info, firstWeekday));
 
   /// The selected statuses that belong to the database of [info].
   Set<String> statusFilterFor(TrackerInfo info) => {
@@ -162,14 +171,18 @@ class TasksState extends Equatable {
 
   /// Ids of every task of the current project in manual order.
   List<String> get manualOrderOfProject => copyWith(sort: TaskSort.manual)
-      ._applySort(_tasksInCurrentProject)
+      ._applySort(tasksInCurrentProject)
       .map((t) => t.id)
       .toList();
 
-  List<Task> get _tasksInCurrentProject =>
+  List<Task> get tasksInCurrentProject =>
       tasks.where((t) => t.projectId == currentProjectId).toList();
 
-  List<Task> _applyFilters(List<Task> all, TrackerInfo info) {
+  List<Task> _applyFilters(
+    List<Task> all,
+    TrackerInfo info,
+    int firstWeekday,
+  ) {
     final now = DateTime.now();
     final status = statusFilterFor(info);
     return all
@@ -179,8 +192,11 @@ class TasksState extends Equatable {
                 status.contains(info.effectiveStatus(t.status,
                     isCompleted: t.isCompleted))) &&
             (dueFilter.isEmpty ||
-                dueFilter
-                    .any((f) => f.matches(t.dueDate ?? t.reminderAt, now))))
+                dueFilter.any((f) => f.matches(
+                      t.dueDate ?? t.reminderAt,
+                      now,
+                      firstWeekday: firstWeekday,
+                    ))))
         .toList();
   }
 

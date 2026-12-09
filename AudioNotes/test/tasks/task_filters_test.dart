@@ -25,7 +25,7 @@ void main() {
   // Thursday.
   final now = DateTime(2026, 12, 3, 15);
 
-  test('due buckets follow Monday-based weeks', () {
+  test('due buckets follow the chosen first day of the week', () {
     bool m(DueFilter f, DateTime? d) => f.matches(d, now);
     expect(m(DueFilter.today, DateTime(2026, 12, 3, 9)), isTrue);
     expect(m(DueFilter.tomorrow, DateTime(2026, 12, 4)), isTrue);
@@ -38,6 +38,17 @@ void main() {
     expect(m(DueFilter.other, DateTime(2026, 11, 29)), isTrue);
     expect(m(DueFilter.other, null), isTrue);
     expect(m(DueFilter.other, DateTime(2026, 12, 9)), isFalse);
+
+    // Weeks that start on Sunday: Sun 29 Nov – Sat 5 Dec.
+    bool s(DueFilter f, DateTime d) =>
+        f.matches(d, now, firstWeekday: DateTime.sunday);
+    expect(s(DueFilter.thisWeek, DateTime(2026, 11, 29)), isTrue);
+    expect(s(DueFilter.thisWeek, DateTime(2026, 12, 5)), isTrue);
+    expect(s(DueFilter.thisWeek, DateTime(2026, 12, 6)), isFalse);
+    expect(s(DueFilter.nextWeek, DateTime(2026, 12, 6)), isTrue);
+    expect(s(DueFilter.nextWeek, DateTime(2026, 12, 12)), isTrue);
+    expect(s(DueFilter.other, DateTime(2026, 12, 13)), isTrue);
+    expect(s(DueFilter.other, DateTime(2026, 11, 28)), isTrue);
   });
 
   test('filters combine, and a status of another database is ignored', () {

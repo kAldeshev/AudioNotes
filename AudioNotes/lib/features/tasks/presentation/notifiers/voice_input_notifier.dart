@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -19,7 +18,7 @@ String speechLocaleFor(String? setting) {
     case 'en':
       return 'en-US';
     default:
-      return L10n.current == AppLocale.en ? 'en-US|ru-RU' : 'ru-RU|en-US';
+      return L10n.isRussian ? 'ru-RU|en-US' : 'en-US|ru-RU';
   }
 }
 
@@ -27,6 +26,9 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
   static const _restartDelay = Duration(milliseconds: 1000);
 
   final SpeechToText _speech;
+
+  /// The voice language setting: 'auto', 'ru' or 'en'.
+  final String _language;
   final List<String> _completedSegments = [];
   Stopwatch _stopwatch = Stopwatch();
   Timer? _durationTimer;
@@ -37,8 +39,9 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
   bool _stopRequested = false;
   bool _disposed = false;
 
-  VoiceInputNotifier()
+  VoiceInputNotifier({String language = 'auto'})
       : _speech = SpeechToText(),
+        _language = language,
         super(const VoiceInputState());
 
   Future<void> startListening() async {
@@ -47,8 +50,7 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
     _currentSegment = '';
     _stopRequested = false;
     _stopwatch = Stopwatch();
-    final prefs = await SharedPreferences.getInstance();
-    _localeId = speechLocaleFor(prefs.getString(AppConstants.voiceLanguageKey));
+    _localeId = speechLocaleFor(_language);
     state = const VoiceInputState(status: VoiceInputStatus.initializing);
 
     final available = await _speech.initialize(

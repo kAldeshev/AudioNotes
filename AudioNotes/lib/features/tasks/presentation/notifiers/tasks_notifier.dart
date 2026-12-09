@@ -60,7 +60,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
   final Future<bool> Function(Future<bool> Function())? _exclusive;
   final TrackerInfo Function(String projectId)? _trackerInfo;
 
-  late final WidgetSyncService _widgetSync;
+  final _widgetSync = const WidgetSyncService();
   StreamSubscription<void>? _doneSub;
 
   /// Set once the first load is done, so reminder taps find their tasks.
@@ -119,7 +119,6 @@ class TasksNotifier extends StateNotifier<TasksState> {
               prefs.getString(AppConstants.currentProjectPrefKey) ??
                   AppConstants.inboxProjectId,
         )) {
-    _widgetSync = const WidgetSyncService();
     _doneSub = _reminderService.doneTapped.listen((_) => _applyDoneTaps());
     loadTasks().then((_) {
       _loaded = true;

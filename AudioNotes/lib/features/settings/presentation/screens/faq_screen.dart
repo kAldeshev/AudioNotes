@@ -25,20 +25,18 @@ class _FaqScreenState extends State<FaqScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ru = L10n.isRussian;
+    String pick(Bi text) => ru ? text.ru : text.en;
     final query = _search.text.trim().toLowerCase();
+    bool matches(String text) => text.toLowerCase().contains(query);
     final sections = [
       for (final s in faqSections)
         (
-          title: ru ? s.title.ru : s.title.en,
+          title: pick(s.title),
           items: [
             for (final i in s.items)
-              (q: ru ? i.q.ru : i.q.en, a: ru ? i.a.ru : i.a.en),
-          ].where(
-            (i) =>
-                query.isEmpty ||
-                i.q.toLowerCase().contains(query) ||
-                i.a.toLowerCase().contains(query),
-          ),
+              if (query.isEmpty || matches(pick(i.q)) || matches(pick(i.a)))
+                (q: pick(i.q), a: pick(i.a)),
+          ],
         ),
     ].where((s) => s.items.isNotEmpty).toList();
 

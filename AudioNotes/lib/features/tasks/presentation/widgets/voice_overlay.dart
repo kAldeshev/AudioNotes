@@ -79,68 +79,53 @@ class _VoiceOverlayState extends ConsumerState<VoiceOverlay> {
       ),
       child: Theme(
         data: onGlass,
-        child: Builder(
-          builder: (context) {
-            final theme = Theme.of(context);
-            return SafeArea(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _StatusHeader(
-                        status: voiceState.status,
-                        elapsed: voiceState.elapsed,
-                        theme: theme,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(Space.xl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _StatusHeader(status: voiceState.status),
+                  if (voiceState.errorMessage != null) ...[
+                    const SizedBox(height: Space.xs),
+                    Text(
+                      voiceState.errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: onGlass.colorScheme.error,
                       ),
-                      if (voiceState.errorMessage != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          voiceState.errorMessage!,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 20),
-                      _TimerRing(
-                        elapsed: voiceState.elapsed,
-                        level: voiceState.soundLevel,
-                        active: voiceState.isListening,
-                      ),
-                      const SizedBox(height: 16),
-                      WaveformVisualizer(
-                        soundLevel: voiceState.soundLevel,
-                        isActive: voiceState.isListening,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(height: 16),
-                      _TranscriptBox(
-                        text: voiceState.transcribedText,
-                        theme: theme,
-                      ),
-                      const SizedBox(height: 16),
-                      const VoiceHints(),
-                      const SizedBox(height: 20),
-                      _ActionRow(
-                        voiceState: voiceState,
-                        onStop: () => ref
-                            .read(voiceInputProvider.notifier)
-                            .stopListening(),
-                        onConfirm: () =>
-                            _confirmTask(voiceState.transcribedText),
-                        onCancel: _cancel,
-                        theme: theme,
-                      ),
-                    ],
+                    ),
+                  ],
+                  const SizedBox(height: Space.lg),
+                  _TimerRing(
+                    elapsed: voiceState.elapsed,
+                    level: voiceState.soundLevel,
+                    active: voiceState.isListening,
                   ),
-                ),
+                  const SizedBox(height: Space.md),
+                  WaveformVisualizer(
+                    soundLevel: voiceState.soundLevel,
+                    isActive: voiceState.isListening,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(height: Space.md),
+                  _TranscriptBox(text: voiceState.transcribedText),
+                  const SizedBox(height: Space.md),
+                  const VoiceHints(),
+                  const SizedBox(height: Space.lg),
+                  _ActionRow(
+                    voiceState: voiceState,
+                    onStop: () =>
+                        ref.read(voiceInputProvider.notifier).stopListening(),
+                    onConfirm: () => _confirmTask(voiceState.transcribedText),
+                    onCancel: _cancel,
+                  ),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
@@ -219,17 +204,12 @@ class _TimerRing extends StatelessWidget {
 
 class _StatusHeader extends StatelessWidget {
   final VoiceInputStatus status;
-  final Duration elapsed;
-  final ThemeData theme;
 
-  const _StatusHeader({
-    required this.status,
-    required this.elapsed,
-    required this.theme,
-  });
+  const _StatusHeader({required this.status});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final (icon, label, color) = switch (status) {
       VoiceInputStatus.initializing => (
           Icons.hourglass_top_rounded,
@@ -295,12 +275,12 @@ class _StatusHeader extends StatelessWidget {
 
 class _TranscriptBox extends StatelessWidget {
   final String text;
-  final ThemeData theme;
 
-  const _TranscriptBox({required this.text, required this.theme});
+  const _TranscriptBox({required this.text});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return AnimatedContainer(
       duration: AppMotion.duration,
       curve: AppMotion.curve,
@@ -341,18 +321,17 @@ class _ActionRow extends StatelessWidget {
   final VoidCallback onStop;
   final VoidCallback onConfirm;
   final VoidCallback onCancel;
-  final ThemeData theme;
 
   const _ActionRow({
     required this.voiceState,
     required this.onStop,
     required this.onConfirm,
     required this.onCancel,
-    required this.theme,
   });
 
   @override
   Widget build(BuildContext context) {
+    final listening = voiceState.isListening;
     return Row(
       children: [
         // Cancel
@@ -362,7 +341,6 @@ class _ActionRow extends StatelessWidget {
             icon: const Icon(Icons.close_rounded),
             label: Text(tr('Cancel')),
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
               side: const BorderSide(color: Colors.white70, width: 1.5),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
@@ -372,25 +350,18 @@ class _ActionRow extends StatelessWidget {
         // Main action
         Expanded(
           flex: 2,
-          child: voiceState.isListening
-              ? FilledButton.icon(
-                  onPressed: onStop,
-                  icon: const Icon(Icons.stop_rounded),
-                  label: Text(tr('Stop')),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: context.palette.gradientEnd,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                )
-              : FilledButton.icon(
-                  onPressed: voiceState.hasText ? onConfirm : null,
-                  icon: const Icon(Icons.add_task_rounded),
-                  label: Text(tr('Add Task')),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
+          // The glass theme draws it white with gradient-coloured text.
+          child: FilledButton.icon(
+            onPressed:
+                listening ? onStop : (voiceState.hasText ? onConfirm : null),
+            icon: Icon(
+              listening ? Icons.stop_rounded : Icons.add_task_rounded,
+            ),
+            label: Text(listening ? tr('Stop') : tr('Add Task')),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
         ),
       ],
     );

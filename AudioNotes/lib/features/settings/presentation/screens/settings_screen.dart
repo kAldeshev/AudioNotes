@@ -331,15 +331,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          ..._segmented(
+            theme,
             tr('Theme'),
-            style: TextStyle(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-            ),
-          ),
-          const SizedBox(height: 8),
-          SegmentedButton<ThemeMode>(
-            segments: [
+            [
               ButtonSegment(
                 value: ThemeMode.system,
                 label: Text(tr('System')),
@@ -356,58 +351,60 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 icon: const Icon(Icons.dark_mode_rounded, size: 18),
               ),
             ],
-            selected: {current},
-            onSelectionChanged: (modes) =>
-                ref.read(themeModeProvider.notifier).setTheme(modes.first),
-            style: const ButtonStyle(
-              visualDensity: VisualDensity.compact,
-            ),
+            current,
+            ref.read(themeModeProvider.notifier).setTheme,
           ),
           const SizedBox(height: 16),
-          Text(
+          ..._segmented(
+            theme,
             tr('Task card size'),
-            style: TextStyle(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-            ),
-          ),
-          const SizedBox(height: 8),
-          SegmentedButton<double>(
-            segments: [
+            [
               ButtonSegment(value: 0.85, label: Text(tr('Small'))),
               ButtonSegment(value: 1.0, label: Text(tr('Normal'))),
               ButtonSegment(value: 1.15, label: Text(tr('Large'))),
             ],
-            selected: {ref.watch(cardScaleProvider)},
-            onSelectionChanged: (v) =>
-                ref.read(cardScaleProvider.notifier).set(v.first),
-            style: const ButtonStyle(
-              visualDensity: VisualDensity.compact,
-            ),
+            ref.watch(cardScaleProvider),
+            ref.read(cardScaleProvider.notifier).set,
           ),
           const SizedBox(height: 16),
-          Text(
+          ..._segmented(
+            theme,
             tr('Week starts on'),
-            style: TextStyle(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-            ),
-          ),
-          const SizedBox(height: 8),
-          SegmentedButton<int>(
-            segments: [
+            [
               ButtonSegment(value: DateTime.monday, label: Text(tr('Monday'))),
               ButtonSegment(value: DateTime.sunday, label: Text(tr('Sunday'))),
             ],
-            selected: {ref.watch(weekStartProvider)},
-            onSelectionChanged: (v) =>
-                ref.read(weekStartProvider.notifier).set(v.first),
-            style: const ButtonStyle(
-              visualDensity: VisualDensity.compact,
-            ),
+            ref.watch(weekStartProvider),
+            ref.read(weekStartProvider.notifier).set,
           ),
         ],
       ),
     );
   }
+
+  /// A muted label over a compact single-choice segmented control.
+  List<Widget> _segmented<T>(
+    ThemeData theme,
+    String label,
+    List<ButtonSegment<T>> segments,
+    T selected,
+    void Function(T) onChanged,
+  ) =>
+      [
+        Text(
+          label,
+          style: TextStyle(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<T>(
+          segments: segments,
+          selected: {selected},
+          onSelectionChanged: (v) => onChanged(v.first),
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        ),
+      ];
 
   Widget _buildLanguageSection(
       WidgetRef ref, AppLanguage current, ThemeData theme) {
@@ -435,6 +432,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Widget _buildInputMethodsSection(WidgetRef ref, ThemeData theme) {
+    final voiceLanguage = ref.watch(voiceLanguageProvider);
     final ways = [
       (
         manualInputEnabledProvider,
@@ -477,20 +475,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             value: on[i],
             onChanged: on[i] && count == 1
                 ? null
-                : (v) => ref.read(ways[i].$1.notifier).setValue(v),
+                : (v) => ref.read(ways[i].$1.notifier).set(v),
           ),
         if (on[1])
           ListTile(
             leading: const Icon(Icons.translate_rounded),
             title: Text(tr('Recognition language')),
             subtitle: Text(
-              ref.watch(voiceLanguageProvider) == 'auto'
+              voiceLanguage == 'auto'
                   ? tr('Russian and English are told apart while you speak')
                   : tr('Only this language is recognized'),
               style: hint,
             ),
             trailing: DropdownButton<String>(
-              value: ref.watch(voiceLanguageProvider),
+              value: voiceLanguage,
               underline: const SizedBox.shrink(),
               items: [
                 DropdownMenuItem(value: 'auto', child: Text(tr('Automatic'))),

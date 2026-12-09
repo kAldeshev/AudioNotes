@@ -295,9 +295,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     });
 
     // Only what is visible can be changed, so nothing hidden gets deleted.
-    final visible = tasksState.isLoading
-        ? <String>{}
-        : _searched(tasksState).map((t) => t.id).toSet();
+    final searched =
+        tasksState.isLoading ? const <Task>[] : _searched(tasksState);
+    final visible = searched.map((t) => t.id).toSet();
     final selected = _selectedIds.intersection(visible);
     final selecting = selected.isNotEmpty;
 
@@ -330,7 +330,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                   children: [
                     if (!selecting) _buildHeader(theme, tasksState),
                     const UpdateBanner(),
-                    Expanded(child: _buildBody(tasksState, selected)),
+                    Expanded(child: _buildBody(tasksState, selected, searched)),
                   ],
                 ),
               ),
@@ -356,7 +356,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
 
   List<Task> _searched(TasksState state) {
     final query = _searchController.text.trim().toLowerCase();
-    var tasks = state.visibleTasks(_trackerInfo(state));
+    var tasks = state.visibleTasks(
+      _trackerInfo(state),
+      firstWeekday: ref.watch(weekStartProvider),
+    );
     final day = _day;
     if (day != null) {
       tasks = tasks.where((t) {
@@ -380,7 +383,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     Set<String> selected,
     Set<String> visible,
   ) {
-    final info = ref.watch(trackerInfoProvider(state.currentProjectId));
+    final info = _trackerInfo(state);
     return AppBar(
       leading: IconButton(
         icon: const Icon(Icons.close_rounded),
@@ -460,8 +463,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         : projects.where((p) => p.id == state.currentProjectId).firstOrNull ??
             projects.first;
 
-    final projectTasks =
-        state.tasks.where((t) => t.projectId == state.currentProjectId);
+    final projectTasks = state.tasksInCurrentProject;
     final completed = projectTasks.where((t) => t.isCompleted).length;
     final total = projectTasks.length;
 
@@ -573,11 +575,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               firstWeekday: ref.watch(weekStartProvider),
               weekOffset: _weekOffset,
               selected: _day,
-              tasks: projectTasks.toList(),
+              tasks: projectTasks,
               onWeekChanged: (offset) => setState(() => _weekOffset = offset),
               onDayTap: (day) => setState(
-                () => _day =
-                    _day != null && DateUtils.isSameDay(_day, day) ? null : day,
+                () => _day = DateUtils.isSameDay(_day, day) ? null : day,
               ),
             ),
           ),
@@ -595,14 +596,14 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     );
   }
 
-  Widget _buildBody(TasksState state, Set<String> selected) {
+  Widget _buildBody(
+    TasksState state,
+    Set<String> selected,
+    List<Task> searchedTasks,
+  ) {
     if (state.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-
-    final currentProjectTasks = state.tasks
-        .where((t) => t.projectId == state.currentProjectId)
-        .toList();
 
     // Truly empty (no tasks at all)
     if (state.tasks.isEmpty) {
@@ -610,14 +611,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     }
 
     // No tasks in this project
-    if (currentProjectTasks.isEmpty) {
+    if (state.tasksInCurrentProject.isEmpty) {
       return _EmptyProjectWidget(
         onAddTask: () => _openManualInput(context),
       );
     }
 
     final query = _searchController.text.trim();
-    final searchedTasks = _searched(state);
 
     return Column(
       children: [
@@ -667,6 +667,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 )
               : _TaskList(
                   tasks: searchedTasks,
+                  info: _trackerInfo(state),
                   manual: state.sort == TaskSort.manual,
                   firstKey: _firstTaskKey,
                   selected: selected,
@@ -785,6 +786,9 @@ void _showEditDialog(BuildContext context, Task task) {
 class _TaskList extends ConsumerWidget {
   final List<Task> tasks;
 
+  /// Tracker of the current project, which every listed task belongs to.
+  final TrackerInfo info;
+
   /// Shows drag handles to reorder the tasks.
   final bool manual;
 
@@ -796,6 +800,7 @@ class _TaskList extends ConsumerWidget {
 
   const _TaskList({
     required this.tasks,
+    required this.info,
     this.manual = false,
     required this.firstKey,
     required this.selected,
@@ -820,7 +825,7 @@ class _TaskList extends ConsumerWidget {
             selecting: selected.isNotEmpty,
             selected: selected.contains(task.id),
             onSelect: () => onSelect(task.id),
-            info: ref.watch(trackerInfoProvider(task.projectId)),
+            info: info,
             onToggle: () => ref.read(tasksProvider.notifier).toggleTask(task),
             onDelete: () => ref.read(tasksProvider.notifier).deleteTask(task),
             onEdit: () => _showEditDialog(context, task),
@@ -1008,12 +1013,8 @@ class _BottomActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        for (var i = 0; i < buttons.length; i++) ...[
-          if (i > 0) const SizedBox(width: 20),
-          buttons[i],
-        ],
-      ],
+      spacing: 20,
+      children: buttons,
     );
   }
 }
@@ -1044,11 +1045,7 @@ class _ActionFab extends StatelessWidget {
     final bgColor = !isPrimary
         ? (dark ? scheme.surfaceContainerHighest : Colors.white)
         : scheme.primary;
-    final fgColor = !isPrimary
-        ? scheme.primary
-        : dark
-            ? scheme.onPrimary
-            : Colors.white;
+    final fgColor = isPrimary ? scheme.onPrimary : scheme.primary;
     final double size =
         isPrimary ? AppConstants.fabSize - 4 : AppConstants.fabSize - 16;
 
@@ -1081,8 +1078,7 @@ class _ActionFab extends StatelessWidget {
                     ? BorderSide.none
                     : BorderSide(
                         color: scheme.primary.withValues(
-                          alpha:
-                              theme.brightness == Brightness.dark ? 0.7 : 0.3,
+                          alpha: dark ? 0.7 : 0.3,
                         ),
                         width: 1.5,
                       ),
@@ -1154,7 +1150,6 @@ class _WeekStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final today = DateUtils.dateOnly(DateTime.now());
     final back = (today.weekday - firstWeekday) % 7;
     final start = today.add(Duration(days: weekOffset * 7 - back));
@@ -1164,6 +1159,8 @@ class _WeekStrip extends StatelessWidget {
         if (t.dueDate != null && !t.isCompleted) DateUtils.dateOnly(t.dueDate!),
     };
     final locale = Localizations.localeOf(context).toString();
+    final weekday = DateFormat.E(locale);
+    final fullDate = DateFormat.MMMMEEEEd(locale);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1179,12 +1176,11 @@ class _WeekStrip extends StatelessWidget {
             Expanded(
               child: _DayCell(
                 day: day,
-                label: DateFormat.E(locale).format(day),
-                selected:
-                    selected != null && DateUtils.isSameDay(selected, day),
+                label: weekday.format(day),
+                semanticLabel: fullDate.format(day),
+                selected: DateUtils.isSameDay(selected, day),
                 today: day == today,
                 busy: busy.contains(day),
-                theme: theme,
                 onTap: () => onDayTap(day),
               ),
             ),
@@ -1198,33 +1194,34 @@ class _DayCell extends StatelessWidget {
   const _DayCell({
     required this.day,
     required this.label,
+    required this.semanticLabel,
     required this.selected,
     required this.today,
     required this.busy,
-    required this.theme,
     required this.onTap,
   });
 
   final DateTime day;
   final String label;
+  final String semanticLabel;
   final bool selected;
   final bool today;
   final bool busy;
-  final ThemeData theme;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final dark = theme.brightness == Brightness.dark;
-    final selectedText =
-        dark ? const Color(0xFF111114) : theme.colorScheme.primary;
+    final theme = Theme.of(context);
+    // The selected day is a white pill: dark text on it in dark mode.
+    final selectedText = theme.brightness == Brightness.dark
+        ? context.palette.onPillStrong
+        : theme.colorScheme.primary;
     final fg = selected ? selectedText : Colors.white;
     final muted = selected ? selectedText : Colors.white.withValues(alpha: 0.7);
     return Semantics(
       button: true,
       selected: selected,
-      label: DateFormat.MMMMEEEEd(Localizations.localeOf(context).toString())
-          .format(day),
+      label: semanticLabel,
       excludeSemantics: true,
       child: Pressable(
         pressedScale: 0.94,
@@ -1234,10 +1231,10 @@ class _DayCell extends StatelessWidget {
             duration: AppMotion.duration,
             curve: AppMotion.curve,
             margin: const EdgeInsets.symmetric(horizontal: 2),
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: Space.xs),
             decoration: BoxDecoration(
               color: selected ? Colors.white : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Radii.control),
               border: today && !selected
                   ? Border.all(color: Colors.white.withValues(alpha: 0.6))
                   : null,

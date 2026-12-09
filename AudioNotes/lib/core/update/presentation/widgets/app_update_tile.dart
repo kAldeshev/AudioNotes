@@ -109,9 +109,10 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
           title:
               Text(tr('Version {0} is available', {'0': update.versionName})),
           content: Text(
-            update.releaseNotes.isEmpty
-                ? tr('Download and install this update?')
-                : update.releaseNotes,
+            switch (update.notes(russian: L10n.isRussian)) {
+              '' => tr('Download and install this update?'),
+              final notes => notes,
+            },
           ),
           actions: [
             TextButton(

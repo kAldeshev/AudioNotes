@@ -355,9 +355,6 @@ const ruStrings = <String, String>{
   'Tasks not synced: {0}': 'Не синхронизировано задач: {0}',
   'Last sync failed. {0}': 'Последняя синхронизация не удалась. {0}',
   'No backups yet': 'Копий пока нет',
-  'Enable widget data sync': 'Обновлять данные виджета',
-  'Updates the task count shown on the widget':
-      'Обновляет число задач на виджете',
   'Long-press your home screen → Widgets → AudioNotes to add the widget.':
       'Нажмите и удерживайте рабочий стол → Виджеты → AudioNotes, чтобы добавить виджет.',
   'Show the tour again': 'Пройти обучение снова',

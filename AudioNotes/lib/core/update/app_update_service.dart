@@ -13,7 +13,9 @@ class AppUpdateManifest {
   final String apkAsset;
   final Uri apkUrl;
   final String sha256;
+  /// Russian notes; old app versions read only this field.
   final String releaseNotes;
+  final String releaseNotesEn;
 
   const AppUpdateManifest({
     required this.versionCode,
@@ -23,7 +25,12 @@ class AppUpdateManifest {
     required this.apkUrl,
     required this.sha256,
     required this.releaseNotes,
+    this.releaseNotesEn = '',
   });
+
+  /// The notes in the app's language, falling back to the Russian text.
+  String notes({required bool russian}) =>
+      russian || releaseNotesEn.isEmpty ? releaseNotes : releaseNotesEn;
 
   factory AppUpdateManifest.fromMap(
     Map<String, dynamic> map, {
@@ -35,13 +42,15 @@ class AppUpdateManifest {
     final apkAsset = map['apkAsset'];
     final sha256Value = map['sha256'];
     final releaseNotes = map['releaseNotes'] ?? '';
+    final releaseNotesEn = map['releaseNotesEn'] ?? '';
 
     if (versionCode is! int ||
         versionName is! String ||
         packageName is! String ||
         apkAsset is! String ||
         sha256Value is! String ||
-        releaseNotes is! String) {
+        releaseNotes is! String ||
+        releaseNotesEn is! String) {
       throw const FormatException('Update information is incomplete.');
     }
     if (!RegExp(r'^[A-Za-z0-9._-]+\.apk$', caseSensitive: false)
@@ -60,6 +69,7 @@ class AppUpdateManifest {
       apkUrl: apkUrl,
       sha256: sha256Value.toLowerCase(),
       releaseNotes: releaseNotes,
+      releaseNotesEn: releaseNotesEn,
     );
   }
 }
@@ -244,6 +254,7 @@ class AppUpdateService {
         'apkUrl': update.apkUrl.toString(),
         'sha256': update.sha256,
         'releaseNotes': update.releaseNotes,
+        'releaseNotesEn': update.releaseNotesEn,
       }),
       flush: true,
     );

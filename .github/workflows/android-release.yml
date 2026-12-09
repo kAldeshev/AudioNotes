@@ -131,6 +131,11 @@ jobs:
               "apkAsset": "app-release.apk",
               "sha256": os.environ["SHA256"],
               "releaseNotes": open("RELEASE_NOTES.md", encoding="utf-8").read().strip(),
+              "releaseNotesEn": (
+                  open("RELEASE_NOTES.en.md", encoding="utf-8").read().strip()
+                  if os.path.exists("RELEASE_NOTES.en.md")
+                  else ""
+              ),
           }
           with open("update.json", "w", encoding="utf-8") as output:
               json.dump(manifest, output, ensure_ascii=False, indent=2)

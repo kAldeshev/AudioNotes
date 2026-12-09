@@ -32,7 +32,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.orange,
     required this.yellow,
     required this.green,
-    required this.mint,
     required this.teal,
     required this.blue,
     required this.indigo,
@@ -41,16 +40,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.brown,
     required this.gray,
     required this.voice,
-    required this.onVoice,
     required this.separator,
-    required this.chrome,
     required this.highlight,
     required this.onHighlight,
     required this.pillStrong,
     required this.onPillStrong,
     required this.pillSoft,
     required this.onPillSoft,
-    required this.cardShadow,
     required this.gradientStart,
     required this.gradientEnd,
   });
@@ -59,7 +55,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color orange;
   final Color yellow;
   final Color green;
-  final Color mint;
   final Color teal;
   final Color blue;
   final Color indigo;
@@ -70,13 +65,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   /// The record button: warm, so it stands apart from everything else.
   final Color voice;
-  final Color onVoice;
 
   /// Hairline between grouped rows and around floating surfaces.
   final Color separator;
-
-  /// Translucent material behind floating controls.
-  final Color chrome;
 
   /// Fill of an important card (open high-priority task) and its text.
   final Color highlight;
@@ -87,8 +78,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color onPillStrong;
   final Color pillSoft;
   final Color onPillSoft;
-
-  final Color cardShadow;
 
   /// The sea-glass gradient behind the header and the voice screen.
   final Color gradientStart;
@@ -105,7 +94,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     orange: Color(0xFFC93400),
     yellow: Color(0xFF9A5B00),
     green: Color(0xFF248A3D),
-    mint: Color(0xFF0C817B),
     teal: Color(0xFF0071A4),
     blue: Color(0xFF0040DD),
     indigo: Color(0xFF3634A3),
@@ -114,16 +102,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
     brown: Color(0xFF7F6545),
     gray: Color(0xFF6C6C70),
     voice: Color(0xFFE39B2E),
-    onVoice: Color(0xFFFFFFFF),
     separator: Color(0x1F3C3C43),
-    chrome: Color(0xD9FFFFFF),
     highlight: Color(0xFFD9EFEC),
     onHighlight: Color(0xFF0F3138),
     pillStrong: Color(0xFF1C2A31),
     onPillStrong: Color(0xFFFFFFFF),
     pillSoft: Color(0xFFEEF2F4),
     onPillSoft: Color(0xFF3F4F57),
-    cardShadow: Color(0x2E1E4A5A),
     gradientStart: Color(0xFF8FD3C6),
     gradientEnd: Color(0xFF4886AC),
   );
@@ -133,7 +118,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     orange: Color(0xFFFFB340),
     yellow: Color(0xFFFFD426),
     green: Color(0xFF30DB5B),
-    mint: Color(0xFF66D4CF),
     teal: Color(0xFF5DE6FF),
     blue: Color(0xFF409CFF),
     indigo: Color(0xFF7D7AFF),
@@ -142,16 +126,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
     brown: Color(0xFFB59469),
     gray: Color(0xFFAEAEB2),
     voice: Color(0xFFF0B04A),
-    onVoice: Color(0xFFFFFFFF),
     separator: Color(0x3D8E8E93),
-    chrome: Color(0xE02A2A2D),
     highlight: Color(0xFFB9CCF6),
     onHighlight: Color(0xFF12161F),
     pillStrong: Color(0xFFFFFFFF),
     onPillStrong: Color(0xFF111114),
     pillSoft: Color(0xFF38383C),
     onPillSoft: Color(0xFFE4E4E8),
-    cardShadow: Color(0x00000000),
     gradientStart: Color(0xFF3A4E73),
     gradientEnd: Color(0xFF1C2230),
   );
@@ -188,7 +169,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
       orange: l(orange, other.orange),
       yellow: l(yellow, other.yellow),
       green: l(green, other.green),
-      mint: l(mint, other.mint),
       teal: l(teal, other.teal),
       blue: l(blue, other.blue),
       indigo: l(indigo, other.indigo),
@@ -197,16 +177,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
       brown: l(brown, other.brown),
       gray: l(gray, other.gray),
       voice: l(voice, other.voice),
-      onVoice: l(onVoice, other.onVoice),
       separator: l(separator, other.separator),
-      chrome: l(chrome, other.chrome),
       highlight: l(highlight, other.highlight),
       onHighlight: l(onHighlight, other.onHighlight),
       pillStrong: l(pillStrong, other.pillStrong),
       onPillStrong: l(onPillStrong, other.onPillStrong),
       pillSoft: l(pillSoft, other.pillSoft),
       onPillSoft: l(onPillSoft, other.onPillSoft),
-      cardShadow: l(cardShadow, other.cardShadow),
       gradientStart: l(gradientStart, other.gradientStart),
       gradientEnd: l(gradientEnd, other.gradientEnd),
     );

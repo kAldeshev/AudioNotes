@@ -1,0 +1,3 @@
+- Update notes are shown in the app's language (starting with the next update).
+- The "This week" and "Next week" filters follow the first day of the week from Settings.
+- The main screen and voice input do less work and respond faster.

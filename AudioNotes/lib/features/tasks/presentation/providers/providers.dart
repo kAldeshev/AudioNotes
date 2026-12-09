@@ -60,85 +60,36 @@ enum WidgetLaunch {
 final widgetLaunchProvider = StateProvider<WidgetLaunch?>((ref) => null);
 
 /// Whether the "+" button for typing a task is shown on the task list.
-final manualInputEnabledProvider =
-    StateNotifierProvider<_BoolPrefNotifier, bool>(
-  (ref) => _BoolPrefNotifier(
-    ref.watch(sharedPreferencesProvider),
-    AppConstants.manualInputEnabledKey,
-    defaultValue: true,
-  ),
+final manualInputEnabledProvider = _prefProvider(
+  AppConstants.manualInputEnabledKey,
+  true,
 );
 
 /// Whether the microphone button for dictating a task is shown.
-final voiceInputEnabledProvider =
-    StateNotifierProvider<_BoolPrefNotifier, bool>(
-  (ref) => _BoolPrefNotifier(
-    ref.watch(sharedPreferencesProvider),
-    AppConstants.voiceInputEnabledKey,
-    defaultValue: true,
-  ),
+final voiceInputEnabledProvider = _prefProvider(
+  AppConstants.voiceInputEnabledKey,
+  true,
 );
 
 /// Recognition language for dictation: 'auto', 'ru' or 'en'.
-final voiceLanguageProvider =
-    StateNotifierProvider<VoiceLanguageNotifier, String>(
-  (ref) => VoiceLanguageNotifier(ref.watch(sharedPreferencesProvider)),
+final voiceLanguageProvider = _prefProvider(
+  AppConstants.voiceLanguageKey,
+  'auto',
 );
-
-class VoiceLanguageNotifier extends StateNotifier<String> {
-  VoiceLanguageNotifier(this._prefs)
-      : super(_prefs.getString(AppConstants.voiceLanguageKey) ?? 'auto');
-
-  final SharedPreferences _prefs;
-
-  Future<void> set(String value) async {
-    state = value;
-    await _prefs.setString(AppConstants.voiceLanguageKey, value);
-  }
-}
 
 /// How large task cards are drawn in the list.
-final cardScaleProvider = StateNotifierProvider<CardScaleNotifier, double>(
-  (ref) => CardScaleNotifier(ref.watch(sharedPreferencesProvider)),
-);
-
-class CardScaleNotifier extends StateNotifier<double> {
-  CardScaleNotifier(this._prefs)
-      : super(_prefs.getDouble(AppConstants.cardScaleKey) ?? 1.0);
-
-  final SharedPreferences _prefs;
-
-  Future<void> set(double value) async {
-    state = value;
-    await _prefs.setDouble(AppConstants.cardScaleKey, value);
-  }
-}
+final cardScaleProvider = _prefProvider(AppConstants.cardScaleKey, 1.0);
 
 /// The day the week strip on the main screen starts with.
-final weekStartProvider = StateNotifierProvider<WeekStartNotifier, int>(
-  (ref) => WeekStartNotifier(ref.watch(sharedPreferencesProvider)),
+final weekStartProvider = _prefProvider(
+  AppConstants.weekStartKey,
+  DateTime.monday,
 );
 
-class WeekStartNotifier extends StateNotifier<int> {
-  WeekStartNotifier(this._prefs)
-      : super(_prefs.getInt(AppConstants.weekStartKey) ?? DateTime.monday);
-
-  final SharedPreferences _prefs;
-
-  Future<void> set(int value) async {
-    state = value;
-    await _prefs.setInt(AppConstants.weekStartKey, value);
-  }
-}
-
 /// Whether the button for typing a whole task in one line is shown.
-final oneLineInputEnabledProvider =
-    StateNotifierProvider<_BoolPrefNotifier, bool>(
-  (ref) => _BoolPrefNotifier(
-    ref.watch(sharedPreferencesProvider),
-    AppConstants.oneLineInputEnabledKey,
-    defaultValue: true,
-  ),
+final oneLineInputEnabledProvider = _prefProvider(
+  AppConstants.oneLineInputEnabledKey,
+  true,
 );
 
 /// How reminders of high-priority tasks repeat until the task is done.
@@ -151,16 +102,35 @@ final persistentRemindersProvider =
   ),
 );
 
-class _BoolPrefNotifier extends StateNotifier<bool> {
-  _BoolPrefNotifier(this._prefs, this._key, {required bool defaultValue})
-      : super(_prefs.getBool(_key) ?? defaultValue);
+StateNotifierProvider<_PrefNotifier<T>, T> _prefProvider<T extends Object>(
+  String key,
+  T defaultValue,
+) =>
+    StateNotifierProvider<_PrefNotifier<T>, T>(
+      (ref) => _PrefNotifier(
+        ref.watch(sharedPreferencesProvider),
+        key,
+        defaultValue,
+      ),
+    );
+
+/// A setting kept in SharedPreferences under [_key].
+class _PrefNotifier<T extends Object> extends StateNotifier<T> {
+  _PrefNotifier(this._prefs, this._key, T defaultValue)
+      : super(_prefs.get(_key) as T? ?? defaultValue);
 
   final SharedPreferences _prefs;
   final String _key;
 
-  Future<void> setValue(bool v) async {
-    await _prefs.setBool(_key, v);
-    state = v;
+  Future<void> set(T value) async {
+    state = value;
+    await switch (value) {
+      final bool v => _prefs.setBool(_key, v),
+      final int v => _prefs.setInt(_key, v),
+      final double v => _prefs.setDouble(_key, v),
+      final String v => _prefs.setString(_key, v),
+      _ => throw UnsupportedError('Unsupported setting type $T'),
+    };
   }
 }
 
@@ -338,5 +308,5 @@ final tasksProvider = StateNotifierProvider<TasksNotifier, TasksState>((ref) {
 
 final voiceInputProvider =
     StateNotifierProvider.autoDispose<VoiceInputNotifier, VoiceInputState>(
-  (ref) => VoiceInputNotifier(),
+  (ref) => VoiceInputNotifier(language: ref.read(voiceLanguageProvider)),
 );

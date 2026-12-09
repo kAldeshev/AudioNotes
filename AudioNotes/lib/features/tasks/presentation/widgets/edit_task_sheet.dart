@@ -109,7 +109,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
         20,
         0,
         20,
-        MediaQuery.of(context).viewInsets.bottom + 24,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -178,11 +178,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr('Status'),
-          style: _labelStyle(theme),
-        ),
-        const SizedBox(height: 8),
+        _sectionLabel(theme, tr('Status')),
         InputDecorator(
           decoration: const InputDecoration(
             isDense: true,
@@ -218,11 +214,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr('Assignee'),
-          style: _labelStyle(theme),
-        ),
-        const SizedBox(height: 8),
+        _sectionLabel(theme, tr('Assignee')),
         Wrap(
           spacing: 8,
           children: [
@@ -253,11 +245,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr('Project'),
-          style: _labelStyle(theme),
-        ),
-        const SizedBox(height: 8),
+        _sectionLabel(theme, tr('Project')),
         InputDecorator(
           decoration: const InputDecoration(
             isDense: true,
@@ -287,11 +275,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr('Category'),
-          style: _labelStyle(theme),
-        ),
-        const SizedBox(height: 8),
+        _sectionLabel(theme, tr('Category')),
         InputDecorator(
           decoration: const InputDecoration(
             isDense: true,
@@ -318,11 +302,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr('Priority'),
-          style: _labelStyle(theme),
-        ),
-        const SizedBox(height: 8),
+        _sectionLabel(theme, tr('Priority')),
         SegmentedButton<TaskPriority>(
           showSelectedIcon: false,
           segments: [
@@ -351,11 +331,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr('Reminder'),
-          style: _labelStyle(theme),
-        ),
-        const SizedBox(height: 8),
+        _sectionLabel(theme, tr('Reminder')),
         Row(
           children: [
             Expanded(
@@ -416,11 +392,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr('Due date'),
-          style: _labelStyle(theme),
-        ),
-        const SizedBox(height: 8),
+        _sectionLabel(theme, tr('Due date')),
         Row(
           children: [
             Expanded(
@@ -579,11 +551,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr('Repeat'),
-          style: _labelStyle(theme),
-        ),
-        const SizedBox(height: 8),
+        _sectionLabel(theme, tr('Repeat')),
         Row(
           children: [
             Expanded(
