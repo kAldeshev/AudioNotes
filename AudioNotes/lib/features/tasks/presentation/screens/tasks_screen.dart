@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/auth/domain/entities/auth_status.dart';
 import '../../../../core/auth/presentation/providers/auth_providers.dart';
@@ -10,6 +14,7 @@ import '../../../../core/auth/presentation/state/auth_state.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/design/motion.dart';
+import '../../../../core/design/tokens.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../features/calendar/presentation/screens/calendar_screen.dart';
 import '../../../../features/settings/presentation/screens/settings_screen.dart';
@@ -18,7 +23,6 @@ import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../../notion_sync/domain/entities/tracker_info.dart';
 import '../../../notion_sync/presentation/providers/notion_providers.dart';
 import '../../../shared_projects/presentation/providers/shared_projects_providers.dart';
-import '../../../shared_projects/presentation/screens/invitations_screen.dart';
 import '../../../tutorial/presentation/tutorial_overlay.dart';
 import '../../../tutorial/presentation/tutorial_progress.dart';
 import '../../domain/entities/task.dart';
@@ -46,6 +50,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   final TextEditingController _searchController = TextEditingController();
   late final Timer _recurrenceTimer;
   final Set<String> _selectedIds = {};
+
+  /// A day picked in the week strip: only tasks due that day are shown.
+  DateTime? _day;
+  int _weekOffset = 0;
 
   // Targets of the guided tour.
   final _micKey = GlobalKey();
@@ -303,12 +311,33 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       child: Scaffold(
         appBar: selecting
             ? _buildSelectionBar(tasksState, selected, visible)
-            : _buildAppBar(theme, tasksState),
-        body: Column(
-          children: [
-            const UpdateBanner(),
-            Expanded(child: _buildBody(tasksState, selected)),
-          ],
+            : null,
+        body: AnnotatedRegion<SystemUiOverlayStyle>(
+          // The header text is light in both themes.
+          value: SystemUiOverlayStyle.light,
+          child: Stack(
+            children: [
+              if (theme.brightness == Brightness.light)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: MediaQuery.paddingOf(context).top + 360,
+                  child: const _HeaderBackdrop(),
+                ),
+              SafeArea(
+                bottom: false,
+                top: !selecting,
+                child: Column(
+                  children: [
+                    if (!selecting) _buildHeader(theme, tasksState),
+                    const UpdateBanner(),
+                    Expanded(child: _buildBody(tasksState, selected)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         floatingActionButton: selecting
             ? null
@@ -329,7 +358,14 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
 
   List<Task> _searched(TasksState state) {
     final query = _searchController.text.trim().toLowerCase();
-    final tasks = state.visibleTasks(_trackerInfo(state));
+    var tasks = state.visibleTasks(_trackerInfo(state));
+    final day = _day;
+    if (day != null) {
+      tasks = tasks.where((t) {
+        final due = t.dueDate;
+        return due != null && DateUtils.isSameDay(due, day);
+      }).toList();
+    }
     if (query.isEmpty) return tasks;
     return tasks
         .where((task) => task.title.toLowerCase().contains(query))
@@ -414,7 +450,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     await ref.read(tasksProvider.notifier).deleteTasks(ids);
   }
 
-  PreferredSizeWidget _buildAppBar(ThemeData theme, TasksState state) {
+  Widget _buildHeader(ThemeData theme, TasksState state) {
     // Keep sharedProjectsProvider alive for invitation listening + task sync.
     final pendingInvitationsCount = ref.watch(
       sharedProjectsProvider.select((s) => s.pendingInvitations.length),
@@ -426,107 +462,138 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         : projects.where((p) => p.id == state.currentProjectId).firstOrNull ??
             projects.first;
 
-    final completed = state.tasks
-        .where((t) => t.isCompleted && t.projectId == state.currentProjectId)
-        .length;
-    final total =
-        state.tasks.where((t) => t.projectId == state.currentProjectId).length;
+    final projectTasks =
+        state.tasks.where((t) => t.projectId == state.currentProjectId);
+    final completed = projectTasks.where((t) => t.isCompleted).length;
+    final total = projectTasks.length;
 
-    return AppBar(
-      title: Column(
+    const fg = Colors.white;
+    final fgMuted = Colors.white.withValues(alpha: 0.72);
+    final iconStyle = IconButton.styleFrom(foregroundColor: fg);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.xxs, Space.xs, 0),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
-            key: _projectKey,
-            onTap: () => _openProjectSelector(context),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  currentProject?.name ?? tr('AudioNotes'),
-                  style: theme.textTheme.titleLarge,
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.expand_more_rounded,
-                  size: 20,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                ),
-              ],
-            ),
-          ),
           Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
+              const SyncStatusIndicator(),
               if (total > 0) ...[
-                Text(
-                  tr('{0} / {1} completed', {'0': completed, '1': total}),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                    fontWeight: FontWeight.w400,
+                const SizedBox(width: Space.xs),
+                Flexible(
+                  child: Text(
+                    tr('{0} / {1} completed', {'0': completed, '1': total}),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(color: fgMuted),
                   ),
                 ),
-                const SizedBox(width: 10),
               ],
-              const SyncStatusIndicator(),
+              const Spacer(),
+              IconButton(
+                key: _calendarKey,
+                style: iconStyle,
+                icon: const Icon(Icons.calendar_month_outlined),
+                tooltip: tr('Calendar view'),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CalendarScreen(),
+                  ),
+                ),
+              ),
+              IconButton(
+                style: iconStyle,
+                icon: const Icon(Icons.auto_awesome_outlined),
+                tooltip: tr('AI Insights'),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AIInsightsScreen(),
+                  ),
+                ),
+              ),
+              PopupMenuButton<TaskSort>(
+                key: _sortKey,
+                icon: const Icon(Icons.swap_vert_rounded, color: fg),
+                tooltip: tr('Sort tasks'),
+                initialValue: state.sort,
+                onSelected: (sort) =>
+                    ref.read(tasksProvider.notifier).setSort(sort),
+                itemBuilder: (ctx) => TaskSort.values
+                    .map((s) => PopupMenuItem(value: s, child: Text(s.label)))
+                    .toList(),
+              ),
+              IconButton(
+                key: _settingsKey,
+                style: iconStyle,
+                icon: const Icon(Icons.settings_outlined),
+                tooltip: tr('Settings'),
+                onPressed: _openSettings,
+              ),
             ],
           ),
-        ],
-      ),
-      actions: [
-        IconButton(
-          key: _calendarKey,
-          icon: const Icon(Icons.calendar_month_outlined),
-          tooltip: tr('Calendar view'),
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => const CalendarScreen(),
-            ),
-          ),
-        ),
-        IconButton(
-          icon: const Icon(Icons.auto_awesome_outlined),
-          tooltip: tr('AI Insights'),
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => const AIInsightsScreen(),
-            ),
-          ),
-        ),
-        Badge(
-          isLabelVisible: pendingInvitationsCount > 0,
-          label: Text('$pendingInvitationsCount'),
-          child: IconButton(
-            icon: const Icon(Icons.mail_outline_rounded),
-            tooltip: tr('Invitations'),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => const InvitationsScreen(),
+          const SizedBox(height: Space.xs),
+          Semantics(
+            button: true,
+            label: tr('Projects'),
+            child: GestureDetector(
+              key: _projectKey,
+              onTap: () => _openProjectSelector(context),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: Text(
+                      currentProject?.name ?? tr('AudioNotes'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.displaySmall?.copyWith(color: fg),
+                    ),
+                  ),
+                  const SizedBox(width: Space.xxs),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Badge(
+                      isLabelVisible: pendingInvitationsCount > 0,
+                      smallSize: 8,
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 28,
+                        color: fgMuted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ),
-        IconButton(
-          key: _settingsKey,
-          icon: const Icon(Icons.settings_outlined),
-          tooltip: tr('Settings'),
-          onPressed: _openSettings,
-        ),
-        PopupMenuButton<TaskSort>(
-          key: _sortKey,
-          icon: const Icon(Icons.sort_rounded),
-          tooltip: tr('Sort tasks'),
-          initialValue: state.sort,
-          onSelected: (sort) => ref.read(tasksProvider.notifier).setSort(sort),
-          itemBuilder: (ctx) => TaskSort.values
-              .map((s) => PopupMenuItem(value: s, child: Text(s.label)))
-              .toList(),
-        ),
-      ],
+          const SizedBox(height: Space.md),
+          Padding(
+            padding: const EdgeInsets.only(right: Space.xs),
+            child: _WeekStrip(
+              weekOffset: _weekOffset,
+              selected: _day,
+              tasks: projectTasks.toList(),
+              onWeekChanged: (offset) => setState(() => _weekOffset = offset),
+              onDayTap: (day) => setState(
+                () => _day =
+                    _day != null && DateUtils.isSameDay(_day, day) ? null : day,
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.md),
+          Padding(
+            padding: const EdgeInsets.only(right: Space.xs),
+            child: _GlassSearchField(
+              controller: _searchController,
+              onChanged: () => setState(() {}),
+            ),
+          ),
+          const SizedBox(height: Space.xs),
+        ],
+      ),
     );
   }
 
@@ -561,30 +628,6 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             minHeight: 2,
             color: Theme.of(context).colorScheme.primary,
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-          child: TextField(
-            controller: _searchController,
-            onChanged: (_) => setState(() {}),
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: tr('Search tasks'),
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _searchController.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: tr('Clear search'),
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() {});
-                      },
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-            ),
-          ),
-        ),
         TaskFilterBar(
           key: _filtersKey,
           state: state,
@@ -599,9 +642,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           child: searchedTasks.isEmpty
               ? Center(
                   child: Text(
-                    query.isEmpty
-                        ? tr('No tasks match these filters')
-                        : tr('No tasks match your search'),
+                    query.isNotEmpty
+                        ? tr('No tasks match your search')
+                        : _day != null
+                            ? tr('Nothing is due on this day')
+                            : tr('No tasks match these filters'),
                     style: TextStyle(
                       color: Theme.of(context)
                           .colorScheme
@@ -640,6 +685,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // A stray tap or swipe must not throw away what was dictated.
+      isDismissible: false,
+      enableDrag: false,
       backgroundColor: Colors.transparent,
       sheetAnimationStyle: AppMotion.sheet,
       builder: (ctx) => Padding(
@@ -943,15 +991,36 @@ class _BottomActions extends StatelessWidget {
           isPrimary: primaryLine,
         ),
     ];
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        for (var i = 0; i < buttons.length; i++) ...[
-          if (i > 0) const SizedBox(width: 20),
-          buttons[i],
-        ],
-      ],
+    final palette = context.palette;
+    // A floating material, not a bar: the list scrolls on underneath and
+    // shows through. With high contrast on, the material turns solid.
+    final solid = MediaQuery.highContrastOf(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: solid
+                ? Theme.of(context).colorScheme.surfaceContainerLow
+                : palette.chrome,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: palette.separator, width: 0.5),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(Space.xs),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < buttons.length; i++) ...[
+                  if (i > 0) const SizedBox(width: Space.md),
+                  buttons[i],
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -974,10 +1043,21 @@ class _ActionFab extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final bgColor = isPrimary ? scheme.primary : theme.cardTheme.color!;
-    final fgColor = isPrimary ? scheme.onPrimary : scheme.primary;
+    final palette = context.palette;
+    final dark = theme.brightness == Brightness.dark;
+    // The main button wears the header's gradient in light mode and the
+    // pastel accent in dark mode.
+    final gradient = isPrimary && !dark ? palette.gradient : null;
+    final bgColor = !isPrimary
+        ? (dark ? scheme.surfaceContainerHighest : Colors.white)
+        : scheme.primary;
+    final fgColor = !isPrimary
+        ? scheme.primary
+        : dark
+            ? scheme.onPrimary
+            : Colors.white;
     final double size =
-        isPrimary ? AppConstants.fabSize : AppConstants.fabSize - 18;
+        isPrimary ? AppConstants.fabSize - 4 : AppConstants.fabSize - 16;
 
     return Tooltip(
       message: label,
@@ -987,38 +1067,258 @@ class _ActionFab extends StatelessWidget {
         excludeSemantics: true,
         child: Pressable(
           pressedScale: 0.92,
-          // The shadow sits outside the button, so nothing clips it to a
-          // square.
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: (isPrimary ? bgColor : Colors.black)
-                      .withValues(alpha: isPrimary ? 0.28 : 0.08),
-                  blurRadius: isPrimary ? 24 : 16,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+          child: Material(
+            color: bgColor,
+            // On a dark background the card-coloured buttons need an edge.
+            shape: CircleBorder(
+              side: isPrimary
+                  ? BorderSide.none
+                  : BorderSide(
+                      color: scheme.primary.withValues(
+                        alpha: theme.brightness == Brightness.dark ? 0.7 : 0.3,
+                      ),
+                      width: 1.5,
+                    ),
             ),
-            child: Material(
-              color: bgColor,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: SizedBox(
-                  width: size,
-                  height: size,
-                  child: Icon(
-                    icon,
-                    size: isPrimary ? 32 : 24,
-                    color: fgColor,
-                  ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Ink(
+                decoration: BoxDecoration(gradient: gradient),
+                width: size,
+                height: size,
+                child: Icon(
+                  icon,
+                  size: isPrimary ? 32 : 24,
+                  color: fgColor,
                 ),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The sea-glass gradient behind the header, fading into the page.
+class _HeaderBackdrop extends StatelessWidget {
+  const _HeaderBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = Theme.of(context).colorScheme.surface;
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: context.palette.gradient),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0.7, 1],
+            colors: [surface.withValues(alpha: 0), surface],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The days of one week. Tapping a day shows only what is due then;
+/// tapping it again shows everything. Swipe sideways for other weeks.
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({
+    required this.weekOffset,
+    required this.selected,
+    required this.tasks,
+    required this.onWeekChanged,
+    required this.onDayTap,
+  });
+
+  final int weekOffset;
+  final DateTime? selected;
+  final List<Task> tasks;
+  final ValueChanged<int> onWeekChanged;
+  final ValueChanged<DateTime> onDayTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final first = MaterialLocalizations.of(context).firstDayOfWeekIndex;
+    final today = DateUtils.dateOnly(DateTime.now());
+    // weekday: Monday = 1 … Sunday = 7; firstDayOfWeekIndex: Sunday = 0.
+    final back = (today.weekday % 7 - first) % 7;
+    final start = today.add(Duration(days: weekOffset * 7 - back));
+    final days = [for (var i = 0; i < 7; i++) start.add(Duration(days: i))];
+    final busy = {
+      for (final t in tasks)
+        if (t.dueDate != null && !t.isCompleted) DateUtils.dateOnly(t.dueDate!),
+    };
+    final locale = Localizations.localeOf(context).toString();
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (v.abs() < 200) return;
+        HapticFeedback.selectionClick();
+        onWeekChanged(weekOffset + (v < 0 ? 1 : -1));
+      },
+      child: Row(
+        children: [
+          for (final day in days)
+            Expanded(
+              child: _DayCell(
+                day: day,
+                label: DateFormat.E(locale).format(day),
+                selected:
+                    selected != null && DateUtils.isSameDay(selected, day),
+                today: day == today,
+                busy: busy.contains(day),
+                theme: theme,
+                onTap: () => onDayTap(day),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.day,
+    required this.label,
+    required this.selected,
+    required this.today,
+    required this.busy,
+    required this.theme,
+    required this.onTap,
+  });
+
+  final DateTime day;
+  final String label;
+  final bool selected;
+  final bool today;
+  final bool busy;
+  final ThemeData theme;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = theme.brightness == Brightness.dark;
+    final selectedText =
+        dark ? const Color(0xFF111114) : theme.colorScheme.primary;
+    final fg = selected ? selectedText : Colors.white;
+    final muted = selected ? selectedText : Colors.white.withValues(alpha: 0.7);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: DateFormat.MMMMEEEEd(Localizations.localeOf(context).toString())
+          .format(day),
+      excludeSemantics: true,
+      child: Pressable(
+        pressedScale: 0.94,
+        child: GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: AppMotion.duration,
+            curve: AppMotion.curve,
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              border: today && !selected
+                  ? Border.all(color: Colors.white.withValues(alpha: 0.6))
+                  : null,
+            ),
+            child: Column(
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: muted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${day.day}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: fg,
+                    fontWeight:
+                        selected || today ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: busy ? fg : Colors.transparent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Search on frosted glass, light on the gradient.
+class _GlassSearchField extends StatelessWidget {
+  const _GlassSearchField({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final muted = Colors.white.withValues(alpha: 0.75);
+    return TextField(
+      controller: controller,
+      onChanged: (_) => onChanged(),
+      textInputAction: TextInputAction.search,
+      style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white),
+      cursorColor: Colors.white,
+      decoration: InputDecoration(
+        hintText: tr('Search tasks'),
+        hintStyle: theme.textTheme.bodyLarge?.copyWith(color: muted),
+        prefixIcon: Icon(Icons.search_rounded, color: muted),
+        suffixIcon: controller.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: tr('Clear search'),
+                color: muted,
+                onPressed: () {
+                  controller.clear();
+                  onChanged();
+                },
+                icon: const Icon(Icons.close_rounded),
+              ),
+        filled: true,
+        fillColor: dark
+            ? theme.colorScheme.surfaceContainerHigh
+            : Colors.white.withValues(alpha: 0.22),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.6)),
         ),
       ),
     );

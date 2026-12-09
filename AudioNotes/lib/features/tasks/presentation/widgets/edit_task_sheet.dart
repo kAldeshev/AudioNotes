@@ -106,9 +106,9 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     final theme = Theme.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        24,
-        24,
-        24,
+        20,
+        0,
+        20,
         MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: SingleChildScrollView(
@@ -116,11 +116,12 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.task == null ? tr('New task') : tr('Edit task'),
-                style: theme.textTheme.titleLarge),
+            _buildHeader(theme),
             const SizedBox(height: 16),
+            _sectionLabel(theme, tr('Title')),
             _buildTitleField(),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
+            _sectionLabel(theme, tr('Description')),
             _buildDescriptionField(),
             const SizedBox(height: 16),
             _buildProjectSection(theme),
@@ -142,8 +143,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
             _buildRepeatSection(theme),
             const SizedBox(height: 16),
             _buildSubtasksSection(theme),
-            const SizedBox(height: 24),
-            _buildActions(),
+            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -156,10 +156,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       autofocus: true,
       maxLines: 3,
       minLines: 1,
-      decoration: InputDecoration(
-        labelText: tr('Title'),
-        border: const OutlineInputBorder(),
-      ),
+      decoration: InputDecoration(hintText: tr('What needs doing?')),
     );
   }
 
@@ -171,11 +168,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       maxLines: 6,
       minLines: 2,
       keyboardType: TextInputType.multiline,
-      decoration: InputDecoration(
-        labelText: tr('Description'),
-        alignLabelWithHint: true,
-        border: const OutlineInputBorder(),
-      ),
+      decoration: InputDecoration(hintText: tr('Enter task description')),
     );
   }
 
@@ -187,16 +180,11 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           tr('Status'),
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            fontWeight: FontWeight.w500,
-          ),
+          style: _labelStyle(theme),
         ),
         const SizedBox(height: 8),
         InputDecorator(
           decoration: const InputDecoration(
-            border: OutlineInputBorder(),
             isDense: true,
             contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           ),
@@ -232,11 +220,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           tr('Assignee'),
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            fontWeight: FontWeight.w500,
-          ),
+          style: _labelStyle(theme),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -271,16 +255,11 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           tr('Project'),
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            fontWeight: FontWeight.w500,
-          ),
+          style: _labelStyle(theme),
         ),
         const SizedBox(height: 8),
         InputDecorator(
           decoration: const InputDecoration(
-            border: OutlineInputBorder(),
             isDense: true,
             contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           ),
@@ -310,16 +289,11 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           tr('Category'),
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            fontWeight: FontWeight.w500,
-          ),
+          style: _labelStyle(theme),
         ),
         const SizedBox(height: 8),
         InputDecorator(
           decoration: const InputDecoration(
-            border: OutlineInputBorder(),
             isDense: true,
             contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           ),
@@ -346,11 +320,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           tr('Priority'),
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            fontWeight: FontWeight.w500,
-          ),
+          style: _labelStyle(theme),
         ),
         const SizedBox(height: 8),
         SegmentedButton<TaskPriority>(
@@ -383,11 +353,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           tr('Reminder'),
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            fontWeight: FontWeight.w500,
-          ),
+          style: _labelStyle(theme),
         ),
         const SizedBox(height: 8),
         Row(
@@ -452,11 +418,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           tr('Due date'),
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            fontWeight: FontWeight.w500,
-          ),
+          style: _labelStyle(theme),
         ),
         const SizedBox(height: 8),
         Row(
@@ -523,11 +485,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
           children: [
             Text(
               tr('Subtasks'),
-              style: TextStyle(
-                fontSize: 12,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                fontWeight: FontWeight.w500,
-              ),
+              style: _labelStyle(theme),
             ),
             const Spacer(),
             TextButton.icon(
@@ -623,11 +581,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       children: [
         Text(
           tr('Repeat'),
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            fontWeight: FontWeight.w500,
-          ),
+          style: _labelStyle(theme),
         ),
         const SizedBox(height: 8),
         Row(
@@ -677,24 +631,41 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     );
   }
 
-  Widget _buildActions() {
+  TextStyle? _labelStyle(ThemeData theme) => theme.textTheme.labelLarge
+      ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+
+  Widget _sectionLabel(ThemeData theme, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text, style: _labelStyle(theme)),
+      );
+
+  Widget _buildHeader(ThemeData theme) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
       children: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
           child: Text(tr('Cancel')),
         ),
-        const SizedBox(width: 8),
-        FilledButton(
+        Expanded(
+          child: Text(
+            widget.task == null ? tr('New task') : tr('Edit task'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
+        ),
+        TextButton(
           onPressed: _saving ? null : _save,
+          style: TextButton.styleFrom(
+            textStyle: theme.textTheme.labelLarge
+                ?.copyWith(fontWeight: FontWeight.w700, fontSize: 16),
+          ),
           child: _saving
               ? const SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(widget.task == null ? 'Add task' : 'Save'),
+              : Text(tr('Done')),
         ),
       ],
     );

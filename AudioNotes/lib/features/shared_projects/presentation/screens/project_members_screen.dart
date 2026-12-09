@@ -186,7 +186,7 @@ class _MemberTile extends StatelessWidget {
               child: Text(
                 tr('Owner'),
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: theme.colorScheme.onPrimaryContainer,
                 ),
               ),
@@ -200,7 +200,7 @@ class _MemberTile extends StatelessWidget {
           Text(
             tr('Joined {0}', {'0': DateFormat.yMMMd().format(member.joinedAt)}),
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
             ),
           ),

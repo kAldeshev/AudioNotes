@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/design/motion.dart';
 import '../../../../core/design/swipe_to_delete.dart';
+import '../../../../core/design/tokens.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/recurrence/presentation/widgets/recurrence_summary.dart';
 import '../../../../core/utils/date_formatter.dart';
@@ -11,6 +12,9 @@ import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_category.dart';
 
+/// A task card: tags on top, the title large and light, dates below.
+/// An open high-priority task is filled with the highlight colour so the
+/// important work stands out from the rest of the list.
 class TaskListItem extends StatefulWidget {
   final Task task;
   final TrackerInfo info;
@@ -41,6 +45,23 @@ class TaskListItem extends StatefulWidget {
   State<TaskListItem> createState() => _TaskListItemState();
 }
 
+/// Colours of one card, which change when it is highlighted or selected.
+class _Ink {
+  const _Ink({
+    required this.background,
+    required this.text,
+    required this.muted,
+    required this.line,
+    required this.highlighted,
+  });
+
+  final Color background;
+  final Color text;
+  final Color muted;
+  final Color line;
+  final bool highlighted;
+}
+
 class _TaskListItemState extends State<TaskListItem>
     with AutomaticKeepAliveClientMixin {
   bool _expanded = false;
@@ -54,12 +75,45 @@ class _TaskListItemState extends State<TaskListItem>
     updateKeepAlive();
   }
 
+  _Ink _ink(ThemeData theme, AppPalette palette) {
+    final scheme = theme.colorScheme;
+    if (widget.selected) {
+      return _Ink(
+        background: scheme.primaryContainer,
+        text: scheme.onPrimaryContainer,
+        muted: scheme.onPrimaryContainer.withValues(alpha: 0.7),
+        line: scheme.onPrimaryContainer.withValues(alpha: 0.25),
+        highlighted: true,
+      );
+    }
+    final task = widget.task;
+    if (!task.isCompleted && task.priority == TaskPriority.high) {
+      return _Ink(
+        background: palette.highlight,
+        text: palette.onHighlight,
+        muted: palette.onHighlight.withValues(alpha: 0.7),
+        line: palette.onHighlight.withValues(alpha: 0.25),
+        highlighted: true,
+      );
+    }
+    return _Ink(
+      background: theme.cardTheme.color ?? scheme.surfaceContainerLow,
+      text: scheme.onSurface,
+      muted: scheme.onSurfaceVariant,
+      line: scheme.outlineVariant,
+      highlighted: false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
+    final palette = context.palette;
     final task = widget.task;
     final hasSubtasks = task.subtasks.isNotEmpty;
+    final ink = _ink(theme, palette);
+    final radius = BorderRadius.circular(Radii.card);
 
     return SwipeToDelete(
       enabled: !widget.selecting,
@@ -98,14 +152,12 @@ class _TaskListItemState extends State<TaskListItem>
             duration: AppMotion.duration,
             curve: AppMotion.curve,
             decoration: BoxDecoration(
-              color: widget.selected
-                  ? theme.colorScheme.primaryContainer
-                  : theme.cardTheme.color,
-              borderRadius: BorderRadius.circular(18),
+              color: ink.background,
+              borderRadius: radius,
             ),
             child: Material(
               type: MaterialType.transparency,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: radius,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: widget.selecting
@@ -117,7 +169,8 @@ class _TaskListItemState extends State<TaskListItem>
                 child: IgnorePointer(
                   ignoring: widget.selecting,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 8, 4, 12),
+                    padding: const EdgeInsets.fromLTRB(
+                        Space.xs, Space.sm, Space.sm, Space.md),
                     child: AnimatedSize(
                       duration: AppMotion.duration,
                       curve: AppMotion.curve,
@@ -128,24 +181,25 @@ class _TaskListItemState extends State<TaskListItem>
                           _MainRow(
                             task: task,
                             info: widget.info,
+                            ink: ink,
                             onToggle: widget.onToggle,
                             onEdit: widget.onEdit,
-                            theme: theme,
                           ),
                           if (hasSubtasks)
                             _SubtaskSummary(
                               subtasks: task.subtasks,
                               expanded: _expanded,
-                              theme: theme,
+                              ink: ink,
                             ),
                           if (hasSubtasks && _expanded) ...[
                             const SizedBox(height: 6),
                             Padding(
-                              padding: const EdgeInsets.only(left: 54),
+                              padding: const EdgeInsets.only(left: 52),
                               child: Column(
                                 children: task.subtasks
                                     .map((s) => _SubtaskItem(
                                           subtask: s,
+                                          ink: ink,
                                           onToggle: () =>
                                               widget.onToggleSubtask(s),
                                         ))
@@ -167,66 +221,34 @@ class _TaskListItemState extends State<TaskListItem>
   }
 }
 
-class _SubtaskSummary extends StatelessWidget {
-  final List<Subtask> subtasks;
-  final bool expanded;
-  final ThemeData theme;
-
-  const _SubtaskSummary({
-    required this.subtasks,
-    required this.expanded,
-    required this.theme,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = theme.colorScheme.onSurface.withValues(alpha: 0.6);
-    final done = subtasks.where((s) => s.isCompleted).length;
-    return Semantics(
-      button: true,
-      expanded: expanded,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 54, top: 6),
-        child: Row(
-          children: [
-            Icon(Icons.checklist_rounded, size: 14, color: color),
-            const SizedBox(width: 4),
-            Text(
-              tr('Subtasks {0}/{1}', {'0': done, '1': subtasks.length}),
-              style: TextStyle(fontSize: 12, color: color),
-            ),
-            AnimatedRotation(
-              turns: expanded ? 0.5 : 0,
-              duration: AppMotion.duration,
-              curve: AppMotion.curve,
-              child: Icon(Icons.expand_more_rounded, size: 18, color: color),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _MainRow extends StatelessWidget {
   final Task task;
   final TrackerInfo info;
+  final _Ink ink;
   final VoidCallback onToggle;
   final VoidCallback onEdit;
-  final ThemeData theme;
 
   const _MainRow({
     required this.task,
     required this.info,
+    required this.ink,
     required this.onToggle,
     required this.onEdit,
-    required this.theme,
   });
 
   @override
   Widget build(BuildContext context) {
-    final status =
+    final theme = Theme.of(context);
+    final palette = context.palette;
+    // "Not started" and "Done" go without saying (the check mark shows
+    // them); only a status in between, like "In progress", gets a tag.
+    final plain = info.choices
+        .where((c) => c.isDone == task.isCompleted)
+        .firstOrNull
+        ?.name;
+    final effective =
         info.effectiveStatus(task.status, isCompleted: task.isCompleted);
+    final status = effective == plain ? null : effective;
     final priority = task.priority == TaskPriority.none
         ? null
         : info.priorities[task.priority.name] ?? task.priority.label;
@@ -236,314 +258,351 @@ class _MainRow extends StatelessWidget {
             .whereType<String>()
             .join(', ')
         : '';
+    final hasTags = priority != null ||
+        status != null ||
+        task.category != TaskCategory.other;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child:
-              _TaskCheckbox(isCompleted: task.isCompleted, onToggle: onToggle),
+        _TaskCheckbox(
+          isCompleted: task.isCompleted,
+          onToggle: onToggle,
+          ink: ink,
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: Space.xxs),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      task.title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.3,
-                        letterSpacing: -0.1,
-                        fontWeight: FontWeight.w600,
-                        color: task.isCompleted
-                            ? theme.colorScheme.onSurface.withValues(alpha: 0.4)
-                            : theme.colorScheme.onSurface,
-                        decoration: task.isCompleted
-                            ? TextDecoration.lineThrough
-                            : null,
-                      ),
+          child: Padding(
+            padding: const EdgeInsets.only(top: Space.xs),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (hasTags) ...[
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (priority != null)
+                        _Pill(
+                          label: priority,
+                          strong: task.priority == TaskPriority.high,
+                          ink: ink,
+                          dot: palette.priority(task.priority),
+                        ),
+                      if (task.category != TaskCategory.other)
+                        _Pill(
+                          label: task.category.label,
+                          ink: ink,
+                          dot: palette.category(task.category),
+                        ),
+                      if (status != null) _Pill(label: status, ink: ink),
+                    ],
+                  ),
+                  const SizedBox(height: Space.xs),
+                ],
+                Text(
+                  task.title,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: 18,
+                    height: 1.28,
+                    letterSpacing: -0.2,
+                    fontWeight: FontWeight.w400,
+                    color: task.isCompleted
+                        ? ink.muted.withValues(alpha: 0.6)
+                        : ink.text,
+                    decoration:
+                        task.isCompleted ? TextDecoration.lineThrough : null,
+                    decorationColor: ink.muted,
+                  ),
+                ),
+                if (task.description.isNotEmpty) ...[
+                  const SizedBox(height: Space.xxs),
+                  Text(
+                    task.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: ink.muted,
                     ),
                   ),
                 ],
-              ),
-              if (task.description.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  task.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                ),
+                _MetaRows(task: task, people: people, ink: ink),
               ],
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  if (status != null)
-                    _Chip(label: status, color: theme.colorScheme.primary),
-                  if (priority != null)
-                    _Chip(
-                        label: priority, color: _priorityColor(task.priority)),
-                  if (task.category != TaskCategory.other)
-                    _CategoryChip(category: task.category),
-                ],
-              ),
-              if (people.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                _AssigneeRow(names: people, theme: theme),
-              ],
-              if (task.isRecurring || task.isOccurrence) ...[
-                const SizedBox(height: 3),
-                RecurrenceSummary(rrule: task.rrule ?? ''),
-              ],
-              if (task.reminderAt != null) ...[
-                const SizedBox(height: 3),
-                _ReminderRow(reminderAt: task.reminderAt!, theme: theme),
-              ],
-              if (task.dueDate != null) ...[
-                const SizedBox(height: 3),
-                _DueDateRow(dueDate: task.dueDate!, theme: theme),
-              ],
-              if (task.isCompleted && task.completedAt != null) ...[
-                const SizedBox(height: 3),
-                _CompletedAtRow(completedAt: task.completedAt!, theme: theme),
-              ],
-            ],
+            ),
           ),
         ),
-        IconButton(
-          icon: const Icon(Icons.edit_outlined, size: 18),
-          onPressed: onEdit,
-          visualDensity: VisualDensity.compact,
-          color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-        ),
+        _EditButton(onEdit: onEdit, ink: ink),
       ],
     );
   }
 }
 
-class _CategoryChip extends StatelessWidget {
-  final TaskCategory category;
+/// Dates, reminder, people, repeat and completion, one per line.
+class _MetaRows extends StatelessWidget {
+  final Task task;
+  final String people;
+  final _Ink ink;
 
-  const _CategoryChip({required this.category});
-
-  @override
-  Widget build(BuildContext context) {
-    return _Chip(label: category.label, color: _categoryColor(category));
-  }
-
-  Color _categoryColor(TaskCategory cat) => switch (cat) {
-        TaskCategory.shopping => Colors.green.shade600,
-        TaskCategory.work => Colors.blue.shade600,
-        TaskCategory.personal => Colors.purple.shade500,
-        TaskCategory.health => Colors.red.shade500,
-        TaskCategory.finance => Colors.orange.shade700,
-        TaskCategory.home => Colors.teal.shade600,
-        TaskCategory.family => Colors.pink.shade500,
-        TaskCategory.travel => Colors.indigo.shade500,
-        TaskCategory.education => Colors.cyan.shade700,
-        TaskCategory.other => Colors.grey.shade500,
-      };
-}
-
-class _ReminderRow extends StatelessWidget {
-  final DateTime reminderAt;
-  final ThemeData theme;
-
-  const _ReminderRow({required this.reminderAt, required this.theme});
+  const _MetaRows(
+      {required this.task, required this.people, required this.ink});
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final isPast = reminderAt.isBefore(now);
-    final color = isPast
-        ? theme.colorScheme.onSurface.withValues(alpha: 0.35)
-        : theme.colorScheme.primary.withValues(alpha: 0.8);
-
-    return Row(
-      children: [
-        Icon(
-            isPast
-                ? Icons.notifications_off_outlined
-                : Icons.notifications_outlined,
-            size: 11,
-            color: color),
-        const SizedBox(width: 3),
-        Text(
-          DateFormatter.formatDueDate(reminderAt),
-          style: TextStyle(
-            fontSize: 11,
-            color: color,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DueDateRow extends StatelessWidget {
-  final DateTime dueDate;
-  final ThemeData theme;
-
-  const _DueDateRow({required this.dueDate, required this.theme});
-
-  @override
-  Widget build(BuildContext context) {
+    final palette = context.palette;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final dueDay = DateTime(dueDate.year, dueDate.month, dueDate.day);
-    final isOverdue = dueDay.isBefore(today);
-    final isToday = dueDay == today;
 
-    final Color color;
-    if (isOverdue) {
-      color = theme.colorScheme.error;
-    } else if (isToday) {
-      color = Colors.amber.shade700;
-    } else {
-      color = theme.colorScheme.onSurface.withValues(alpha: 0.55);
+    final rows = <Widget>[];
+    final due = task.dueDate;
+    if (due != null) {
+      final day = DateTime(due.year, due.month, due.day);
+      final overdue = day.isBefore(today) && !task.isCompleted;
+      final isToday = day == today;
+      rows.add(_Meta(
+        icon: Icons.calendar_today_outlined,
+        text: DateFormatter.formatDueDate(due),
+        color: overdue
+            ? (ink.highlighted ? ink.text : palette.red)
+            : isToday && !ink.highlighted
+                ? palette.yellow
+                : ink.muted,
+        bold: overdue || isToday,
+      ));
     }
-
-    return Row(
-      children: [
-        Icon(Icons.schedule_rounded, size: 11, color: color),
-        const SizedBox(width: 3),
-        Text(
-          DateFormatter.formatDueDate(dueDate),
-          style: TextStyle(
-            fontSize: 11,
-            color: color,
-            fontWeight:
-                isOverdue || isToday ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
-      ],
+    final reminder = task.reminderAt;
+    if (reminder != null) {
+      final past = reminder.isBefore(now);
+      rows.add(_Meta(
+        icon: past
+            ? Icons.notifications_off_outlined
+            : Icons.notifications_none_rounded,
+        text: DateFormatter.formatDueDate(reminder),
+        color: past ? ink.muted.withValues(alpha: 0.7) : ink.muted,
+      ));
+    }
+    if (people.isNotEmpty) {
+      rows.add(_Meta(
+        icon: Icons.person_outline_rounded,
+        text: people,
+        color: ink.muted,
+      ));
+    }
+    if (task.isRecurring || task.isOccurrence) {
+      rows.add(RecurrenceSummary(rrule: task.rrule ?? ''));
+    }
+    if (task.isCompleted && task.completedAt != null) {
+      rows.add(_Meta(
+        icon: Icons.check_circle_outline_rounded,
+        text: tr('Completed {0}',
+            {'0': DateFormatter.formatDueDate(task.completedAt!)}),
+        color: ink.muted,
+      ));
+    }
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: Space.xxs),
+            rows[i],
+          ],
+        ],
+      ),
     );
   }
 }
 
-class _CompletedAtRow extends StatelessWidget {
-  final DateTime completedAt;
-  final ThemeData theme;
-
-  const _CompletedAtRow({required this.completedAt, required this.theme});
-
-  @override
-  Widget build(BuildContext context) {
-    final color = theme.colorScheme.primary.withValues(alpha: 0.76);
-    return Row(
-      children: [
-        Icon(Icons.check_circle_outline_rounded, size: 12, color: color),
-        const SizedBox(width: 4),
-        Text(
-          tr('Completed {0}', {'0': DateFormatter.formatDueDate(completedAt)}),
-          style: TextStyle(
-            fontSize: 11,
-            color: color,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-Color _priorityColor(TaskPriority priority) => switch (priority) {
-      TaskPriority.high => Colors.red.shade400,
-      TaskPriority.medium => Colors.amber.shade700,
-      TaskPriority.low => Colors.green.shade600,
-      TaskPriority.none => Colors.transparent,
-    };
-
-class _Chip extends StatelessWidget {
-  final String label;
+class _Meta extends StatelessWidget {
+  final IconData icon;
+  final String text;
   final Color color;
+  final bool bold;
 
-  const _Chip({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: color,
-          letterSpacing: 0.2,
-        ),
-      ),
-    );
-  }
-}
-
-class _AssigneeRow extends StatelessWidget {
-  final String names;
-  final ThemeData theme;
-
-  const _AssigneeRow({required this.names, required this.theme});
+  const _Meta({
+    required this.icon,
+    required this.text,
+    required this.color,
+    this.bold = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final color = theme.colorScheme.onSurface.withValues(alpha: 0.55);
     return Row(
       children: [
-        Icon(Icons.person_outline_rounded, size: 11, color: color),
-        const SizedBox(width: 3),
-        Expanded(
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: 6),
+        Flexible(
           child: Text(
-            names,
+            text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: color),
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.3,
+              color: color,
+              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A rounded tag. The strong one is inverted, for high priority; the rest
+/// are quiet, with a coloured dot carrying the meaning.
+class _Pill extends StatelessWidget {
+  final String label;
+  final _Ink ink;
+  final bool strong;
+  final Color? dot;
+
+  const _Pill({
+    required this.label,
+    required this.ink,
+    this.strong = false,
+    this.dot,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final Color bg;
+    final Color fg;
+    if (strong) {
+      bg = ink.highlighted ? ink.text : palette.pillStrong;
+      fg = ink.highlighted ? ink.background : palette.onPillStrong;
+    } else {
+      bg = ink.highlighted ? ink.text.withValues(alpha: 0.1) : palette.pillSoft;
+      fg = ink.highlighted ? ink.text : palette.onPillSoft;
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (dot != null && !strong) ...[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.2,
+              fontWeight: FontWeight.w500,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EditButton extends StatelessWidget {
+  final VoidCallback onEdit;
+  final _Ink ink;
+
+  const _EditButton({required this.onEdit, required this.ink});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tr('Edit'),
+      onPressed: onEdit,
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(36),
+        minimumSize: const Size.square(36),
+        side: BorderSide(color: ink.line),
+        foregroundColor: ink.muted,
+      ),
+      icon: const Icon(Icons.edit_outlined, size: 17),
+    );
+  }
+}
+
+class _SubtaskSummary extends StatelessWidget {
+  final List<Subtask> subtasks;
+  final bool expanded;
+  final _Ink ink;
+
+  const _SubtaskSummary({
+    required this.subtasks,
+    required this.expanded,
+    required this.ink,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final done = subtasks.where((s) => s.isCompleted).length;
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 52, top: Space.xs),
+        child: Row(
+          children: [
+            Icon(Icons.checklist_rounded, size: 15, color: ink.muted),
+            const SizedBox(width: 6),
+            Text(
+              tr('Subtasks {0}/{1}', {'0': done, '1': subtasks.length}),
+              style: TextStyle(fontSize: 13, color: ink.muted),
+            ),
+            AnimatedRotation(
+              turns: expanded ? 0.5 : 0,
+              duration: AppMotion.duration,
+              curve: AppMotion.curve,
+              child:
+                  Icon(Icons.expand_more_rounded, size: 18, color: ink.muted),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
 class _SubtaskItem extends StatelessWidget {
   final Subtask subtask;
+  final _Ink ink;
   final VoidCallback onToggle;
 
-  const _SubtaskItem({required this.subtask, required this.onToggle});
+  const _SubtaskItem({
+    required this.subtask,
+    required this.ink,
+    required this.onToggle,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return InkWell(
       onTap: onToggle,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(Radii.chip),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
           children: [
-            _SmallCheckbox(isCompleted: subtask.isCompleted, theme: theme),
+            _Circle(done: subtask.isCompleted, size: 18, ink: ink),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 subtask.title,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 15,
                   color: subtask.isCompleted
-                      ? theme.colorScheme.onSurface.withValues(alpha: 0.38)
-                      : theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                      ? ink.muted.withValues(alpha: 0.6)
+                      : ink.text,
                   decoration:
                       subtask.isCompleted ? TextDecoration.lineThrough : null,
                 ),
@@ -556,33 +615,34 @@ class _SubtaskItem extends StatelessWidget {
   }
 }
 
-class _SmallCheckbox extends StatelessWidget {
-  final bool isCompleted;
-  final ThemeData theme;
+/// The round check mark: hollow when open, filled when done.
+class _Circle extends StatelessWidget {
+  final bool done;
+  final double size;
+  final _Ink ink;
 
-  const _SmallCheckbox({required this.isCompleted, required this.theme});
+  const _Circle({required this.done, required this.size, required this.ink});
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fill = ink.highlighted ? ink.text : scheme.primary;
+    final check = ink.highlighted ? ink.background : scheme.onPrimary;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      width: 17,
-      height: 17,
+      duration: AppMotion.duration,
+      curve: AppMotion.curve,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: isCompleted
-            ? theme.colorScheme.primary.withValues(alpha: 0.65)
-            : Colors.transparent,
+        color: done ? fill : Colors.transparent,
         border: Border.all(
-          color: isCompleted
-              ? theme.colorScheme.primary
-              : theme.colorScheme.outline.withValues(alpha: 0.55),
-          width: 1.5,
+          color: done ? fill : ink.muted.withValues(alpha: 0.8),
+          width: 1.6,
         ),
       ),
-      child: isCompleted
-          ? Icon(Icons.check_rounded,
-              size: 9, color: theme.colorScheme.onPrimary)
+      child: done
+          ? Icon(Icons.check_rounded, size: size * 0.62, color: check)
           : null,
     );
   }
@@ -591,12 +651,16 @@ class _SmallCheckbox extends StatelessWidget {
 class _TaskCheckbox extends StatelessWidget {
   final bool isCompleted;
   final VoidCallback onToggle;
+  final _Ink ink;
 
-  const _TaskCheckbox({required this.isCompleted, required this.onToggle});
+  const _TaskCheckbox({
+    required this.isCompleted,
+    required this.onToggle,
+    required this.ink,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Semantics(
       button: true,
       label: isCompleted ? tr('Mark task active') : tr('Mark task completed'),
@@ -608,31 +672,7 @@ class _TaskCheckbox extends StatelessWidget {
           width: 48,
           height: 48,
           child: Center(
-            child: AnimatedContainer(
-              duration: AppMotion.duration,
-              curve: AppMotion.curve,
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isCompleted
-                    ? theme.colorScheme.primary
-                    : Colors.transparent,
-                border: Border.all(
-                  color: isCompleted
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.outline,
-                  width: 2,
-                ),
-              ),
-              child: isCompleted
-                  ? Icon(
-                      Icons.check_rounded,
-                      size: 14,
-                      color: theme.colorScheme.onPrimary,
-                    )
-                  : null,
-            ),
+            child: _Circle(done: isCompleted, size: 24, ink: ink),
           ),
         ),
       ),

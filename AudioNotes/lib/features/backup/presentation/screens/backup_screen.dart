@@ -270,7 +270,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final formats = [
       (ExportFormat.json, Icons.code_outlined),
       (ExportFormat.csv, Icons.table_chart_outlined),
-      (ExportFormat.pdf, Icons.picture_as_pdf_outlined),
     ];
 
     if (state.isExporting) {
@@ -380,7 +379,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final preview =
         await ref.read(backupProvider.notifier).getImportPreview(filePath);
 
-    if (!mounted) return;
+    if (preview == null || !mounted) return;
     await Navigator.push(
       context,
       MaterialPageRoute<void>(

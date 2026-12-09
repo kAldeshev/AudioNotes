@@ -612,4 +612,39 @@ const ruStrings = <String, String>{
   'Signing in…': 'Вход…',
   'Continue with Google': 'Продолжить с Google',
   'Continue Offline': 'Продолжить без аккаунта',
+  'Call Anna tomorrow at 10, urgent': 'Позвонить Анне завтра в 10, срочно',
+  'Sign in with Google to use Drive backups.':
+      'Войдите через Google, чтобы сохранять копии на Диск.',
+  'No connection to Google Drive.': 'Нет связи с Google Диском.',
+  'No access to Google Drive. Tap "Create backup" and allow access.':
+      'Нет доступа к Google Диску. Нажмите «Создать копию» и разрешите доступ.',
+  'Google Drive API is turned off for this app in Google Cloud.':
+      'Для приложения не включён Google Drive API в Google Cloud.',
+  'Google Drive is full.': 'На Google Диске нет места.',
+  'Google Drive did not create the folder.': 'Google Диск не создал папку.',
+  'Upload to Google Drive failed.':
+      'Не удалось загрузить копию на Google Диск.',
+  'Failed to download backup from Drive.':
+      'Не удалось скачать копию с Google Диска.',
+  'Failed to decompress backup. The file may be corrupted.':
+      'Не удалось распаковать копию. Возможно, файл повреждён.',
+  'Invalid backup format. The file may be corrupted.':
+      'Неверный формат файла. Возможно, он повреждён.',
+  'The file has no AudioNotes tasks.': 'В файле нет задач AudioNotes.',
+  'Decryption failed. Please check your password.':
+      'Не удалось расшифровать. Проверьте пароль.',
+  'Backup checksum mismatch. The file may be corrupted.':
+      'Контрольная сумма не совпадает. Возможно, файл повреждён.',
+  'No tasks found in the file.': 'В файле не найдено задач.',
+  'CSV keeps only the title, status, priority, category, project and due date. Subtasks, reminders and notes are not included.':
+      'В CSV есть только название, статус, приоритет, категория, проект и срок. Подзадачи, напоминания и заметки не переносятся.',
+  'Recognition language': 'Язык распознавания',
+  'Russian and English are told apart while you speak':
+      'Русский и английский различаются прямо во время речи',
+  'Only this language is recognized': 'Распознаётся только этот язык',
+  'Automatic': 'Автоматически',
+  'Nothing is due on this day': 'На этот день ничего не запланировано',
+  'What needs doing?': 'Что нужно сделать?',
+  'Enter task description': 'Описание задачи',
+  'Edit': 'Изменить',
 };

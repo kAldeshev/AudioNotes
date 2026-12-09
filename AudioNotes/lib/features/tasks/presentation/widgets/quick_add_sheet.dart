@@ -42,27 +42,32 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
           children: [
             Text(tr('Add task in one line'), style: theme.textTheme.titleLarge),
             const SizedBox(height: 16),
-            ValueListenableBuilder(
-              valueListenable: _controller,
-              builder: (context, value, _) => TextField(
-                controller: _controller,
-                autofocus: true,
-                minLines: 1,
-                maxLines: 4,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  hintText: 'Позвонить Анне завтра в 10, срочно',
-                  suffixIcon: IconButton(
-                    tooltip: tr('Add task'),
-                    icon: const Icon(Icons.arrow_upward_rounded),
-                    onPressed: value.text.trim().isEmpty ? null : _submit,
-                  ),
-                ),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              minLines: 1,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(
+                hintText: tr('Call Anna tomorrow at 10, urgent'),
               ),
             ),
             const SizedBox(height: 12),
+            ValueListenableBuilder(
+              valueListenable: _controller,
+              builder: (context, value, _) => FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  textStyle: theme.textTheme.titleMedium,
+                ),
+                icon: const Icon(Icons.check_rounded),
+                label: Text(tr('Add task')),
+                onPressed: value.text.trim().isEmpty ? null : _submit,
+              ),
+            ),
+            const SizedBox(height: 16),
             VoiceHints(title: tr('What to write')),
           ],
         ),

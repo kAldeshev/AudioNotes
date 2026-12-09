@@ -110,7 +110,7 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          widget.preview.warningMessage!,
+                          tr(widget.preview.warningMessage!),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onErrorContainer,
                           ),

@@ -40,7 +40,10 @@ abstract class AppConstants {
   static const Duration listenTimeout = Duration(seconds: 60);
   static const Duration pauseTimeout = Duration(seconds: 5);
   static const Duration maxRecordingDuration = Duration(minutes: 1);
-  static const String defaultLocale = 'ru_RU';
+
+  /// Recognition language: 'auto' (Russian and English, detected while
+  /// speaking), 'ru' or 'en'.
+  static const String voiceLanguageKey = 'voice_language';
 
   // Google Drive backup
   static const String driveScope = 'https://www.googleapis.com/auth/drive.file';

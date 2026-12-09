@@ -437,6 +437,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ? null
                 : (v) => ref.read(ways[i].$1.notifier).setValue(v),
           ),
+        if (on[1])
+          ListTile(
+            leading: const Icon(Icons.translate_rounded),
+            title: Text(tr('Recognition language')),
+            subtitle: Text(
+              ref.watch(voiceLanguageProvider) == 'auto'
+                  ? tr('Russian and English are told apart while you speak')
+                  : tr('Only this language is recognized'),
+              style: hint,
+            ),
+            trailing: DropdownButton<String>(
+              value: ref.watch(voiceLanguageProvider),
+              underline: const SizedBox.shrink(),
+              items: [
+                DropdownMenuItem(value: 'auto', child: Text(tr('Automatic'))),
+                const DropdownMenuItem(value: 'ru', child: Text('Русский')),
+                const DropdownMenuItem(value: 'en', child: Text('English')),
+              ],
+              onChanged: (v) {
+                if (v != null) ref.read(voiceLanguageProvider.notifier).set(v);
+              },
+            ),
+          ),
       ],
     );
   }

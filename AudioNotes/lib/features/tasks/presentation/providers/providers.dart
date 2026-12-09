@@ -92,6 +92,24 @@ final voiceInputEnabledProvider =
   ),
 );
 
+/// Recognition language for dictation: 'auto', 'ru' or 'en'.
+final voiceLanguageProvider =
+    StateNotifierProvider<VoiceLanguageNotifier, String>(
+  (ref) => VoiceLanguageNotifier(ref.watch(sharedPreferencesProvider)),
+);
+
+class VoiceLanguageNotifier extends StateNotifier<String> {
+  VoiceLanguageNotifier(this._prefs)
+      : super(_prefs.getString(AppConstants.voiceLanguageKey) ?? 'auto');
+
+  final SharedPreferences _prefs;
+
+  Future<void> set(String value) async {
+    state = value;
+    await _prefs.setString(AppConstants.voiceLanguageKey, value);
+  }
+}
+
 /// Whether the button for typing a whole task in one line is shown.
 final oneLineInputEnabledProvider =
     StateNotifierProvider<_BoolPrefNotifier, bool>(

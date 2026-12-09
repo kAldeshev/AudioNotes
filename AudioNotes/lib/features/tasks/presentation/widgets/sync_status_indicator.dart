@@ -7,6 +7,7 @@ import '../../../../core/auth/domain/entities/auth_status.dart';
 import '../../../../core/auth/presentation/providers/auth_providers.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/design/tokens.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../notion_sync/presentation/providers/notion_providers.dart';
 import '../providers/providers.dart';
@@ -154,9 +155,9 @@ class _SyncStatusIndicatorState extends ConsumerState<SyncStatusIndicator>
     }
 
     final color = switch (phase) {
-      SyncPhase.syncing => const Color(0xFFF5B800),
-      SyncPhase.synced => const Color(0xFF2EAD5B),
-      SyncPhase.failed => const Color(0xFFE5484D),
+      SyncPhase.syncing => context.palette.yellow,
+      SyncPhase.synced => context.palette.green,
+      SyncPhase.failed => context.palette.red,
       SyncPhase.offline =>
         Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
     };

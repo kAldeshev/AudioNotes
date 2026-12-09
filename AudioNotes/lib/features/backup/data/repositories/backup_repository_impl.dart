@@ -8,10 +8,14 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../tasks/data/models/project_model.dart';
+import '../../../tasks/domain/entities/priority.dart';
 import '../../../tasks/domain/entities/project.dart';
 import '../../../tasks/domain/entities/task.dart';
+import '../../../tasks/domain/entities/task_category.dart';
 import '../../../tasks/domain/repositories/project_repository.dart';
 import '../../../tasks/domain/repositories/task_repository.dart';
 import '../../domain/entities/backup_entry.dart';
@@ -103,19 +107,7 @@ class BackupRepositoryImpl implements BackupRepository {
     final filename = 'VoiceToDo_backup_$ts${encrypt ? '.enc' : ''}.gz';
 
     final folderId = await _driveService.ensureBackupsFolder();
-    if (folderId == null) {
-      throw Exception('Unable to access Google Drive backup folder.');
-    }
-
-    final uploaded = await _driveService.uploadFile(
-      finalBytes,
-      filename,
-      folderId,
-    );
-    if (uploaded == null) {
-      throw Exception('Upload to Google Drive failed.');
-    }
-
+    await _driveService.uploadFile(finalBytes, filename, folderId);
     await _driveService.enforceRetention(folderId);
 
     await _prefs.setString(
@@ -136,7 +128,6 @@ class BackupRepositoryImpl implements BackupRepository {
     String? password,
   }) async {
     final bytes = await _driveService.downloadFile(fileId);
-    if (bytes == null) throw Exception('Failed to download backup from Drive.');
 
     final payload = _decryptAndDecompress(bytes, password);
     _verifyPayload(payload);
@@ -148,8 +139,6 @@ class BackupRepositoryImpl implements BackupRepository {
   @override
   Future<List<BackupEntry>> listBackups() async {
     final folderId = await _driveService.ensureBackupsFolder();
-    if (folderId == null) return [];
-
     final files = await _driveService.listFiles(folderId);
     return files
         .map((f) => BackupEntry(
@@ -284,8 +273,6 @@ class BackupRepositoryImpl implements BackupRepository {
         bytes = _exportService.toJson(tasks, projects);
       case ExportFormat.csv:
         bytes = _exportService.toCsv(tasks, projects);
-      case ExportFormat.pdf:
-        bytes = await _exportService.toPdf(tasks, projects);
     }
 
     final ts = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
@@ -304,8 +291,12 @@ class BackupRepositoryImpl implements BackupRepository {
 
   @override
   Future<bool> requestDriveAccess() async {
-    final folderId = await _driveService.ensureBackupsFolder();
-    return folderId != null;
+    try {
+      await _driveService.ensureBackupsFolder();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   // ─── computeDataHash ─────────────────────────────────────────────────────────
@@ -339,27 +330,36 @@ class BackupRepositoryImpl implements BackupRepository {
       }
     }
 
-    List<int> decompressed;
-    try {
-      decompressed = GZipCodec().decode(data);
-    } catch (_) {
-      throw const FormatException(
-          'Failed to decompress backup. The file may be corrupted.');
+    final isGzip = data.length > 1 && data[0] == 0x1f && data[1] == 0x8b;
+    List<int> raw = data;
+    if (isGzip) {
+      try {
+        raw = GZipCodec().decode(data);
+      } catch (_) {
+        throw const FormatException(
+            'Failed to decompress backup. The file may be corrupted.');
+      }
     }
 
+    Object? decoded;
     try {
-      return jsonDecode(utf8.decode(decompressed)) as Map<String, dynamic>;
+      var text = utf8.decode(raw);
+      if (text.startsWith('\uFEFF')) text = text.substring(1);
+      decoded = jsonDecode(text);
     } catch (_) {
       throw const FormatException(
           'Invalid backup format. The file may be corrupted.');
     }
+    if (decoded is! Map<String, dynamic> || decoded['tasks'] is! List) {
+      throw const FormatException('The file has no AudioNotes tasks.');
+    }
+    return decoded;
   }
 
   void _verifyPayload(Map<String, dynamic> payload) {
     final manifest = payload['manifest'] as Map<String, dynamic>?;
-    if (manifest == null) {
-      throw const FormatException('Missing manifest in backup file.');
-    }
+    // The JSON export has no manifest: nothing more to check.
+    if (manifest == null) return;
 
     final dbVersion = manifest['db_version'] as int? ?? 0;
     if (dbVersion > AppConstants.dbVersion) {
@@ -476,52 +476,35 @@ class BackupRepositoryImpl implements BackupRepository {
     Uint8List bytes,
     String filePath,
   ) async {
-    final lines = utf8.decode(bytes).split('\n');
-    if (lines.isEmpty) {
-      return ImportPreview(
-        newTaskCount: 0,
-        updatedTaskCount: 0,
-        skippedTaskCount: 0,
-        newProjectCount: 0,
-        totalTasksInFile: 0,
-        totalProjectsInFile: 0,
-        hasSettings: false,
-        requiresPassword: false,
-        filePath: filePath,
-        warningMessage: 'File is empty.',
-      );
-    }
-
-    final dataLines = lines.skip(1).where((l) => l.trim().isNotEmpty).toList();
+    final rows = _readCsv(bytes);
     final existingById = await _localDatasource.getExistingTasksById();
+    final projectIds = await _projectIdsByName();
 
-    var newTasks = 0;
-    var updatedTasks = 0;
-    const skippedTasks = 0;
-
-    for (final line in dataLines) {
-      final fields = _parseCsvLine(line);
-      if (fields.isEmpty) continue;
-      final id = fields[0].trim();
-      if (id.isEmpty || !existingById.containsKey(id)) {
-        newTasks++;
-      } else {
-        updatedTasks++;
-      }
-    }
+    final updated = rows.where((r) => existingById.containsKey(r.id)).length;
+    final newProjects = rows
+        .map((r) => r.project.toLowerCase())
+        .where((name) => name.isNotEmpty && !projectIds.containsKey(name))
+        .toSet()
+        .length;
 
     return ImportPreview(
-      newTaskCount: newTasks,
-      updatedTaskCount: updatedTasks,
-      skippedTaskCount: skippedTasks,
-      newProjectCount: 0,
-      totalTasksInFile: dataLines.length,
-      totalProjectsInFile: 0,
+      newTaskCount: rows.length - updated,
+      updatedTaskCount: updated,
+      skippedTaskCount: 0,
+      newProjectCount: newProjects,
+      totalTasksInFile: rows.length,
+      totalProjectsInFile: rows
+          .map((r) => r.project.toLowerCase())
+          .where((n) => n.isNotEmpty)
+          .toSet()
+          .length,
       hasSettings: false,
       requiresPassword: false,
       filePath: filePath,
-      warningMessage:
-          'CSV import assigns all tasks to Inbox. Projects are not imported.',
+      warningMessage: rows.isEmpty
+          ? 'No tasks found in the file.'
+          : 'CSV keeps only the title, status, priority, category, project '
+              'and due date. Subtasks, reminders and notes are not included.',
     );
   }
 
@@ -529,81 +512,162 @@ class BackupRepositoryImpl implements BackupRepository {
     Uint8List bytes,
     RestoreStrategy strategy,
   ) async {
-    final lines = utf8.decode(bytes).split('\n');
-    if (lines.length < 2) return;
+    final rows = _readCsv(bytes);
+    if (rows.isEmpty) return;
 
     final existingById = await _localDatasource.getExistingTasksById();
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final projectIds = await _projectIdsByName();
+    final now = DateTime.now();
+    final nowMs = now.millisecondsSinceEpoch;
 
-    for (final line in lines.skip(1)) {
-      if (line.trim().isEmpty) continue;
-      final fields = _parseCsvLine(line);
-      if (fields.length < 2) continue;
+    for (final r in rows) {
+      final existing = r.id == null ? null : existingById[r.id];
+      if (existing != null && strategy == RestoreStrategy.merge) continue;
 
-      final id = fields[0].trim().isNotEmpty ? fields[0].trim() : null;
-      final title = fields.length > 1 ? fields[1].trim() : '';
-      if (title.isEmpty) continue;
-
-      final isCompleted =
-          fields.length > 2 ? fields[2].trim().toLowerCase() == 'yes' : false;
-
-      final existing = id != null ? existingById[id] : null;
-      if (existing != null && strategy == RestoreStrategy.merge) {
-        // Keep local version — skip
-        continue;
+      var projectId = AppConstants.inboxProjectId;
+      final projectKey = r.project.toLowerCase();
+      if (projectKey.isNotEmpty) {
+        projectId = projectIds[projectKey] ??= await _createProject(r.project);
       }
 
-      final taskId = id ?? _generateId();
-      final row = <String, dynamic>{
-        'id': taskId,
-        'title': title,
-        'is_completed': isCompleted ? 1 : 0,
-        'completed_at': isCompleted ? now : null,
-        'created_at': now,
-        'priority': fields.length > 3 ? fields[3].trim() : 'none',
-        'category': fields.length > 4 ? fields[4].trim() : 'other',
-        'project_id': AppConstants.inboxProjectId,
-        'subtasks': '[]',
-        'recurrence_exceptions': '[]',
-        'calendar_sync_state': 'noCalendarEvent',
-        'last_modified': now,
-        'is_recurring': 0,
-        'is_occurrence': 0,
-      };
-      await _localDatasource.upsertTask(row);
+      await _localDatasource.upsertTask({
+        // Fields the CSV doesn't carry (subtasks, reminder, notes) are kept.
+        if (existing != null) ...existing,
+        if (existing == null) ...{
+          'id': r.id ?? const Uuid().v4(),
+          'created_at': (r.createdAt ?? now).millisecondsSinceEpoch,
+          'subtasks': '[]',
+          'recurrence_exceptions': '[]',
+          'calendar_sync_state': 'noCalendarEvent',
+          'is_recurring': 0,
+          'is_occurrence': 0,
+        },
+        'title': r.title,
+        'is_completed': r.isCompleted ? 1 : 0,
+        'completed_at':
+            r.isCompleted ? (existing?['completed_at'] as int? ?? nowMs) : null,
+        'due_date': r.dueDate?.millisecondsSinceEpoch,
+        'priority': r.priority,
+        'category': r.category,
+        'project_id': projectId,
+        'last_modified': nowMs,
+      });
     }
   }
 
-  List<String> _parseCsvLine(String line) {
-    final result = <String>[];
+  Future<Map<String, String>> _projectIdsByName() async {
+    final projects = await _projectRepository.getProjects();
+    return {for (final p in projects) p.name.toLowerCase(): p.id};
+  }
+
+  Future<String> _createProject(String name) async {
+    final project = Project(
+      id: const Uuid().v4(),
+      name: name,
+      createdAt: DateTime.now(),
+      color: 0,
+    );
+    await _localDatasource.upsertProject(
+      ProjectModel.fromEntity(project).toMap(),
+    );
+    return project.id;
+  }
+
+  /// Reads the CSV this app exports. Columns are found by their header, so
+  /// a file edited in a spreadsheet still imports; without a header the
+  /// export's column order is assumed.
+  List<_CsvTask> _readCsv(Uint8List bytes) {
+    var text = utf8.decode(bytes, allowMalformed: true);
+    if (text.startsWith('\uFEFF')) text = text.substring(1);
+    final rows = _parseCsv(text);
+    if (rows.isEmpty) return const [];
+
+    const names = [
+      'id',
+      'title',
+      'completed',
+      'priority',
+      'category',
+      'project',
+      'due date',
+      'created at',
+    ];
+    final header = rows.first.map((h) => h.trim().toLowerCase()).toList();
+    final hasHeader = header.contains('title');
+    final column = {
+      for (var i = 0; i < names.length; i++)
+        names[i]: hasHeader ? header.indexOf(names[i]) : i,
+    };
+
+    String field(List<String> row, String name) {
+      final i = column[name]!;
+      return i >= 0 && i < row.length ? row[i].trim() : '';
+    }
+
+    final priorities = TaskPriority.values.map((p) => p.name).toSet();
+    final categories = TaskCategory.values.map((c) => c.name).toSet();
+
+    return [
+      for (final row in hasHeader ? rows.skip(1) : rows)
+        if (field(row, 'title').isNotEmpty)
+          _CsvTask(
+            id: field(row, 'id').isEmpty ? null : field(row, 'id'),
+            title: field(row, 'title'),
+            isCompleted: const {'yes', 'true', '1', 'да', 'x'}
+                .contains(field(row, 'completed').toLowerCase()),
+            priority: priorities.contains(field(row, 'priority').toLowerCase())
+                ? field(row, 'priority').toLowerCase()
+                : TaskPriority.none.name,
+            category: categories.contains(field(row, 'category').toLowerCase())
+                ? field(row, 'category').toLowerCase()
+                : TaskCategory.other.name,
+            project: field(row, 'project'),
+            dueDate: DateTime.tryParse(field(row, 'due date')),
+            createdAt: DateTime.tryParse(field(row, 'created at')),
+          ),
+    ];
+  }
+
+  /// RFC 4180: quoted fields may hold commas, quotes and line breaks.
+  List<List<String>> _parseCsv(String text) {
+    final rows = <List<String>>[];
+    var row = <String>[];
+    final field = StringBuffer();
     var inQuotes = false;
-    final current = StringBuffer();
 
-    for (var i = 0; i < line.length; i++) {
-      final char = line[i];
-      if (char == '"') {
-        if (inQuotes && i + 1 < line.length && line[i + 1] == '"') {
-          current.write('"');
-          i++;
+    void endRow() {
+      row.add(field.toString());
+      field.clear();
+      if (row.any((f) => f.trim().isNotEmpty)) rows.add(row);
+      row = <String>[];
+    }
+
+    for (var i = 0; i < text.length; i++) {
+      final c = text[i];
+      if (inQuotes) {
+        if (c == '"') {
+          if (i + 1 < text.length && text[i + 1] == '"') {
+            field.write('"');
+            i++;
+          } else {
+            inQuotes = false;
+          }
         } else {
-          inQuotes = !inQuotes;
+          field.write(c);
         }
-      } else if (char == ',' && !inQuotes) {
-        result.add(current.toString());
-        current.clear();
-      } else {
-        current.write(char);
+      } else if (c == '"') {
+        inQuotes = true;
+      } else if (c == ',') {
+        row.add(field.toString());
+        field.clear();
+      } else if (c == '\n') {
+        endRow();
+      } else if (c != '\r') {
+        field.write(c);
       }
     }
-    result.add(current.toString());
-    return result;
-  }
-
-  String _generateId() {
-    // Simple pseudo-unique ID for CSV import fallback
-    final ts = DateTime.now().millisecondsSinceEpoch;
-    final rand = ts % 999999;
-    return 'csv_${ts}_$rand';
+    endRow();
+    return rows;
   }
 
   Map<String, dynamic> _taskToMap(Task task) {
@@ -666,4 +730,26 @@ class BackupRepositoryImpl implements BackupRepository {
         'created_at': project.createdAt.millisecondsSinceEpoch,
         'color': project.color,
       };
+}
+
+class _CsvTask {
+  const _CsvTask({
+    required this.id,
+    required this.title,
+    required this.isCompleted,
+    required this.priority,
+    required this.category,
+    required this.project,
+    required this.dueDate,
+    required this.createdAt,
+  });
+
+  final String? id;
+  final String title;
+  final bool isCompleted;
+  final String priority;
+  final String category;
+  final String project;
+  final DateTime? dueDate;
+  final DateTime? createdAt;
 }

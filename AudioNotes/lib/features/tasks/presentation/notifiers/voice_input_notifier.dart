@@ -1,12 +1,27 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../state/voice_input_state.dart';
+
+/// The recognizer locale for a voice language setting. "Automatic" lists
+/// both languages, starting with the app's own; the recognizer then detects
+/// and switches between them while the user speaks (Android 14+).
+String speechLocaleFor(String? setting) {
+  switch (setting) {
+    case 'ru':
+      return 'ru-RU';
+    case 'en':
+      return 'en-US';
+    default:
+      return L10n.current == AppLocale.en ? 'en-US|ru-RU' : 'ru-RU|en-US';
+  }
+}
 
 class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
   static const _restartDelay = Duration(milliseconds: 1000);
@@ -18,6 +33,7 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
   Timer? _restartTimer;
   Timer? _sessionRotationTimer;
   String _currentSegment = '';
+  String _localeId = 'ru-RU';
   bool _stopRequested = false;
   bool _disposed = false;
 
@@ -31,6 +47,8 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
     _currentSegment = '';
     _stopRequested = false;
     _stopwatch = Stopwatch();
+    final prefs = await SharedPreferences.getInstance();
+    _localeId = speechLocaleFor(prefs.getString(AppConstants.voiceLanguageKey));
     state = const VoiceInputState(status: VoiceInputStatus.initializing);
 
     final available = await _speech.initialize(
@@ -103,7 +121,7 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
               ? remaining
               : AppConstants.listenTimeout,
           pauseFor: AppConstants.pauseTimeout,
-          localeId: AppConstants.defaultLocale,
+          localeId: _localeId,
           partialResults: true,
           cancelOnError: true,
           listenMode: ListenMode.dictation,
@@ -199,6 +217,11 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
     final recognizedWords = result.recognizedWords.trim();
     if (recognizedWords.isEmpty) return;
 
+    // Some recognizers (Samsung's among them) start a new utterance inside
+    // the same session and send only its words. Keep the earlier ones.
+    if (_startsNewUtterance(_currentSegment, recognizedWords)) {
+      _completedSegments.add(_currentSegment.trim());
+    }
     _currentSegment = recognizedWords;
     state = state.copyWith(
       transcribedText: _combinedText,
@@ -206,6 +229,17 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
           ? _stopwatch.elapsed
           : AppConstants.maxRecordingDuration,
     );
+  }
+
+  /// True when [next] doesn't revise [current] but replaces it with
+  /// something unrelated and shorter: a fresh utterance, not a correction.
+  static bool _startsNewUtterance(String current, String next) {
+    final cur = current.trim().toLowerCase();
+    final nxt = next.trim().toLowerCase();
+    if (cur.isEmpty || nxt.length >= cur.length) return false;
+    final curFirst = cur.split(RegExp(r'\s+')).first;
+    final nxtFirst = nxt.split(RegExp(r'\s+')).first;
+    return curFirst != nxtFirst && !cur.contains(nxt);
   }
 
   void _commitCurrentSegment() {

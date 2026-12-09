@@ -7,6 +7,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../notion_sync/presentation/providers/notion_providers.dart';
 import '../../../shared_projects/presentation/providers/shared_projects_providers.dart';
+import '../../../shared_projects/presentation/screens/invitations_screen.dart';
 import '../../../shared_projects/presentation/screens/project_members_screen.dart';
 import '../../../shared_projects/presentation/widgets/share_project_dialog.dart';
 import '../../domain/entities/project.dart';
@@ -20,6 +21,9 @@ class ProjectSelectorSheet extends ConsumerWidget {
     final projectsState = ref.watch(projectsProvider);
     final currentProjectId = ref.watch(
       tasksProvider.select((s) => s.currentProjectId),
+    );
+    final invitations = ref.watch(
+      sharedProjectsProvider.select((s) => s.pendingInvitations.length),
     );
     final theme = Theme.of(context);
 
@@ -40,6 +44,20 @@ class ProjectSelectorSheet extends ConsumerWidget {
               children: [
                 Text(tr('Projects'), style: theme.textTheme.titleLarge),
                 const Spacer(),
+                Badge(
+                  isLabelVisible: invitations > 0,
+                  label: Text('$invitations'),
+                  child: IconButton(
+                    icon: const Icon(Icons.mail_outline_rounded),
+                    tooltip: tr('Invitations'),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const InvitationsScreen(),
+                      ),
+                    ),
+                  ),
+                ),
                 TextButton.icon(
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: Text(tr('New')),

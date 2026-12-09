@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/auth/data/services/google_auth_service.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../data/services/drive_service.dart';
 import '../../domain/entities/backup_settings.dart';
 import '../../domain/entities/export_format.dart';
 import '../../domain/entities/import_preview.dart';
@@ -45,16 +46,19 @@ class BackupNotifier extends StateNotifier<BackupState> {
     } catch (e) {
       state = state.copyWith(
         isLoadingBackups: false,
-        errorMessage: tr('Failed to load backups: {0}', {'0': e.toString()}),
+        errorMessage: tr('Failed to load backups: {0}', {'0': _reason(e)}),
       );
     }
   }
 
   // ─── Create backup ────────────────────────────────────────────────────────────
 
+  /// [interactive] is false for the automatic backup at launch, which must
+  /// not pop up Google's permission screen.
   Future<void> createBackup({
     bool encrypt = false,
     String? password,
+    bool interactive = true,
   }) async {
     state = state.copyWith(
       isCreatingBackup: true,
@@ -62,6 +66,8 @@ class BackupNotifier extends StateNotifier<BackupState> {
       successMessage: null,
     );
     try {
+      // Shows nothing when Drive access is already granted.
+      if (interactive) await _authService.requestDriveScope();
       final filename = await _repository.createBackup(
         encrypt: encrypt,
         password: password,
@@ -78,7 +84,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
     } catch (e) {
       state = state.copyWith(
         isCreatingBackup: false,
-        errorMessage: tr('Backup failed: {0}', {'0': e.toString()}),
+        errorMessage: tr('Backup failed: {0}', {'0': _reason(e)}),
       );
     }
   }
@@ -91,7 +97,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
       unawaited(loadBackups());
     } catch (e) {
       state = state.copyWith(
-        errorMessage: tr('Delete failed: {0}', {'0': e.toString()}),
+        errorMessage: tr('Delete failed: {0}', {'0': _reason(e)}),
       );
     }
   }
@@ -122,18 +128,26 @@ class BackupNotifier extends StateNotifier<BackupState> {
     } catch (e) {
       state = state.copyWith(
         isRestoring: false,
-        errorMessage: tr('Restore failed: {0}', {'0': e.toString()}),
+        errorMessage: tr('Restore failed: {0}', {'0': _reason(e)}),
       );
     }
   }
 
   // ─── Import ───────────────────────────────────────────────────────────────────
 
-  Future<ImportPreview> getImportPreview(
+  /// Null when the file can't be read; the error message says why.
+  Future<ImportPreview?> getImportPreview(
     String filePath, {
     String? password,
   }) async {
-    return _repository.parseImportFile(filePath, password: password);
+    try {
+      return await _repository.parseImportFile(filePath, password: password);
+    } catch (e) {
+      state = state.copyWith(
+        errorMessage: tr('Import failed: {0}', {'0': _reason(e)}),
+      );
+      return null;
+    }
   }
 
   Future<void> executeImport(
@@ -159,7 +173,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
     } catch (e) {
       state = state.copyWith(
         isImporting: false,
-        errorMessage: tr('Import failed: {0}', {'0': e.toString()}),
+        errorMessage: tr('Import failed: {0}', {'0': _reason(e)}),
       );
     }
   }
@@ -181,7 +195,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
     } catch (e) {
       state = state.copyWith(
         isExporting: false,
-        errorMessage: tr('Export failed: {0}', {'0': e.toString()}),
+        errorMessage: tr('Export failed: {0}', {'0': _reason(e)}),
       );
     }
   }
@@ -205,7 +219,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
       unawaited(loadBackups());
     } catch (e) {
       state = state.copyWith(
-        errorMessage: tr('Drive setup failed: {0}', {'0': e.toString()}),
+        errorMessage: tr('Drive setup failed: {0}', {'0': _reason(e)}),
       );
     }
   }
@@ -261,11 +275,17 @@ class BackupNotifier extends StateNotifier<BackupState> {
       final lastHash = _prefs.getString(AppConstants.lastDataHashKey);
       if (hash == lastHash && lastStr != null) return;
 
-      unawaited(createBackup().catchError((_) {}));
+      unawaited(createBackup(interactive: false).catchError((_) {}));
     } catch (_) {}
   }
 
   // ─── Private ─────────────────────────────────────────────────────────────────
+
+  static String _reason(Object e) => switch (e) {
+        DriveException(:final message) => tr(message),
+        FormatException(:final message) => tr(message),
+        _ => e.toString().replaceFirst('Exception: ', ''),
+      };
 
   static BackupSettings _loadSettings(SharedPreferences prefs) {
     final isEnabled = prefs.getBool(AppConstants.backupEnabledKey) ?? false;

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg_start">#FAFAFA</color>
-    <color name="widget_bg_end">#EDE7F6</color>
-    <color name="widget_text_color">#1C1B1F</color>
-    <color name="widget_text_secondary">#49454F</color>
-    <color name="widget_mic_color">#6750A4</color>
+    <color name="widget_bg_start">#FFFFFF</color>
+    <color name="widget_bg_end">#EDF1F3</color>
+    <color name="widget_text_color">#1C2A31</color>
+    <color name="widget_text_secondary">#64747D</color>
+    <color name="widget_mic_color">#2B7A8F</color>
     <string name="widget_description">AudioNotes — tap to add a voice task</string>
     <color name="widget_button_color">#FFFFFF</color>
     <string name="widget_quick_voice">Voice</string>

@@ -1,38 +1,10 @@
 enum ExportFormat {
-  json,
-  csv,
-  pdf;
+  json('JSON', 'application/json', '.json'),
+  csv('CSV', 'text/csv', '.csv');
 
-  String get label {
-    switch (this) {
-      case ExportFormat.json:
-        return 'JSON';
-      case ExportFormat.csv:
-        return 'CSV';
-      case ExportFormat.pdf:
-        return 'PDF';
-    }
-  }
+  const ExportFormat(this.label, this.mimeType, this.extension);
 
-  String get mimeType {
-    switch (this) {
-      case ExportFormat.json:
-        return 'application/json';
-      case ExportFormat.csv:
-        return 'text/csv';
-      case ExportFormat.pdf:
-        return 'application/pdf';
-    }
-  }
-
-  String get extension {
-    switch (this) {
-      case ExportFormat.json:
-        return '.json';
-      case ExportFormat.csv:
-        return '.csv';
-      case ExportFormat.pdf:
-        return '.pdf';
-    }
-  }
+  final String label;
+  final String mimeType;
+  final String extension;
 }

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
@@ -21,6 +22,19 @@ class DriveFileEntry {
   final DateTime createdAt;
 }
 
+/// Why Google Drive refused, in words the user can act on.
+class DriveException implements Exception {
+  const DriveException(this.message, {this.needsPermission = false});
+
+  final String message;
+
+  /// Drive access was never granted or was revoked: asking again fixes it.
+  final bool needsPermission;
+
+  @override
+  String toString() => message;
+}
+
 class DriveService {
   DriveService(this._googleSignIn);
 
@@ -32,33 +46,95 @@ class DriveService {
     return _prefs!;
   }
 
-  Future<drive.DriveApi?> _getApi() async {
+  Future<drive.DriveApi> _getApi() async {
+    // Right after launch the silent sign-in may not have finished yet.
+    if (_googleSignIn.currentUser == null) {
+      try {
+        await _googleSignIn.signInSilently();
+      } catch (_) {}
+    }
     final client = await _googleSignIn.authenticatedClient();
-    if (client == null) return null;
+    if (client == null) {
+      throw const DriveException('Sign in with Google to use Drive backups.');
+    }
     return drive.DriveApi(client);
   }
 
-  Future<String?> ensureFolder(
-    drive.DriveApi api,
+  /// Runs a Drive call and turns its failures into a [DriveException].
+  Future<T> _call<T>(Future<T> Function(drive.DriveApi api) action) async {
+    final api = await _getApi();
+    try {
+      return await action(api);
+    } on drive.DetailedApiRequestError catch (e) {
+      throw _explain(e);
+    } on SocketException {
+      throw const DriveException('No connection to Google Drive.');
+    } on HttpException {
+      throw const DriveException('No connection to Google Drive.');
+    }
+  }
+
+  DriveException _explain(drive.DetailedApiRequestError e) {
+    final reasons = e.errors.map((x) => x.reason).whereType<String>().toSet();
+    final message = e.message ?? '';
+    if (e.status == 401 ||
+        reasons.contains('insufficientPermissions') ||
+        reasons.contains('authError') ||
+        message.contains('insufficient authentication scopes')) {
+      return const DriveException(
+        'No access to Google Drive. Tap "Create backup" and allow access.',
+        needsPermission: true,
+      );
+    }
+    if (reasons.contains('accessNotConfigured') ||
+        message.contains('has not been used') ||
+        message.contains('is disabled')) {
+      return const DriveException(
+          'Google Drive API is turned off for this app in Google Cloud.');
+    }
+    if (reasons.contains('storageQuotaExceeded')) {
+      return const DriveException('Google Drive is full.');
+    }
+    return DriveException('Google Drive error ${e.status}: $message');
+  }
+
+  bool _isGone(Object e) =>
+      e is drive.DetailedApiRequestError &&
+      (e.status == 404 || e.status == 410);
+
+  Future<String> ensureFolder(
     String name, {
     String? parentId,
     required String prefKey,
   }) async {
     final prefs = await _sharedPrefs;
     final cached = prefs.getString(prefKey);
-    if (cached != null) return cached;
+    if (cached != null) {
+      // The folder may have been deleted in Drive since it was cached.
+      final alive = await _call((api) async {
+        try {
+          final f = await api.files.get(cached, $fields: 'id,trashed');
+          return f is drive.File && f.trashed != true;
+        } catch (e) {
+          if (_isGone(e)) return false;
+          rethrow;
+        }
+      });
+      if (alive) return cached;
+      await prefs.remove(prefKey);
+    }
 
-    try {
+    return _call((api) async {
       final parentClause =
           parentId != null ? " and '$parentId' in parents" : '';
-      final query =
-          "mimeType='application/vnd.google-apps.folder' and name='$name' and trashed=false$parentClause";
+      final query = "mimeType='application/vnd.google-apps.folder' "
+          "and name='$name' and trashed=false$parentClause";
       final list = await api.files.list(q: query, $fields: 'files(id)');
 
-      if (list.files?.isNotEmpty ?? false) {
-        final id = list.files!.first.id!;
-        await prefs.setString(prefKey, id);
-        return id;
+      final existing = list.files?.firstOrNull?.id;
+      if (existing != null) {
+        await prefs.setString(prefKey, existing);
+        return existing;
       }
 
       final folder = drive.File()
@@ -67,61 +143,45 @@ class DriveService {
       if (parentId != null) folder.parents = [parentId];
 
       final created = await api.files.create(folder, $fields: 'id');
-      if (created.id != null) {
-        await prefs.setString(prefKey, created.id!);
+      final id = created.id;
+      if (id == null) {
+        throw const DriveException('Google Drive did not create the folder.');
       }
-      return created.id;
-    } catch (_) {
-      return null;
-    }
+      await prefs.setString(prefKey, id);
+      return id;
+    });
   }
 
-  Future<String?> ensureRootFolder() async {
-    final api = await _getApi();
-    if (api == null) return null;
-    return ensureFolder(
-      api,
-      AppConstants.driveFolderRoot,
-      prefKey: AppConstants.driveRootFolderIdKey,
-    );
-  }
+  Future<String> ensureRootFolder() => ensureFolder(
+        AppConstants.driveFolderRoot,
+        prefKey: AppConstants.driveRootFolderIdKey,
+      );
 
-  Future<String?> ensureBackupsFolder() async {
+  Future<String> ensureBackupsFolder() async {
     final rootId = await ensureRootFolder();
-    if (rootId == null) return null;
-    final api = await _getApi();
-    if (api == null) return null;
     return ensureFolder(
-      api,
       AppConstants.driveFolderBackups,
       parentId: rootId,
       prefKey: AppConstants.driveBackupsFolderIdKey,
     );
   }
 
-  Future<String?> ensureExportsFolder() async {
+  Future<String> ensureExportsFolder() async {
     final rootId = await ensureRootFolder();
-    if (rootId == null) return null;
-    final api = await _getApi();
-    if (api == null) return null;
     return ensureFolder(
-      api,
       AppConstants.driveFolderExports,
       parentId: rootId,
       prefKey: AppConstants.driveExportsFolderIdKey,
     );
   }
 
-  Future<String?> uploadFile(
+  Future<String> uploadFile(
     Uint8List bytes,
     String filename,
     String folderId, {
     String mimeType = 'application/octet-stream',
-  }) async {
-    final api = await _getApi();
-    if (api == null) return null;
-
-    try {
+  }) {
+    return _call((api) async {
       final media = drive.Media(
         Stream<List<int>>.fromIterable([bytes]),
         bytes.length,
@@ -136,38 +196,34 @@ class DriveService {
         uploadMedia: media,
         $fields: 'id',
       );
-      return created.id;
-    } catch (_) {
-      return null;
-    }
+      final id = created.id;
+      if (id == null) {
+        throw const DriveException('Upload to Google Drive failed.');
+      }
+      return id;
+    });
   }
 
-  Future<Uint8List?> downloadFile(String fileId) async {
-    final api = await _getApi();
-    if (api == null) return null;
-
-    try {
+  Future<Uint8List> downloadFile(String fileId) {
+    return _call((api) async {
       final response = await api.files.get(
         fileId,
         downloadOptions: drive.DownloadOptions.fullMedia,
       );
-      if (response is! drive.Media) return null;
+      if (response is! drive.Media) {
+        throw const DriveException('Failed to download backup from Drive.');
+      }
 
       final allBytes = <int>[];
       await for (final chunk in response.stream) {
         allBytes.addAll(chunk);
       }
       return Uint8List.fromList(allBytes);
-    } catch (_) {
-      return null;
-    }
+    });
   }
 
-  Future<List<DriveFileEntry>> listFiles(String folderId) async {
-    final api = await _getApi();
-    if (api == null) return [];
-
-    try {
+  Future<List<DriveFileEntry>> listFiles(String folderId) {
+    return _call((api) async {
       final result = await api.files.list(
         q: "'$folderId' in parents and trashed=false",
         $fields: 'files(id,name,size,createdTime)',
@@ -182,20 +238,17 @@ class DriveService {
                 createdAt: f.createdTime ?? DateTime.now(),
               ))
           .toList();
-    } catch (_) {
-      return [];
-    }
+    });
   }
 
-  Future<void> deleteFile(String fileId) async {
-    final api = await _getApi();
-    if (api == null) return;
-
-    try {
-      await api.files.delete(fileId);
-    } on drive.DetailedApiRequestError catch (e) {
-      if (e.status != 404 && e.status != 410) rethrow;
-    } catch (_) {}
+  Future<void> deleteFile(String fileId) {
+    return _call((api) async {
+      try {
+        await api.files.delete(fileId);
+      } catch (e) {
+        if (!_isGone(e)) rethrow;
+      }
+    });
   }
 
   Future<void> enforceRetention(
@@ -205,8 +258,7 @@ class DriveService {
     final files = await listFiles(folderId);
     if (files.length <= keep) return;
 
-    final toDelete = files.sublist(keep);
-    for (final f in toDelete) {
+    for (final f in files.sublist(keep)) {
       try {
         await deleteFile(f.id);
       } catch (_) {}

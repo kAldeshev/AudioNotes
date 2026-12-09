@@ -1,44 +1,66 @@
 import 'package:flutter/material.dart';
 
-/// Light and dark themes. Grouped surfaces in the Apple manner: content sits
-/// on plain cards over a slightly tinted background, without outlines or
-/// shadows; hierarchy comes from weight, size and spacing. Type is the
-/// platform's system font with tracking set per size.
+import '../design/tokens.dart';
+
+/// Light and dark themes, after the design templates in check/design_templates.
+///
+/// Light, "sea glass": a mint-to-ocean gradient behind the header, white
+/// cards with a soft shadow on a pale blue-grey ground.
+/// Dark, "midnight": near-black ground, charcoal cards, one pastel periwinkle
+/// for what matters (selection, important tasks, the main action).
+/// Type is the platform's system font, large and light for titles.
 abstract class AppTheme {
-  /// AudioNotes iris: a clear, calm blue.
-  static const _seedColor = Color(0xFF4A63E7);
+  static const _seedColor = Color(0xFF2B7A8F);
 
   static ThemeData light() => _buildTheme(
         ColorScheme.fromSeed(
           seedColor: _seedColor,
           dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
         ).copyWith(
-          surface: const Color(0xFFF4F5F9),
+          primary: const Color(0xFF2B7A8F),
+          onPrimary: const Color(0xFFFFFFFF),
+          primaryContainer: const Color(0xFFD5ECEE),
+          onPrimaryContainer: const Color(0xFF0D3440),
+          error: const Color(0xFFD70015),
+          surface: const Color(0xFFEDF1F3),
+          onSurface: const Color(0xFF1C2A31),
+          onSurfaceVariant: const Color(0xFF64747D),
           surfaceContainerLowest: const Color(0xFFFFFFFF),
           surfaceContainerLow: const Color(0xFFFFFFFF),
-          surfaceContainer: const Color(0xFFEDEEF3),
-          surfaceContainerHigh: const Color(0xFFE7E8EE),
-          surfaceContainerHighest: const Color(0xFFE1E2E9),
-          outlineVariant: const Color(0xFFD9DBE3),
+          surfaceContainer: const Color(0xFFE6ECEF),
+          surfaceContainerHigh: const Color(0xFFE1E8EB),
+          surfaceContainerHighest: const Color(0xFFD7E0E4),
+          outline: const Color(0xFF8E9DA5),
+          outlineVariant: const Color(0xFFDDE4E8),
         ),
         card: const Color(0xFFFFFFFF),
+        palette: AppPalette.light,
       );
 
   static ThemeData dark() => _buildTheme(
         ColorScheme.fromSeed(
-          seedColor: _seedColor,
+          seedColor: const Color(0xFFB9CCF6),
           brightness: Brightness.dark,
           dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
         ).copyWith(
-          surface: const Color(0xFF0E0F12),
-          surfaceContainerLowest: const Color(0xFF0A0B0D),
-          surfaceContainerLow: const Color(0xFF17181C),
-          surfaceContainer: const Color(0xFF1C1D22),
-          surfaceContainerHigh: const Color(0xFF232429),
-          surfaceContainerHighest: const Color(0xFF2B2C32),
-          outlineVariant: const Color(0xFF34363D),
+          primary: const Color(0xFFB9CCF6),
+          onPrimary: const Color(0xFF12161F),
+          primaryContainer: const Color(0xFF2F3850),
+          onPrimaryContainer: const Color(0xFFDCE6FD),
+          error: const Color(0xFFFF6961),
+          surface: const Color(0xFF161618),
+          onSurface: const Color(0xFFF4F4F6),
+          onSurfaceVariant: const Color(0xFFA3A3AA),
+          surfaceContainerLowest: const Color(0xFF111113),
+          surfaceContainerLow: const Color(0xFF232325),
+          surfaceContainer: const Color(0xFF28282A),
+          surfaceContainerHigh: const Color(0xFF2E2E31),
+          surfaceContainerHighest: const Color(0xFF39393C),
+          outline: const Color(0xFF7C7C84),
+          outlineVariant: const Color(0xFF38383B),
         ),
-        card: const Color(0xFF1A1B20),
+        card: const Color(0xFF232325),
+        palette: AppPalette.dark,
       );
 
   /// Tight leading and negative tracking for large text, looser for small.
@@ -64,7 +86,7 @@ abstract class AppTheme {
           displayMedium: t(base.displayMedium,
               size: 45, tracking: -0.9, height: 1.07, weight: FontWeight.w700),
           displaySmall: t(base.displaySmall,
-              size: 36, tracking: -0.7, height: 1.1, weight: FontWeight.w700),
+              size: 40, tracking: -1.2, height: 1.05, weight: FontWeight.w400),
           headlineLarge: t(base.headlineLarge,
               size: 32, tracking: -0.6, height: 1.12, weight: FontWeight.w700),
           headlineMedium: t(base.headlineMedium,
@@ -90,13 +112,19 @@ abstract class AppTheme {
         .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
   }
 
-  static ThemeData _buildTheme(ColorScheme scheme, {required Color card}) {
+  static ThemeData _buildTheme(
+    ColorScheme scheme, {
+    required Color card,
+    required AppPalette palette,
+  }) {
     final base = ThemeData(useMaterial3: true, colorScheme: scheme);
     final textTheme = _type(base.textTheme, scheme);
-    final radius12 = BorderRadius.circular(12);
-    final radius14 = BorderRadius.circular(14);
+    final radius12 = BorderRadius.circular(Radii.control - 2);
+    final radius14 = BorderRadius.circular(Radii.control);
+    final dark = scheme.brightness == Brightness.dark;
 
     return base.copyWith(
+      extensions: [palette],
       textTheme: textTheme,
       scaffoldBackgroundColor: scheme.surface,
       splashFactory: InkSparkle.splashFactory,
@@ -114,7 +142,9 @@ abstract class AppTheme {
         margin: EdgeInsets.zero,
         color: card,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.card),
+        ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         elevation: 2,
@@ -169,7 +199,7 @@ abstract class AppTheme {
         labelStyle: textTheme.labelMedium,
       ),
       dividerTheme: DividerThemeData(
-        color: scheme.outlineVariant.withValues(alpha: 0.7),
+        color: palette.separator,
         thickness: 0.5,
         space: 1,
       ),
@@ -206,14 +236,43 @@ abstract class AppTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
-        modalBarrierColor: Colors.black.withValues(alpha: 0.32),
+        modalBarrierColor: Colors.black.withValues(alpha: dark ? 0.6 : 0.32),
+        showDragHandle: true,
+        dragHandleColor: scheme.outline.withValues(alpha: 0.5),
+        dragHandleSize: const Size(36, 5),
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(Radii.sheet)),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: radius14),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          selectedBackgroundColor: scheme.primary,
+          selectedForegroundColor: scheme.onPrimary,
+          side: BorderSide(color: scheme.outlineVariant),
+          textStyle: textTheme.labelLarge,
+          shape: RoundedRectangleBorder(borderRadius: radius12),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.transparent
+              : scheme.outline.withValues(alpha: 0.6),
+        ),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: scheme.inverseSurface,
+          borderRadius: BorderRadius.circular(Radii.chip),
+        ),
+        textStyle: textTheme.labelMedium?.copyWith(
+          color: scheme.onInverseSurface,
+        ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
