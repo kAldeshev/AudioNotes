@@ -59,19 +59,6 @@ enum WidgetLaunch {
 /// TasksScreen reads and resets it to open the input the widget asked for.
 final widgetLaunchProvider = StateProvider<WidgetLaunch?>((ref) => null);
 
-/// Whether the home screen widget data sync is enabled (persisted in SharedPreferences).
-final widgetSyncEnabledProvider =
-    StateNotifierProvider<_BoolPrefNotifier, bool>(
-  (ref) {
-    final prefs = ref.watch(sharedPreferencesProvider);
-    return _BoolPrefNotifier(
-      prefs,
-      AppConstants.widgetSyncEnabledKey,
-      defaultValue: true,
-    );
-  },
-);
-
 /// Whether the "+" button for typing a task is shown on the task list.
 final manualInputEnabledProvider =
     StateNotifierProvider<_BoolPrefNotifier, bool>(

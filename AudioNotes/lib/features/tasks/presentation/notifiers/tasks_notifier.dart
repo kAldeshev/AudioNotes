@@ -119,7 +119,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
               prefs.getString(AppConstants.currentProjectPrefKey) ??
                   AppConstants.inboxProjectId,
         )) {
-    _widgetSync = WidgetSyncService(prefs);
+    _widgetSync = const WidgetSyncService();
     _doneSub = _reminderService.doneTapped.listen((_) => _applyDoneTaps());
     loadTasks().then((_) {
       _loaded = true;

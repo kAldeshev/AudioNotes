@@ -89,7 +89,6 @@ abstract class AppConstants {
 
   // Home screen widget
   static const String widgetTodayCountKey = 'widget_today_count';
-  static const String widgetSyncEnabledKey = 'widget_sync_enabled';
   static const String widgetAndroidName = 'AudioNotesMediumWidget';
 
   // Update banner: the version swiped away and when

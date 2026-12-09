@@ -652,4 +652,20 @@ const ruStrings = <String, String>{
   'Normal': 'Обычные',
   'Large': 'Крупные',
   'Week starts on': 'Первый день недели',
+  'Help & FAQ': 'Справка и вопросы',
+  'Every feature, Google and Notion setup, errors and fixes':
+      'Все функции, настройка Google и Notion, ошибки и решения',
+  'Search help': 'Поиск по справке',
+  'Nothing found': 'Ничего не найдено',
+  'Could not reach Notion.': 'Нет связи с Notion.',
+  'Reconnect Notion: the token is missing.':
+      'Переподключите Notion: нет токена.',
+  'Notion rejected the token. Check the integration secret.':
+      'Notion отклонил токен. Проверьте секрет интеграции.',
+  'The integration needs read, insert and update access.':
+      'Интеграции нужны права на чтение, добавление и изменение.',
+  'Not found. Share the database with the integration.':
+      'Не найдено. Подключите базу к интеграции.',
+  'Notion is rate limiting requests. Try again later.':
+      'Notion ограничивает запросы. Попробуйте позже.',
 };

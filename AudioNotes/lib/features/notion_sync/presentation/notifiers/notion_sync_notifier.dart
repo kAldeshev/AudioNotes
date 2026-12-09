@@ -208,7 +208,7 @@ class NotionSyncNotifier extends StateNotifier<NotionSyncState> {
         ].join('\n');
       }
     } on NotionException catch (e) {
-      error = e.message;
+      error = tr(e.message);
       reload = true; // the run may have stopped halfway
     } catch (_) {
       error = tr('Notion sync failed.');

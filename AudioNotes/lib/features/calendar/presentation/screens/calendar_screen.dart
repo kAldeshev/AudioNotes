@@ -86,6 +86,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             firstDay: DateTime.utc(2020),
             lastDay: DateTime.utc(2030, 12, 31),
             focusedDay: _focusedDay,
+            startingDayOfWeek: ref.watch(weekStartProvider) == DateTime.sunday
+                ? StartingDayOfWeek.sunday
+                : StartingDayOfWeek.monday,
             selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
             availableCalendarFormats: {CalendarFormat.month: tr('Month')},
             eventLoader: (day) {

@@ -22,6 +22,7 @@ import '../../../tasks/domain/entities/persistent_reminders.dart';
 import '../../../tasks/presentation/providers/providers.dart';
 import '../../../tutorial/presentation/tutorial_overlay.dart';
 import '../../../tutorial/presentation/tutorial_progress.dart';
+import 'faq_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -181,7 +182,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: _group(const _AIInsightsSection()),
             ),
             _buildSectionHeader(theme, tr('Home Screen Widget')),
-            _group(_buildWidgetSection(ref, theme)),
+            _group(_buildWidgetSection(theme)),
             _buildSectionHeader(theme, tr('About')),
             _group(_buildAboutSection(context, ref, theme)),
             const SizedBox(height: 32),
@@ -730,35 +731,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _buildWidgetSection(WidgetRef ref, ThemeData theme) {
-    final enabled = ref.watch(widgetSyncEnabledProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SwitchListTile(
-          title: Text(tr('Enable widget data sync'), style: const TextStyle()),
-          subtitle: Text(
-            tr('Updates the task count shown on the widget'),
-            style: TextStyle(
-              fontSize: 12,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-            ),
-          ),
-          value: enabled,
-          onChanged: (v) =>
-              ref.read(widgetSyncEnabledProvider.notifier).setValue(v),
+  Widget _buildWidgetSection(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Text(
+        tr('Long-press your home screen → Widgets → AudioNotes to add the widget.'),
+        style: TextStyle(
+          fontSize: 13,
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Text(
-            tr('Long-press your home screen → Widgets → AudioNotes to add the widget.'),
-            style: TextStyle(
-              fontSize: 12,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -767,6 +749,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final packageInfo = ref.watch(packageInfoProvider);
     return Column(
       children: [
+        ListTile(
+          leading: const Icon(Icons.help_outline_rounded),
+          title: Text(tr('Help & FAQ')),
+          subtitle: Text(
+            tr('Every feature, Google and Notion setup, errors and fixes'),
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+            ),
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const FaqScreen()),
+          ),
+        ),
         ListTile(
           key: _tourKey,
           leading: const Icon(Icons.school_outlined),
