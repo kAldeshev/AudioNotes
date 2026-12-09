@@ -45,6 +45,12 @@ abstract class AppConstants {
   /// speaking), 'ru' or 'en'.
   static const String voiceLanguageKey = 'voice_language';
 
+  /// How large task cards are drawn: 0.85, 1.0 or 1.15.
+  static const String cardScaleKey = 'card_scale';
+
+  /// The first day of the week strip: DateTime.monday or DateTime.sunday.
+  static const String weekStartKey = 'week_start';
+
   // Google Drive backup
   static const String driveScope = 'https://www.googleapis.com/auth/drive.file';
   static const String driveFolderRoot = 'VoiceToDo';

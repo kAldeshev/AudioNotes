@@ -647,4 +647,9 @@ const ruStrings = <String, String>{
   'What needs doing?': 'Что нужно сделать?',
   'Enter task description': 'Описание задачи',
   'Edit': 'Изменить',
+  'Task card size': 'Размер карточек задач',
+  'Small': 'Мелкие',
+  'Normal': 'Обычные',
+  'Large': 'Крупные',
+  'Week starts on': 'Первый день недели',
 };

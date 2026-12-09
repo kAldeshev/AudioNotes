@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -322,7 +320,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                   top: 0,
                   left: 0,
                   right: 0,
-                  height: MediaQuery.paddingOf(context).top + 360,
+                  height: MediaQuery.paddingOf(context).top + 270,
                   child: const _HeaderBackdrop(),
                 ),
               SafeArea(
@@ -478,19 +476,64 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         children: [
           Row(
             children: [
-              const SyncStatusIndicator(),
-              if (total > 0) ...[
-                const SizedBox(width: Space.xs),
-                Flexible(
-                  child: Text(
-                    tr('{0} / {1} completed', {'0': completed, '1': total}),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(color: fgMuted),
-                  ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: tr('Projects'),
+                      child: GestureDetector(
+                        key: _projectKey,
+                        onTap: () => _openProjectSelector(context),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                currentProject?.name ?? tr('AudioNotes'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  color: fg,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Badge(
+                              isLabelVisible: pendingInvitationsCount > 0,
+                              smallSize: 8,
+                              child: Icon(
+                                Icons.expand_more_rounded,
+                                size: 22,
+                                color: fgMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (total > 0) ...[
+                          Text(
+                            tr('{0} / {1} completed', {
+                              '0': completed,
+                              '1': total,
+                            }),
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: fgMuted),
+                          ),
+                          const SizedBox(width: Space.xs),
+                        ],
+                        const SyncStatusIndicator(),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-              const Spacer(),
+              ),
               IconButton(
                 key: _calendarKey,
                 style: iconStyle,
@@ -514,17 +557,6 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                   ),
                 ),
               ),
-              PopupMenuButton<TaskSort>(
-                key: _sortKey,
-                icon: const Icon(Icons.swap_vert_rounded, color: fg),
-                tooltip: tr('Sort tasks'),
-                initialValue: state.sort,
-                onSelected: (sort) =>
-                    ref.read(tasksProvider.notifier).setSort(sort),
-                itemBuilder: (ctx) => TaskSort.values
-                    .map((s) => PopupMenuItem(value: s, child: Text(s.label)))
-                    .toList(),
-              ),
               IconButton(
                 key: _settingsKey,
                 style: iconStyle,
@@ -534,45 +566,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               ),
             ],
           ),
-          const SizedBox(height: Space.xs),
-          Semantics(
-            button: true,
-            label: tr('Projects'),
-            child: GestureDetector(
-              key: _projectKey,
-              onTap: () => _openProjectSelector(context),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Flexible(
-                    child: Text(
-                      currentProject?.name ?? tr('AudioNotes'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.displaySmall?.copyWith(color: fg),
-                    ),
-                  ),
-                  const SizedBox(width: Space.xxs),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Badge(
-                      isLabelVisible: pendingInvitationsCount > 0,
-                      smallSize: 8,
-                      child: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 28,
-                        color: fgMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: Space.md),
+          const SizedBox(height: Space.sm),
           Padding(
             padding: const EdgeInsets.only(right: Space.xs),
             child: _WeekStrip(
+              firstWeekday: ref.watch(weekStartProvider),
               weekOffset: _weekOffset,
               selected: _day,
               tasks: projectTasks.toList(),
@@ -583,7 +581,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               ),
             ),
           ),
-          const SizedBox(height: Space.md),
+          const SizedBox(height: Space.xxs),
           Padding(
             padding: const EdgeInsets.only(right: Space.xs),
             child: _GlassSearchField(
@@ -637,6 +635,18 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           onStatusChanged: (s) =>
               ref.read(tasksProvider.notifier).setStatusFilter(s),
           onDueChanged: (d) => ref.read(tasksProvider.notifier).setDueFilter(d),
+          trailing: PopupMenuButton<TaskSort>(
+            key: _sortKey,
+            icon: const Icon(Icons.swap_vert_rounded),
+            iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+            tooltip: tr('Sort tasks'),
+            initialValue: state.sort,
+            onSelected: (sort) =>
+                ref.read(tasksProvider.notifier).setSort(sort),
+            itemBuilder: (ctx) => TaskSort.values
+                .map((s) => PopupMenuItem(value: s, child: Text(s.label)))
+                .toList(),
+          ),
         ),
         Expanded(
           child: searchedTasks.isEmpty
@@ -801,18 +811,22 @@ class _TaskList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    Widget card(Task task) => TaskListItem(
+    final scale = ref.watch(cardScaleProvider);
+    Widget card(Task task) => _Scaled(
           key: ValueKey(task.id),
-          task: task,
-          selecting: selected.isNotEmpty,
-          selected: selected.contains(task.id),
-          onSelect: () => onSelect(task.id),
-          info: ref.watch(trackerInfoProvider(task.projectId)),
-          onToggle: () => ref.read(tasksProvider.notifier).toggleTask(task),
-          onDelete: () => ref.read(tasksProvider.notifier).deleteTask(task),
-          onEdit: () => _showEditDialog(context, task),
-          onToggleSubtask: (subtask) =>
-              ref.read(tasksProvider.notifier).toggleSubtask(task, subtask),
+          scale: scale,
+          child: TaskListItem(
+            task: task,
+            selecting: selected.isNotEmpty,
+            selected: selected.contains(task.id),
+            onSelect: () => onSelect(task.id),
+            info: ref.watch(trackerInfoProvider(task.projectId)),
+            onToggle: () => ref.read(tasksProvider.notifier).toggleTask(task),
+            onDelete: () => ref.read(tasksProvider.notifier).deleteTask(task),
+            onEdit: () => _showEditDialog(context, task),
+            onToggleSubtask: (subtask) =>
+                ref.read(tasksProvider.notifier).toggleSubtask(task, subtask),
+          ),
         );
 
     if (manual) return _reorderable(context, ref, card);
@@ -991,36 +1005,15 @@ class _BottomActions extends StatelessWidget {
           isPrimary: primaryLine,
         ),
     ];
-    final palette = context.palette;
-    // A floating material, not a bar: the list scrolls on underneath and
-    // shows through. With high contrast on, the material turns solid.
-    final solid = MediaQuery.highContrastOf(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: solid
-                ? Theme.of(context).colorScheme.surfaceContainerLow
-                : palette.chrome,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: palette.separator, width: 0.5),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(Space.xs),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < buttons.length; i++) ...[
-                  if (i > 0) const SizedBox(width: Space.md),
-                  buttons[i],
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (var i = 0; i < buttons.length; i++) ...[
+          if (i > 0) const SizedBox(width: 20),
+          buttons[i],
+        ],
+      ],
     );
   }
 }
@@ -1067,30 +1060,45 @@ class _ActionFab extends StatelessWidget {
         excludeSemantics: true,
         child: Pressable(
           pressedScale: 0.92,
-          child: Material(
-            color: bgColor,
-            // On a dark background the card-coloured buttons need an edge.
-            shape: CircleBorder(
-              side: isPrimary
-                  ? BorderSide.none
-                  : BorderSide(
-                      color: scheme.primary.withValues(
-                        alpha: theme.brightness == Brightness.dark ? 0.7 : 0.3,
-                      ),
-                      width: 1.5,
-                    ),
+          // The shadow sits outside the button, so nothing clips it square.
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: (isPrimary ? scheme.primary : Colors.black)
+                      .withValues(alpha: isPrimary ? 0.28 : 0.1),
+                  blurRadius: isPrimary ? 24 : 16,
+                  offset: const Offset(0, 8),
+                ),
+              ],
             ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: Ink(
-                decoration: BoxDecoration(gradient: gradient),
-                width: size,
-                height: size,
-                child: Icon(
-                  icon,
-                  size: isPrimary ? 32 : 24,
-                  color: fgColor,
+            child: Material(
+              color: bgColor,
+              // On a dark background the card-coloured buttons need an edge.
+              shape: CircleBorder(
+                side: isPrimary
+                    ? BorderSide.none
+                    : BorderSide(
+                        color: scheme.primary.withValues(
+                          alpha:
+                              theme.brightness == Brightness.dark ? 0.7 : 0.3,
+                        ),
+                        width: 1.5,
+                      ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Ink(
+                  decoration: BoxDecoration(gradient: gradient),
+                  width: size,
+                  height: size,
+                  child: Icon(
+                    icon,
+                    size: isPrimary ? 32 : 24,
+                    color: fgColor,
+                  ),
                 ),
               ),
             ),
@@ -1115,7 +1123,7 @@ class _HeaderBackdrop extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            stops: const [0.7, 1],
+            stops: const [0.78, 1],
             colors: [surface.withValues(alpha: 0), surface],
           ),
         ),
@@ -1128,6 +1136,7 @@ class _HeaderBackdrop extends StatelessWidget {
 /// tapping it again shows everything. Swipe sideways for other weeks.
 class _WeekStrip extends StatelessWidget {
   const _WeekStrip({
+    required this.firstWeekday,
     required this.weekOffset,
     required this.selected,
     required this.tasks,
@@ -1135,6 +1144,8 @@ class _WeekStrip extends StatelessWidget {
     required this.onDayTap,
   });
 
+  /// DateTime.monday … DateTime.sunday.
+  final int firstWeekday;
   final int weekOffset;
   final DateTime? selected;
   final List<Task> tasks;
@@ -1144,10 +1155,8 @@ class _WeekStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final first = MaterialLocalizations.of(context).firstDayOfWeekIndex;
     final today = DateUtils.dateOnly(DateTime.now());
-    // weekday: Monday = 1 … Sunday = 7; firstDayOfWeekIndex: Sunday = 0.
-    final back = (today.weekday % 7 - first) % 7;
+    final back = (today.weekday - firstWeekday) % 7;
     final start = today.add(Duration(days: weekOffset * 7 - back));
     final days = [for (var i = 0; i < 7; i++) start.add(Duration(days: i))];
     final busy = {
@@ -1320,6 +1329,28 @@ class _GlassSearchField extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.6)),
         ),
+      ),
+    );
+  }
+}
+
+/// Draws [child] at [scale] of its size: it is laid out narrower (or wider)
+/// and then fitted to the full width, so text, icons and spacing all grow or
+/// shrink together.
+class _Scaled extends StatelessWidget {
+  const _Scaled({super.key, required this.scale, required this.child});
+
+  final double scale;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (scale == 1) return child;
+    return LayoutBuilder(
+      builder: (context, constraints) => FittedBox(
+        fit: BoxFit.fitWidth,
+        alignment: Alignment.topLeft,
+        child: SizedBox(width: constraints.maxWidth / scale, child: child),
       ),
     );
   }

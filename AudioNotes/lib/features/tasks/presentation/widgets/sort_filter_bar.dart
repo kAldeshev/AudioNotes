@@ -16,6 +16,9 @@ class TaskFilterBar extends StatelessWidget {
   final ValueChanged<Set<String>> onStatusChanged;
   final ValueChanged<Set<DueFilter>> onDueChanged;
 
+  /// Shown after the filters, outside the scrolling part (the sort button).
+  final Widget? trailing;
+
   const TaskFilterBar({
     super.key,
     required this.state,
@@ -23,6 +26,7 @@ class TaskFilterBar extends StatelessWidget {
     required this.onPriorityChanged,
     required this.onStatusChanged,
     required this.onDueChanged,
+    this.trailing,
   });
 
   @override
@@ -33,7 +37,7 @@ class TaskFilterBar extends StatelessWidget {
       TaskPriority.low,
       TaskPriority.none,
     ];
-    return SizedBox(
+    final filters = SizedBox(
       height: 48,
       child: ListView(
         scrollDirection: Axis.horizontal,
@@ -77,6 +81,14 @@ class TaskFilterBar extends StatelessWidget {
           ],
         ],
       ),
+    );
+    final end = trailing;
+    if (end == null) return filters;
+    return Row(
+      children: [
+        Expanded(child: filters),
+        Padding(padding: const EdgeInsets.only(right: 4), child: end),
+      ],
     );
   }
 }

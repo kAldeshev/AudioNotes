@@ -362,6 +362,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               visualDensity: VisualDensity.compact,
             ),
           ),
+          const SizedBox(height: 16),
+          Text(
+            tr('Task card size'),
+            style: TextStyle(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<double>(
+            segments: [
+              ButtonSegment(value: 0.85, label: Text(tr('Small'))),
+              ButtonSegment(value: 1.0, label: Text(tr('Normal'))),
+              ButtonSegment(value: 1.15, label: Text(tr('Large'))),
+            ],
+            selected: {ref.watch(cardScaleProvider)},
+            onSelectionChanged: (v) =>
+                ref.read(cardScaleProvider.notifier).set(v.first),
+            style: const ButtonStyle(
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            tr('Week starts on'),
+            style: TextStyle(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<int>(
+            segments: [
+              ButtonSegment(value: DateTime.monday, label: Text(tr('Monday'))),
+              ButtonSegment(value: DateTime.sunday, label: Text(tr('Sunday'))),
+            ],
+            selected: {ref.watch(weekStartProvider)},
+            onSelectionChanged: (v) =>
+                ref.read(weekStartProvider.notifier).set(v.first),
+            style: const ButtonStyle(
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
         ],
       ),
     );

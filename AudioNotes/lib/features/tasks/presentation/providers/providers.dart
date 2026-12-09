@@ -110,6 +110,40 @@ class VoiceLanguageNotifier extends StateNotifier<String> {
   }
 }
 
+/// How large task cards are drawn in the list.
+final cardScaleProvider = StateNotifierProvider<CardScaleNotifier, double>(
+  (ref) => CardScaleNotifier(ref.watch(sharedPreferencesProvider)),
+);
+
+class CardScaleNotifier extends StateNotifier<double> {
+  CardScaleNotifier(this._prefs)
+      : super(_prefs.getDouble(AppConstants.cardScaleKey) ?? 1.0);
+
+  final SharedPreferences _prefs;
+
+  Future<void> set(double value) async {
+    state = value;
+    await _prefs.setDouble(AppConstants.cardScaleKey, value);
+  }
+}
+
+/// The day the week strip on the main screen starts with.
+final weekStartProvider = StateNotifierProvider<WeekStartNotifier, int>(
+  (ref) => WeekStartNotifier(ref.watch(sharedPreferencesProvider)),
+);
+
+class WeekStartNotifier extends StateNotifier<int> {
+  WeekStartNotifier(this._prefs)
+      : super(_prefs.getInt(AppConstants.weekStartKey) ?? DateTime.monday);
+
+  final SharedPreferences _prefs;
+
+  Future<void> set(int value) async {
+    state = value;
+    await _prefs.setInt(AppConstants.weekStartKey, value);
+  }
+}
+
 /// Whether the button for typing a whole task in one line is shown.
 final oneLineInputEnabledProvider =
     StateNotifierProvider<_BoolPrefNotifier, bool>(
