@@ -648,6 +648,22 @@ const ruStrings = <String, String>{
   'Small': 'Мелкие',
   'Normal': 'Обычные',
   'Large': 'Крупные',
+  'Verifying update…': 'Проверка обновления…',
+  'Install': 'Установить',
+  'Downloading AudioNotes {0}': 'Скачивается AudioNotes {0}',
+  'AudioNotes {0} is downloaded': 'AudioNotes {0} скачан',
+  'Tap to install the update': 'Нажмите, чтобы установить обновление',
+  'Download failed. Check your connection and try again.':
+      'Не удалось скачать. Проверьте интернет и попробуйте ещё раз.',
+  'Downloading update… {0}%. You can keep using the app.':
+      'Скачивается обновление… {0}%. Можно пользоваться приложением.',
+  'Downloading version {0}… {1}%': 'Скачивается версия {0}… {1}%',
+  'You can keep working; it goes on in the background':
+      'Можно продолжать работу — загрузка идёт в фоне',
+  'Version {0} is downloaded': 'Версия {0} скачана',
+  'New subtasks on top': 'Новые подзадачи сверху',
+  'Off: new subtasks are added at the end of the list':
+      'Если выключено, новые подзадачи добавляются в конец списка',
   'Week starts on': 'Первый день недели',
   'Help & FAQ': 'Справка и вопросы',
   'Every feature, Google and Notion setup, errors and fixes':

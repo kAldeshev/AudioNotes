@@ -20,6 +20,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Reschedule notifications after reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Keep an update download going while the app is in the background -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:label="AudioNotes"
@@ -54,6 +57,13 @@
                     android:host="add-task" />
             </intent-filter>
         </activity>
+
+        <!-- Update download in the background (flutter_local_notifications) -->
+        <service
+            android:name="com.dexterous.flutterlocalnotifications.ForegroundService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Home screen widget — small (2×1) -->
         <receiver

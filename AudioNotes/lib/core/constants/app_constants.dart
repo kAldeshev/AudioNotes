@@ -50,6 +50,7 @@ abstract class AppConstants {
 
   /// The first day of the week strip: DateTime.monday or DateTime.sunday.
   static const String weekStartKey = 'week_start';
+  static const String subtasksOnTopKey = 'subtasks_on_top';
 
   // Google Drive backup
   static const String driveScope = 'https://www.googleapis.com/auth/drive.file';

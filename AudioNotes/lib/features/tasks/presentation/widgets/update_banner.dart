@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,6 +8,7 @@ import '../../../../core/auth/presentation/providers/auth_providers.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/design/motion.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/update/app_update_controller.dart';
 import '../../../../core/update/app_update_service.dart';
 import '../../../../core/update/presentation/widgets/app_update_tile.dart';
 import '../../../../core/update/update_reminder.dart';
@@ -54,10 +57,6 @@ class AvailableUpdateNotifier extends StateNotifier<AppUpdateManifest?> {
       _now().toIso8601String(),
     );
   }
-
-  /// Hides the banner without the week-long pause, e.g. once the update
-  /// sheet is open.
-  void hide() => state = null;
 }
 
 /// Checked once per app start.
@@ -80,44 +79,64 @@ final availableUpdateProvider =
   );
 });
 
-/// A banner at the top of the task list. Swipe it away to be reminded in a
-/// week.
+/// A banner at the top of the task list. It offers a newer version and then
+/// shows the download right in place, so it is always clear whether an
+/// update is on its way. Swipe it away to be reminded in a week.
 class UpdateBanner extends ConsumerWidget {
   const UpdateBanner({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final update = ref.watch(availableUpdateProvider);
+    ref.listen(appUpdateProvider.select((s) => s.conflict), (_, conflict) {
+      if (conflict != null) _showConflict(context, ref, conflict);
+    });
+    final offer = ref.watch(availableUpdateProvider);
+    final progress = ref.watch(appUpdateProvider);
+    final visible = progress.busy && progress.phase != UpdatePhase.checking ||
+        offer != null;
     return AnimatedSize(
       duration: AppMotion.reduced(context) ? Duration.zero : AppMotion.duration,
       curve: AppMotion.curve,
       alignment: Alignment.topCenter,
-      child: update == null
+      child: !visible
           ? const SizedBox(width: double.infinity)
           : _Banner(
-              update: update,
+              versionName: progress.versionName ?? offer?.versionName ?? '',
+              state: progress,
               onDismiss: () =>
                   ref.read(availableUpdateProvider.notifier).dismiss(),
-              onUpdate: () => _openUpdate(context, ref),
+              onUpdate: () async {
+                final controller = ref.read(appUpdateProvider.notifier);
+                if (progress.apk != null) return controller.install();
+                if (offer != null && await confirmUpdate(context, offer)) {
+                  unawaited(controller.download(offer));
+                }
+              },
             ),
     );
   }
 
-  Future<void> _openUpdate(BuildContext context, WidgetRef ref) async {
-    final info = await ref.read(packageInfoProvider.future);
-    if (!context.mounted) return;
-    await showModalBottomSheet<void>(
+  Future<void> _showConflict(
+    BuildContext context,
+    WidgetRef ref,
+    String message,
+  ) async {
+    ref.read(appUpdateProvider.notifier).conflictShown();
+    await showDialog<void>(
       context: context,
-      sheetAnimationStyle: AppMotion.sheet,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
-          child: AppUpdateTile(
-            currentBuild: int.tryParse(info.buildNumber) ?? 0,
-            packageName: info.packageName,
-            checkOnOpen: true,
-          ),
+      builder: (context) => AlertDialog(
+        title: Text(tr('Update cannot be installed')),
+        content: Text(
+          '$message\n\n'
+          '${tr('Android only accepts an update signed with the same key. ')}'
+          '${tr('The downloaded APK is kept. Uninstalling the current app may erase its local tasks; export a backup first.')}',
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
       ),
     );
   }
@@ -125,56 +144,114 @@ class UpdateBanner extends ConsumerWidget {
 
 class _Banner extends StatelessWidget {
   const _Banner({
-    required this.update,
+    required this.versionName,
+    required this.state,
     required this.onDismiss,
     required this.onUpdate,
   });
 
-  final AppUpdateManifest update;
+  final String versionName;
+  final AppUpdateState state;
   final VoidCallback onDismiss;
   final VoidCallback onUpdate;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final fg = scheme.onPrimaryContainer;
+    final percent = ((state.progress ?? 0) * 100).floor();
+    final (title, subtitle) = switch (state.phase) {
+      UpdatePhase.downloading => (
+          tr('Downloading version {0}… {1}%', {'0': versionName, '1': percent}),
+          tr('You can keep working; it goes on in the background'),
+        ),
+      UpdatePhase.verifying => (tr('Verifying update…'), null),
+      UpdatePhase.installing => (tr('Opening Android installer…'), null),
+      _ when state.apk != null => (
+          tr('Version {0} is downloaded', {'0': versionName}),
+          null,
+        ),
+      _ => (tr('Version {0} is available', {'0': versionName}), null),
+    };
     return Dismissible(
-      key: ValueKey('update-${update.versionCode}'),
+      key: ValueKey('update-$versionName'),
+      direction:
+          state.busy ? DismissDirection.none : DismissDirection.horizontal,
       onDismissed: (_) => onDismiss(),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         child: Material(
           color: scheme.primaryContainer,
           borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.system_update_rounded,
-                  color: scheme.onPrimaryContainer,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    tr('Version {0} is available', {'0': update.versionName}),
-                    style: TextStyle(
-                      color: scheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w600,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(14, 6, state.busy ? 14 : 4, 6),
+                child: Row(
+                  children: [
+                    Icon(Icons.system_update_rounded, color: fg),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (subtitle != null)
+                              Text(
+                                subtitle,
+                                style: TextStyle(
+                                  color: fg.withValues(alpha: 0.75),
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                    if (state.busy)
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: fg,
+                        ),
+                      )
+                    else ...[
+                      TextButton(
+                        onPressed: onUpdate,
+                        child: Text(
+                          state.apk != null ? tr('Install') : tr('Update'),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        color: fg,
+                        tooltip: tr('Remind me in a week'),
+                        onPressed: onDismiss,
+                      ),
+                    ],
+                  ],
                 ),
-                TextButton(
-                  onPressed: onUpdate,
-                  child: Text(tr('Update')),
+              ),
+              if (state.phase == UpdatePhase.downloading)
+                LinearProgressIndicator(
+                  value: state.progress,
+                  minHeight: 3,
+                  color: fg,
+                  backgroundColor: fg.withValues(alpha: 0.15),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  color: scheme.onPrimaryContainer,
-                  tooltip: tr('Remind me in a week'),
-                  onPressed: onDismiss,
-                ),
-              ],
-            ),
+            ],
           ),
         ),
       ),

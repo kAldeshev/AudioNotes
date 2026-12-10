@@ -676,13 +676,13 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   }
 
   void _addSubtask() {
-    setState(() {
-      _subtasks.add(_EditableSubtask(
-        id: const Uuid().v4(),
-        controller: TextEditingController(),
-        isCompleted: false,
-      ));
-    });
+    final subtask = _EditableSubtask(
+      id: const Uuid().v4(),
+      controller: TextEditingController(),
+      isCompleted: false,
+    );
+    final onTop = ref.read(newSubtasksOnTopProvider);
+    setState(() => _subtasks.insert(onTop ? 0 : _subtasks.length, subtask));
   }
 
   void _deleteSubtask(int index) {

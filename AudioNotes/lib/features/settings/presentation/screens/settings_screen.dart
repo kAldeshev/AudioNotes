@@ -500,6 +500,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               },
             ),
           ),
+        SwitchListTile(
+          secondary: const Icon(Icons.vertical_align_top_rounded),
+          title: Text(tr('New subtasks on top')),
+          subtitle: Text(
+            tr('Off: new subtasks are added at the end of the list'),
+            style: hint,
+          ),
+          value: ref.watch(newSubtasksOnTopProvider),
+          onChanged: ref.read(newSubtasksOnTopProvider.notifier).set,
+        ),
       ],
     );
   }
@@ -790,14 +800,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             error: (_, __) => const Text('—'),
           ),
         ),
-        packageInfo.when(
-          data: (info) => AppUpdateTile(
-            currentBuild: int.tryParse(info.buildNumber) ?? 0,
-            packageName: info.packageName,
-          ),
-          loading: () => const SizedBox.shrink(),
-          error: (_, __) => const SizedBox.shrink(),
-        ),
+        const AppUpdateTile(),
         ListTile(
           leading: const Icon(Icons.balance_rounded),
           title: Text(tr('Open Source Licenses')),

@@ -196,8 +196,8 @@ final List<FaqSection> faqSections = [
       _qa(
         _b('Subtasks, repeat, categories', 'Подзадачи, повтор, категории'),
         _b(
-          'Open the task with the pencil. Subtasks are added at the bottom of the form; Repeat sets a schedule (every day, on weekdays, weekly and so on); Category and Priority color the tags on the card.',
-          'Откройте задачу карандашом. Подзадачи добавляются внизу формы; «Повтор» задаёт расписание (каждый день, по будням, раз в неделю и т. д.); «Категория» и «Приоритет» окрашивают метки на карточке.',
+          'Open the task with the pencil. Tap Add next to Subtasks: a new subtask appears at the top of the list (to add at the end, turn off Settings → Ways to add tasks → New subtasks on top); Repeat sets a schedule (every day, on weekdays, weekly and so on); Category and Priority color the tags on the card.',
+          'Откройте задачу карандашом. Нажмите «Добавить» у «Подзадач»: новая появится вверху списка (чтобы добавлять в конец, выключите «Настройки → Способы добавления задач → Новые подзадачи сверху»); «Повтор» задаёт расписание (каждый день, по будням, раз в неделю и т. д.); «Категория» и «Приоритет» окрашивают метки на карточке.',
         ),
       ),
       _qa(
@@ -485,10 +485,12 @@ final List<FaqSection> faqSections = [
         _b('App updates', 'Обновления приложения'),
         _b(
           'AudioNotes checks for new versions itself and offers to download and install them. You can also check in Settings → About → Check.\n\n'
+              'The download runs in the background: the banner on the task list and a notification show its progress, so you can keep working or minimize the app. When it finishes, the Android installer opens (if the app was minimized, tap the notification).\n\n'
               '• "Allow installs from AudioNotes, then tap Install update" — Android asks for permission to install apps from AudioNotes; allow it once.\n'
               '• "Update check failed" — check the internet.\n'
               '• "The installed app and update use different signing keys" — this version cannot be installed over the current one; tell the developer.',
           'AudioNotes сам проверяет новые версии и предлагает скачать и установить их. Проверить вручную: «Настройки → О приложении → Проверить».\n\n'
+              'Скачивание идёт в фоне: ход загрузки видно на плашке над списком задач и в уведомлении, поэтому можно продолжать работу или свернуть приложение. Когда загрузка закончится, откроется установщик Android (если приложение было свёрнуто, нажмите на уведомление).\n\n'
               '• «Разрешите установку из AudioNotes и нажмите «Установить»» — Android просит разрешение устанавливать приложения из AudioNotes; дайте его один раз.\n'
               '• «Не удалось проверить обновления» — проверьте интернет.\n'
               '• «Установленное приложение и обновление подписаны разными ключами» — эту версию нельзя поставить поверх текущей; сообщите разработчику.',

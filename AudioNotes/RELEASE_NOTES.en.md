@@ -1,3 +1,3 @@
-- Update notes are shown in the app's language (starting with the next update).
-- The "This week" and "Next week" filters follow the first day of the week from Settings.
-- The main screen and voice input do less work and respond faster.
+- Updates download in the background: leave Settings, keep working or minimize the app. The banner above your tasks and a notification show the progress; the installer opens when it is done. Takes effect from the next update.
+- The update banner no longer opens a sheet: progress and the Install button are right on it.
+- New subtasks appear at the top of the list. To add them at the end again: Settings → Ways to add tasks → New subtasks on top.

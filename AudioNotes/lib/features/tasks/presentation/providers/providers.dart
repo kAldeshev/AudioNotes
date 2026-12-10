@@ -86,6 +86,12 @@ final weekStartProvider = _prefProvider(
   DateTime.monday,
 );
 
+/// Whether a new subtask goes to the top of the list instead of the end.
+final newSubtasksOnTopProvider = _prefProvider(
+  AppConstants.subtasksOnTopKey,
+  true,
+);
+
 /// Whether the button for typing a whole task in one line is shown.
 final oneLineInputEnabledProvider = _prefProvider(
   AppConstants.oneLineInputEnabledKey,
