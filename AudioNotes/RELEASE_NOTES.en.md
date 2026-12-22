@@ -1,3 +1,6 @@
-- Updates download in the background: leave Settings, keep working or minimize the app. The banner above your tasks and a notification show the progress; the installer opens when it is done. Takes effect from the next update.
-- The update banner no longer opens a sheet: progress and the Install button are right on it.
-- New subtasks appear at the top of the list. To add them at the end again: Settings → Ways to add tasks → New subtasks on top.
+- Shared projects are more reliable: members see existing tasks right away, deletions and renames reach everyone, and tasks stay on your device when sharing stops. Every member needs to update: invitations no longer work in earlier versions. People must sign in with the new version before you invite them.
+- Data protection: AI keys are kept in secure storage, separately for each provider, and your profile is visible only to you.
+- Encrypted backups are better protected. Old backups still open, but new ones won't open in earlier versions of the app.
+- Restoring checks the file first: a damaged backup no longer erases your tasks.
+- No reminder arrives for a task you have already completed.
+- Fixed loading of large Google calendars and the context in the AI chat.
