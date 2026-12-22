@@ -36,6 +36,10 @@ jobs:
         env:
           ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
           RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          # Key rotation. Without these the APK keeps the old key only.
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_SIGNING_LINEAGE_BASE64: ${{ secrets.ANDROID_SIGNING_LINEAGE_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -103,12 +107,41 @@ jobs:
 
           flutter build apk --release
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
-          APKSIGNER="$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" -path "*/build-tools/*/apksigner" -type f -print -quit)"
+          APKSIGNER="$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" -path "*/build-tools/*/apksigner" -type f | sort -V | tail -n 1)"
           if [ -z "$APKSIGNER" ]; then
             echo "Could not locate apksigner in the Android SDK."
             exit 1
           fi
-          APKSIGNER_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK_PATH" 2>&1 || true)"
+
+          # Android 13+ gets the new key with the old key's proof of rotation;
+          # earlier versions keep the old signature, so everyone can update.
+          if [ -n "$ANDROID_RELEASE_KEYSTORE_BASE64" ]; then
+            if [ -z "$ANDROID_RELEASE_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_SIGNING_LINEAGE_BASE64" ]; then
+              echo "Key rotation needs the new keystore, its password and the lineage."
+              exit 1
+            fi
+            KEYS="$(mktemp -d)"
+            trap 'rm -rf "$KEYS"' EXIT
+            printf '%s' "$ANDROID_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYS/release.p12"
+            printf '%s' "$ANDROID_SIGNING_LINEAGE_BASE64" | base64 --decode > "$KEYS/lineage.bin"
+            "$APKSIGNER" sign --lineage "$KEYS/lineage.bin" \
+              --ks "$AUDIONOTES_RELEASE_KEYSTORE" --ks-pass env:AUDIONOTES_RELEASE_STORE_PASSWORD \
+              --ks-key-alias "$AUDIONOTES_RELEASE_KEY_ALIAS" \
+              --next-signer \
+              --ks "$KEYS/release.p12" --ks-pass env:ANDROID_RELEASE_KEYSTORE_PASSWORD \
+              --ks-key-alias audionotes \
+              "$APK_PATH"
+            "$APKSIGNER" verify "$APK_PATH"
+            NEW_SHA256="$(keytool -list -v -keystore "$KEYS/release.p12" -storepass:env ANDROID_RELEASE_KEYSTORE_PASSWORD -alias audionotes | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            ROTATED_CERTS="$("$APKSIGNER" verify --print-certs --min-sdk-version 33 "$APK_PATH")"
+            if [ -z "$NEW_SHA256" ] || ! printf '%s\n' "$ROTATED_CERTS" | grep -q "$NEW_SHA256"; then
+              echo "::error::The APK is not signed with the new key for Android 13+."
+              exit 1
+            fi
+          fi
+
+          # What Android 12 and earlier see: always the old key.
+          APKSIGNER_OUTPUT="$("$APKSIGNER" verify --max-sdk-version 32 --print-certs "$APK_PATH" 2>&1 || true)"
           printf '%s\n' "$APKSIGNER_OUTPUT"
           # The label before "SHA-1 digest" differs between apksigner versions.
           APK_SIGNING_SHA1="$(printf '%s\n' "$APKSIGNER_OUTPUT" | sed -nE 's/.*certificate SHA-1 digest: *([0-9A-Fa-f:]+).*/\1/p' | sed -n '1p' | tr -d ':' | tr '[:upper:]' '[:lower:]')"

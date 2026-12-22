@@ -3,6 +3,7 @@ package com.audionotes.audio_notes
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -107,17 +108,33 @@ class MainActivity : FlutterActivity() {
         } else {
             info.signatures
         } ?: return emptySet()
-        return signatures.map { signature ->
+        return digestsOf(signatures)
+    }
+
+    private fun digestsOf(signatures: Array<Signature>): Set<String> =
+        signatures.map { signature ->
             MessageDigest.getInstance("SHA-256")
                 .digest(signature.toByteArray())
                 .joinToString("") { byte -> "%02X".format(byte) }
         }.toSet()
-    }
 
     private fun hasMatchingSigningCertificate(apkInfo: PackageInfo): Boolean {
         val installedInfo = packageManager.getPackageInfo(packageName, signingInfoFlags())
         val installed = signingCertificateDigests(installedInfo)
         val downloaded = signingCertificateDigests(apkInfo)
-        return installed.isNotEmpty() && installed == downloaded
+        if (installed.isEmpty()) return false
+        return installed == downloaded || isRotatedFrom(installed, apkInfo)
+    }
+
+    /**
+     * Whether the APK is signed with a newer key that the installed app's key
+     * vouches for. Android checks the same proof again when it installs.
+     */
+    private fun isRotatedFrom(installed: Set<String>, apkInfo: PackageInfo): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        val signingInfo = apkInfo.signingInfo ?: return false
+        if (signingInfo.hasMultipleSigners() || installed.size != 1) return false
+        val history = signingInfo.signingCertificateHistory ?: return false
+        return digestsOf(history).containsAll(installed)
     }
 }

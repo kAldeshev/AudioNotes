@@ -1,6 +1,2 @@
-- Shared projects are more reliable: members see existing tasks right away, deletions and renames reach everyone, and tasks stay on your device when sharing stops. Every member needs to update: invitations no longer work in earlier versions. People must sign in with the new version before you invite them.
-- Data protection: AI keys are kept in secure storage, separately for each provider, and your profile is visible only to you.
-- Encrypted backups are better protected. Old backups still open, but new ones won't open in earlier versions of the app.
-- Restoring checks the file first: a damaged backup no longer erases your tasks.
-- No reminder arrives for a task you have already completed.
-- Fixed loading of large Google calendars and the context in the AI chat.
+- Preparation for a new app signing key. Please install this version: on Android 13 and later, earlier versions won't be able to install the next update themselves, and you would have to download it manually.
+- Your tasks and settings are kept; there is nothing else to do.
