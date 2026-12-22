@@ -1,2 +1,2 @@
-- Preparation for a new app signing key. Please install this version: on Android 13 and later, earlier versions won't be able to install the next update themselves, and you would have to download it manually.
-- Your tasks and settings are kept; there is nothing else to do.
+- The app now uses a new signing key. Your tasks and settings are kept.
+- If you have version 2.4.5 or earlier on Android 13 or later, download the APK from the release page and install it over the app without uninstalling it.

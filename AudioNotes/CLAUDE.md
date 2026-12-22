@@ -182,8 +182,8 @@ voiceInputProvider (autoDispose — lives only while overlay is open)
 - `firestore.rules` and the shared projects code depend on each other: invitation ids are
   `<project id>_<SHA-256 of the email>`. Deploy the rules together with a release that needs them:
   `firebase deploy --only firestore:rules`
-- Release APKs are signed with a debug keystore, being replaced by key rotation. 2.4.6 is the first
-  version whose updater accepts a rotated key; 2.4.5 and earlier reject it. CI signs Android 13+
-  with the new key once the `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`
-  and `ANDROID_SIGNING_LINEAGE_BASE64` secrets exist. Never remove the old keystore: Android 12 and
+- Release signing uses key rotation, starting with 2.4.7: Android 13+ sees the new key, Android 12 and
+  earlier the old debug keystore. The updater accepts a rotated key from 2.4.6 on; 2.4.5 and earlier
+  reject it. CI signs with the `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`
+  and `ANDROID_SIGNING_LINEAGE_BASE64` secrets. Never remove the old keystore: Android 12 and
   earlier still need it, and never go back to old-key-only APKs after a rotated release
