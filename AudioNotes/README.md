@@ -195,7 +195,9 @@ Without a real Firebase configuration the app compiles and runs normally — Sha
 ### Security rules
 
 See `firestore.rules` in the project root. Rules enforce:
-- Users can only write to their own `users/` document
+- Users can only read and write their own `users/` document; `user_lookup/` tells whether an email
+  is registered, by its SHA-256, and cannot be listed
+- Joining a project takes a pending invitation from its owner
 - Only project members can read/write tasks in `shared_projects/{pid}/tasks/`
 - Only the project owner can delete the shared project document
 - Invitations can only be created by the project owner; accepted/declined by owner or invitee

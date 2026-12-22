@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
+import '../../../ai_insights/data/services/ai_key_store.dart';
 import '../../../notion_sync/presentation/providers/notion_providers.dart';
 import '../../../shared_projects/presentation/providers/shared_repo_provider.dart';
 import '../../data/datasources/project_local_datasource.dart';
@@ -206,6 +208,11 @@ final deleteProjectUseCaseProvider = Provider<DeleteProjectUseCase>((ref) {
   return DeleteProjectUseCase(ref.watch(projectRepositoryProvider));
 });
 
+/// API keys entered in Settings. main() replaces it with the loaded one.
+final aiKeyStoreProvider = Provider<AiKeyStore>(
+  (_) => AiKeyStore(const FlutterSecureStorage()),
+);
+
 // ── AI service ────────────────────────────────────────────────────────────────
 
 final taskUnderstandingServiceProvider =
@@ -213,13 +220,17 @@ final taskUnderstandingServiceProvider =
   final prefs = ref.watch(sharedPreferencesProvider);
   // Read settings when each task is submitted. The preference object is
   // mutable, but Riverpod does not rebuild this provider when a key changes.
-  return _PreferencesTaskUnderstandingService(prefs);
+  return _PreferencesTaskUnderstandingService(
+    prefs,
+    ref.watch(aiKeyStoreProvider),
+  );
 });
 
 class _PreferencesTaskUnderstandingService implements TaskUnderstandingService {
-  const _PreferencesTaskUnderstandingService(this._prefs);
+  const _PreferencesTaskUnderstandingService(this._prefs, this._keys);
 
   final SharedPreferences _prefs;
+  final AiKeyStore _keys;
 
   @override
   Future<TaskUnderstanding> understand(
@@ -227,10 +238,9 @@ class _PreferencesTaskUnderstandingService implements TaskUnderstandingService {
     DateTime now, {
     TaskVocabulary vocabulary = const TaskVocabulary(),
   }) {
-    final keyOverride =
-        _prefs.getString(AppConstants.aiApiKeyOverrideKey) ?? '';
     final providerName =
         _prefs.getString(AppConstants.aiProviderTypeKey) ?? 'openai';
+    final keyOverride = _keys[providerName] ?? '';
     final isAnthropic = providerName == 'anthropic';
 
     // NVIDIA works only with the user's own free key.
@@ -276,6 +286,9 @@ final projectsProvider =
     addProject: ref.watch(addProjectUseCaseProvider),
     updateProject: ref.watch(updateProjectUseCaseProvider),
     deleteProject: ref.watch(deleteProjectUseCaseProvider),
+    onSharedRenamed: (project) => ref
+        .read(sharedProjectRepositoryProvider)
+        .updateProjectMetadata(project),
   );
 });
 

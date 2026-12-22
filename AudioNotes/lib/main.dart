@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -10,6 +11,7 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'app.dart';
+import 'features/ai_insights/data/services/ai_key_store.dart';
 import 'features/tasks/data/services/reminder_service_impl.dart';
 import 'features/tasks/presentation/providers/providers.dart';
 import 'firebase_options.dart';
@@ -53,6 +55,8 @@ void main() async {
   } catch (_) {}
 
   final prefs = await SharedPreferences.getInstance();
+  final aiKeys = AiKeyStore(const FlutterSecureStorage());
+  await aiKeys.load(prefs);
 
   // Check whether the app was cold-started by a widget tap
   final launchUri = await HomeWidget.initiallyLaunchedFromHomeWidget();
@@ -62,6 +66,7 @@ void main() async {
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       reminderServiceProvider.overrideWithValue(reminderService),
+      aiKeyStoreProvider.overrideWithValue(aiKeys),
     ],
   );
 

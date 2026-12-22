@@ -18,7 +18,7 @@ final driveServiceProvider = Provider<DriveService>((ref) {
 });
 
 final encryptionServiceProvider =
-    Provider<EncryptionService>((_) => EncryptionService());
+    Provider<EncryptionService>((_) => const EncryptionService());
 
 final exportServiceProvider = Provider<ExportService>((_) => ExportService());
 

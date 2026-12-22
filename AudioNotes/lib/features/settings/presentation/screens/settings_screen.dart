@@ -868,6 +868,9 @@ class _AIInsightsSectionState extends ConsumerState<_AIInsightsSection> {
     final settings = ref.watch(aiSettingsProvider);
     final theme = Theme.of(context);
     final models = _modelsFor(settings.providerType);
+    ref.listen(aiSettingsProvider.select((s) => s.providerType), (_, __) {
+      _keyController.text = ref.read(aiSettingsProvider).apiKeyOverride ?? '';
+    });
     final safeModel =
         models.contains(settings.model) ? settings.model : models.first;
 

@@ -3,7 +3,8 @@
 ## Project overview
 
 A voice-first Android task manager. Users tap a large microphone button, dictate a task, and it
-appears instantly in their list. All data is stored locally with no account required.
+appears instantly in their list. Data is stored locally with no account required; Google Calendar,
+Drive backup, Notion and shared projects (Firestore) are optional.
 
 Designed for extensibility: AI summarisation, cloud sync, reminders, and accounts can each be
 added as new features without touching existing code.
@@ -22,7 +23,8 @@ lib/
 │   └── utils/date_formatter.dart
 │
 ├── features/
-│   └── tasks/                     # The only feature in the MVP
+│   ├── ai_insights/ backup/ calendar/ notion_sync/ settings/ shared_projects/ tutorial/ welcome/
+│   └── tasks/                     # The main feature; the others follow the same layout
 │       ├── domain/                # Pure Dart — no Flutter, no packages
 │       │   ├── entities/task.dart
 │       │   ├── repositories/task_repository.dart   # Abstract interface
@@ -177,6 +179,7 @@ voiceInputProvider (autoDispose — lives only while overlay is open)
 ## Known limitations / future work
 
 - No offline STT fallback — device relies on Google's on-device model when available
-- No task editing — swipe to delete only; planned for v1.1
-- No categories / tags — planned for v1.2
-- No widget / notification integration — planned for v1.3
+- `firestore.rules` and the shared projects code depend on each other: invitation ids are
+  `<project id>_<SHA-256 of the email>`. Deploy the rules together with a release that needs them:
+  `firebase deploy --only firestore:rules`
+- Release APKs are signed with a debug keystore; replacing it breaks in-app updates

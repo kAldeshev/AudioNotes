@@ -2,6 +2,7 @@ import '../../../../core/auth/domain/entities/app_user.dart';
 import '../../../tasks/domain/entities/project.dart';
 import '../../../tasks/domain/entities/task.dart';
 import '../entities/project_invitation.dart';
+import '../entities/shared_task_changes.dart';
 
 abstract class SharedProjectRepository {
   // ── User registration / lookup ──────────────────────────────────────────
@@ -9,9 +10,8 @@ abstract class SharedProjectRepository {
   /// Registers or updates the current user document in Firestore.
   Future<void> registerUser(AppUser user, String firebaseUid);
 
-  /// Looks up a Voice ToDo user by email.
-  /// Returns {uid, displayName} or null if the email is not registered.
-  Future<Map<String, String>?> lookupUserByEmail(String email);
+  /// Whether someone with this email uses the app.
+  Future<bool> isRegistered(String email);
 
   // ── Invitations ──────────────────────────────────────────────────────────
 
@@ -32,7 +32,8 @@ abstract class SharedProjectRepository {
 
   // ── Shared project lifecycle ─────────────────────────────────────────────
 
-  /// Creates or overwrites the shared project document in Firestore.
+  /// Creates the shared project in Firestore, or updates its name and color
+  /// when it is already there.
   Future<void> publishProject(
     Project project,
     AppUser owner,
@@ -45,19 +46,30 @@ abstract class SharedProjectRepository {
   /// Removes a member from the shared project.
   Future<void> removeMember(String projectId, String memberFirebaseUid);
 
-  /// Deletes the shared project from Firestore (owner only).
-  Future<void> stopSharing(String projectId);
+  /// Deletes the shared project with its tasks and invitations (owner only).
+  Future<void> stopSharing(String projectId, String ownerUid);
 
   // ── Task sync ────────────────────────────────────────────────────────────
 
   /// Creates or updates a task in the shared project's tasks subcollection.
   Future<void> syncTask(Task task, String projectId, String updatedByUid);
 
+  /// Uploads tasks a project had before it was shared.
+  Future<void> uploadTasks(
+    List<Task> tasks,
+    String projectId,
+    String updatedByUid,
+  );
+
   /// Deletes a task from the shared project's tasks subcollection.
   Future<void> deleteTask(String taskId, String projectId);
 
-  /// Real-time stream of tasks for a shared project.
-  Stream<List<Task>> watchTasks(String projectId);
+  /// Real-time changes of the tasks in a shared project.
+  Stream<SharedTaskChanges> watchTasks(String projectId);
+
+  /// The project as it changes; null once it is no longer shared with this
+  /// user.
+  Stream<Project?> watchProject(String projectId);
 
   /// Fetches a snapshot of the shared project from Firestore (used on invite accept).
   Future<Project?> fetchProject(String projectId);

@@ -6,12 +6,17 @@ import '../../../tasks/data/models/project_model.dart';
 import '../../../tasks/data/models/task_model.dart';
 
 abstract class BackupLocalDatasource {
-  Future<void> clearAllTasks();
-  Future<void> clearAllCustomProjects();
-  Future<void> batchInsertProjects(List<Map<String, dynamic>> rows);
-  Future<void> batchInsertTasks(List<Map<String, dynamic>> rows);
-  Future<void> upsertTask(Map<String, dynamic> row);
-  Future<void> upsertProject(Map<String, dynamic> row);
+  /// Replaces all tasks and projects. Nothing changes if a row fails.
+  Future<void> replaceAll({
+    required List<Map<String, dynamic>> projects,
+    required List<Map<String, dynamic>> tasks,
+  });
+
+  /// Adds or overwrites these rows. Nothing changes if a row fails.
+  Future<void> saveAll({
+    required List<Map<String, dynamic>> projects,
+    required List<Map<String, dynamic>> tasks,
+  });
   Future<Map<String, Map<String, dynamic>>> getExistingTasksById();
   Future<Set<String>> getExistingProjectIds();
 }
@@ -28,73 +33,46 @@ class BackupLocalDatasourceImpl implements BackupLocalDatasource {
   }
 
   @override
-  Future<void> clearAllTasks() async {
-    final db = await _database;
-    await db.delete(TaskModel.tableName);
-  }
-
-  @override
-  Future<void> clearAllCustomProjects() async {
-    final db = await _database;
-    await db.delete(
-      ProjectModel.tableName,
-      where: 'id != ?',
-      whereArgs: [AppConstants.inboxProjectId],
-    );
-  }
-
-  @override
-  Future<void> batchInsertProjects(List<Map<String, dynamic>> rows) async {
-    if (rows.isEmpty) return;
+  Future<void> replaceAll({
+    required List<Map<String, dynamic>> projects,
+    required List<Map<String, dynamic>> tasks,
+  }) async {
     final db = await _database;
     await db.transaction((txn) async {
-      final batch = txn.batch();
-      for (final row in rows) {
-        batch.insert(
-          ProjectModel.tableName,
-          row,
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-      await batch.commit(noResult: true);
+      await txn.delete(TaskModel.tableName);
+      await txn.delete(
+        ProjectModel.tableName,
+        where: 'id != ?',
+        whereArgs: [AppConstants.inboxProjectId],
+      );
+      await _insert(txn, projects, tasks);
     });
   }
 
   @override
-  Future<void> batchInsertTasks(List<Map<String, dynamic>> rows) async {
-    if (rows.isEmpty) return;
+  Future<void> saveAll({
+    required List<Map<String, dynamic>> projects,
+    required List<Map<String, dynamic>> tasks,
+  }) async {
     final db = await _database;
-    await db.transaction((txn) async {
-      final batch = txn.batch();
+    await db.transaction((txn) => _insert(txn, projects, tasks));
+  }
+
+  Future<void> _insert(
+    Transaction txn,
+    List<Map<String, dynamic>> projects,
+    List<Map<String, dynamic>> tasks,
+  ) async {
+    final batch = txn.batch();
+    for (final (table, rows) in [
+      (ProjectModel.tableName, projects),
+      (TaskModel.tableName, tasks),
+    ]) {
       for (final row in rows) {
-        batch.insert(
-          TaskModel.tableName,
-          row,
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        batch.insert(table, row, conflictAlgorithm: ConflictAlgorithm.replace);
       }
-      await batch.commit(noResult: true);
-    });
-  }
-
-  @override
-  Future<void> upsertTask(Map<String, dynamic> row) async {
-    final db = await _database;
-    await db.insert(
-      TaskModel.tableName,
-      row,
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-  }
-
-  @override
-  Future<void> upsertProject(Map<String, dynamic> row) async {
-    final db = await _database;
-    await db.insert(
-      ProjectModel.tableName,
-      row,
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    }
+    await batch.commit(noResult: true);
   }
 
   @override

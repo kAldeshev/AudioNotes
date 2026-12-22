@@ -101,16 +101,30 @@ class GoogleCalendarApiService {
     DateTime? updatedMin,
   }) async {
     final api = await _getApi();
-    final result = await api.events.list(
-      calendarId,
-      privateExtendedProperty: [
-        'application=${AppConstants.calendarAppTag}',
-      ],
-      showDeleted: true,
-      singleEvents: false,
-      updatedMin: updatedMin?.toUtc(),
-      maxResults: 500,
-    );
-    return result.items ?? [];
+    final events = <Event>[];
+    String? pageToken;
+    do {
+      final Events result;
+      try {
+        result = await api.events.list(
+          calendarId,
+          privateExtendedProperty: [
+            'application=${AppConstants.calendarAppTag}',
+          ],
+          showDeleted: true,
+          singleEvents: false,
+          updatedMin: updatedMin?.toUtc(),
+          maxResults: 500,
+          pageToken: pageToken,
+        );
+      } on DetailedApiRequestError catch (e) {
+        // Google forgets changes made too long ago: read everything.
+        if (e.status != 410 || updatedMin == null) rethrow;
+        return fetchAppEvents(calendarId);
+      }
+      events.addAll(result.items ?? const []);
+      pageToken = result.nextPageToken;
+    } while (pageToken != null);
+    return events;
   }
 }

@@ -46,7 +46,9 @@ class RRuleParserImpl implements RRuleParser {
           }
 
         case 'INTERVAL':
-          interval = int.tryParse(value) ?? 1;
+          // Zero or less would repeat the same day forever.
+          final parsed = int.tryParse(value) ?? 1;
+          interval = parsed < 1 ? 1 : parsed;
 
         case 'BYDAY':
           for (final token in value.split(',')) {

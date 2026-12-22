@@ -73,6 +73,7 @@ abstract class AppConstants {
 
   // Firestore — Shared Projects
   static const String firestoreUsersCollection = 'users';
+  static const String firestoreUserLookupCollection = 'user_lookup';
   static const String firestoreSharedProjectsCollection = 'shared_projects';
   static const String firestoreInvitationsCollection = 'invitations';
   static const int invitationExpiryDays = 30;
@@ -82,7 +83,9 @@ abstract class AppConstants {
   static const String aiProviderTypeKey = 'ai_provider_type';
   static const String aiModelKey = 'ai_model';
   static const String aiHistoryEnabledKey = 'ai_history_enabled';
-  static const String aiApiKeyOverrideKey = 'ai_api_key_override';
+
+  /// Where versions up to 2.4.4 kept one key for all providers, unencrypted.
+  static const String legacyAiApiKeyKey = 'ai_api_key_override';
 
   /// NVIDIA's OpenAI-compatible API; a free key comes from build.nvidia.com.
   static const String nvidiaBaseUrl = 'https://integrate.api.nvidia.com/v1';

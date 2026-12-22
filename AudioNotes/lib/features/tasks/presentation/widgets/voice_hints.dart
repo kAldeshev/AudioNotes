@@ -38,7 +38,9 @@ class _VoiceHintsState extends ConsumerState<VoiceHints> {
     final projects = ref.watch(projectsProvider).projects;
     final hasAiKey = AppConstants.openAiApiKey.isNotEmpty ||
         AppConstants.anthropicApiKey.isNotEmpty ||
-        (prefs.getString(AppConstants.aiApiKeyOverrideKey) ?? '').isNotEmpty;
+        ref.watch(aiKeyStoreProvider)[
+                prefs.getString(AppConstants.aiProviderTypeKey) ?? 'openai'] !=
+            null;
 
     String quoted(Iterable<String> phrases) =>
         phrases.map((p) => '«$p»').join(', ');

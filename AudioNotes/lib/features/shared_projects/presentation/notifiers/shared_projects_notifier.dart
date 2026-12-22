@@ -4,15 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/auth/domain/entities/app_user.dart';
+import '../../../../core/calendar/domain/entities/calendar_sync_state.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../tasks/data/datasources/task_local_datasource.dart';
 import '../../../tasks/data/models/task_model.dart';
 import '../../../tasks/domain/entities/project.dart';
+import '../../../tasks/domain/entities/task.dart';
 import '../../../tasks/domain/repositories/project_repository.dart';
 import '../../../tasks/presentation/providers/providers.dart';
 import '../../domain/entities/project_invitation.dart';
 import '../../domain/entities/project_member.dart';
+import '../../domain/entities/shared_task_changes.dart';
 import '../../domain/repositories/shared_project_repository.dart';
 import '../state/shared_projects_state.dart';
 
@@ -35,7 +38,8 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
   final _uuid = const Uuid();
 
   StreamSubscription<List<ProjectInvitation>>? _invitationsSub;
-  final Map<String, StreamSubscription<List<dynamic>>> _taskSubs = {};
+  final Map<String, StreamSubscription<void>> _taskSubs = {};
+  final Map<String, StreamSubscription<void>> _projectSubs = {};
 
   AppUser? _currentUser;
   String? _firebaseUid;
@@ -63,9 +67,7 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
     try {
       final projects = await _projectRepo.getProjects();
       for (final p in projects) {
-        if (p.isShared && !_taskSubs.containsKey(p.id)) {
-          _startWatchingTasks(p.id);
-        }
+        if (p.isShared && !_taskSubs.containsKey(p.id)) _startWatching(p.id);
       }
     } catch (_) {}
   }
@@ -75,10 +77,9 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
     _firebaseUid = null;
     await _invitationsSub?.cancel();
     _invitationsSub = null;
-    for (final sub in _taskSubs.values) {
-      await sub.cancel();
+    for (final id in _taskSubs.keys.toList()) {
+      await _stopWatching(id);
     }
-    _taskSubs.clear();
     if (mounted) state = const SharedProjectsState();
   }
 
@@ -102,9 +103,7 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
         isLoading: true, errorMessage: null, successMessage: null);
 
     try {
-      final inviteeData =
-          await _repo.lookupUserByEmail(inviteeEmail.trim().toLowerCase());
-      if (inviteeData == null) {
+      if (!await _repo.isRegistered(inviteeEmail)) {
         state = state.copyWith(
           isLoading: false,
           errorMessage: tr("This user hasn't registered with Voice ToDo yet."),
@@ -137,8 +136,19 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
             now.add(const Duration(days: AppConstants.invitationExpiryDays)),
       );
 
-      await _repo.sendInvitation(invitation);
+      // The rules accept invitations only to a project that is there.
       await _repo.publishProject(project, user, uid);
+      if (!project.isShared) {
+        final tasks = await _localDatasource.getAllTasks();
+        await _repo.uploadTasks(
+          [
+            for (final t in tasks)
+              if (t.projectId == project.id) t.toEntity(),
+          ],
+          project.id,
+          uid,
+        );
+      }
 
       final updated = project.copyWith(
         isShared: true,
@@ -149,11 +159,10 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
       );
       await _projectRepo.updateProject(updated);
 
-      if (!_taskSubs.containsKey(project.id)) {
-        _startWatchingTasks(project.id);
-      }
-
+      if (!_taskSubs.containsKey(project.id)) _startWatching(project.id);
       unawaited(_ref.read(projectsProvider.notifier).loadProjects());
+
+      await _repo.sendInvitation(invitation);
 
       state = state.copyWith(
         isLoading: false,
@@ -225,7 +234,7 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
       }
 
       // First snapshot from watchTasks will populate SQLite tasks
-      _startWatchingTasks(invitation.projectId);
+      _startWatching(invitation.projectId);
 
       state = state.copyWith(
         isLoading: false,
@@ -269,22 +278,15 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
-      await _repo.stopSharing(project.id);
-
-      await _taskSubs[project.id]?.cancel();
-      _taskSubs.remove(project.id);
-
-      final updated = project.copyWith(
-        isShared: false,
-        ownerId: null,
-        ownerEmail: null,
-        ownerDisplayName: null,
-        members: [],
-        lastModified: DateTime.now(),
-      );
-      await _projectRepo.updateProject(updated);
-
-      unawaited(_ref.read(projectsProvider.notifier).loadProjects());
+      // Otherwise the tasks deleted from Firestore would vanish here too.
+      await _stopWatching(project.id);
+      try {
+        await _repo.stopSharing(project.id, uid);
+      } catch (_) {
+        _startWatching(project.id);
+        rethrow;
+      }
+      await _makeLocal(project.id);
 
       state = state.copyWith(
           isLoading: false, successMessage: tr('Sharing stopped.'));
@@ -319,27 +321,103 @@ class SharedProjectsNotifier extends StateNotifier<SharedProjectsState> {
 
   // ── Internal ───────────────────────────────────────────────────────────────
 
-  void _startWatchingTasks(String projectId) {
+  void _startWatching(String projectId) {
     _taskSubs[projectId]?.cancel();
-    _taskSubs[projectId] = _repo.watchTasks(projectId).listen(
-      (tasks) async {
-        for (final task in tasks) {
-          try {
-            await _localDatasource.upsertTask(TaskModel.fromEntity(task));
-          } catch (_) {}
-        }
-        if (mounted) {
-          unawaited(_ref.read(tasksProvider.notifier).loadTasks());
-        }
-      },
-      onError: (_) {},
-    );
+    // Pausing keeps updates in order while one is being saved.
+    _taskSubs[projectId] = _repo
+        .watchTasks(projectId)
+        .asyncMap((changes) => _applyTasks(projectId, changes))
+        .listen((_) {}, onError: (_) {});
+
+    _projectSubs[projectId]?.cancel();
+    _projectSubs[projectId] = _repo
+        .watchProject(projectId)
+        .asyncMap((project) => _applyProject(projectId, project))
+        .listen((_) {}, onError: (_) {});
+  }
+
+  Future<void> _stopWatching(String projectId) async {
+    // Not awaited: the project listener itself may be asking to stop.
+    unawaited(_projectSubs.remove(projectId)?.cancel());
+    await _taskSubs.remove(projectId)?.cancel();
+  }
+
+  Future<void> _applyTasks(String projectId, SharedTaskChanges changes) async {
+    try {
+      final shared = {
+        for (final p in await _projectRepo.getProjects())
+          if (p.isShared) p.id,
+      };
+      if (!shared.contains(projectId) || !_taskSubs.containsKey(projectId)) {
+        return;
+      }
+      final local = {
+        for (final t in await _localDatasource.getAllTasks()) t.id: t.toEntity(),
+      };
+      for (final task in changes.saved) {
+        final mine = local[task.id];
+        // Another member must not reach into this user's private projects.
+        if (mine != null && !shared.contains(mine.projectId)) continue;
+        await _localDatasource.upsertTask(
+          TaskModel.fromEntity(_withLocalLinks(task, mine)),
+        );
+      }
+      for (final id in changes.removed) {
+        if (local[id]?.projectId != projectId) continue;
+        await _localDatasource.deleteTask(id);
+        try {
+          await _ref.read(reminderServiceProvider).cancel(id);
+        } catch (_) {}
+      }
+    } catch (_) {}
+    if (mounted) await _ref.read(tasksProvider.notifier).loadTasks();
+  }
+
+  Task _withLocalLinks(Task remote, Task? mine) => remote.copyWith(
+        calendarEventId: mine?.calendarEventId,
+        calendarSyncState:
+            mine?.calendarSyncState ?? CalendarSyncState.noCalendarEvent,
+        lastSynced: mine?.lastSynced,
+      );
+
+  Future<void> _applyProject(String projectId, Project? remote) async {
+    if (!_projectSubs.containsKey(projectId)) return;
+    try {
+      if (remote == null) {
+        await _stopWatching(projectId);
+        await _makeLocal(projectId);
+        return;
+      }
+      await _projectRepo.updateProject(remote);
+      if (mounted) {
+        unawaited(_ref.read(projectsProvider.notifier).loadProjects());
+      }
+    } catch (_) {}
+  }
+
+  /// The project is no longer shared; its tasks stay on this device.
+  Future<void> _makeLocal(String projectId) async {
+    final project = (await _projectRepo.getProjects())
+        .where((p) => p.id == projectId)
+        .firstOrNull;
+    if (project == null) return;
+    await _projectRepo.updateProject(project.copyWith(
+      isShared: false,
+      ownerId: null,
+      ownerEmail: null,
+      ownerDisplayName: null,
+      members: [],
+      lastModified: DateTime.now(),
+    ));
+    if (mounted) {
+      unawaited(_ref.read(projectsProvider.notifier).loadProjects());
+    }
   }
 
   @override
   void dispose() {
     _invitationsSub?.cancel();
-    for (final sub in _taskSubs.values) {
+    for (final sub in [..._taskSubs.values, ..._projectSubs.values]) {
       sub.cancel();
     }
     super.dispose();

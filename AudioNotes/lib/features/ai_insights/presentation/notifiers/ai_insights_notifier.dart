@@ -63,6 +63,7 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
       return;
     }
 
+    final history = recentHistory(state.messages);
     state = state.copyWith(
       messages: [...state.messages, userMsg],
       isLoading: true,
@@ -82,7 +83,7 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
       final rawResponse = await provider.query(
         systemPrompt: systemPrompt,
         userMessage: text,
-        conversationHistory: state.messages.take(10).toList(),
+        conversationHistory: history,
       );
 
       final assistantMsg = AIMessage(
@@ -107,6 +108,16 @@ class AIInsightsNotifier extends StateNotifier<AIInsightsState> {
         errorMessage: _formatError(e.toString()),
       );
     }
+  }
+
+  /// The last messages before the current question. The list starts with the
+  /// user, as some APIs require.
+  static List<AIMessage> recentHistory(List<AIMessage> messages) {
+    final start = messages.length > 10 ? messages.length - 10 : 0;
+    return messages
+        .skip(start)
+        .skipWhile((m) => m.role != AIRole.user)
+        .toList();
   }
 
   Future<void> _persistConversationSafely(List<AIMessage> messages) async {

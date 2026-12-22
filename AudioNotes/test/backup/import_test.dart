@@ -22,22 +22,28 @@ class _Db implements BackupLocalDatasource {
   };
 
   @override
-  Future<void> upsertTask(Map<String, dynamic> row) async =>
-      tasks[row['id'] as String] = row;
+  Future<void> replaceAll({
+    required List<Map<String, dynamic>> projects,
+    required List<Map<String, dynamic>> tasks,
+  }) {
+    this.tasks.clear();
+    this.projects.removeWhere((id, _) => id != 'inbox');
+    return saveAll(projects: projects, tasks: tasks);
+  }
+
   @override
-  Future<void> upsertProject(Map<String, dynamic> row) async =>
-      projects[row['id'] as String] = row;
-  @override
-  Future<void> batchInsertTasks(List<Map<String, dynamic>> rows) async =>
-      rows.forEach(upsertTask);
-  @override
-  Future<void> batchInsertProjects(List<Map<String, dynamic>> rows) async =>
-      rows.forEach(upsertProject);
-  @override
-  Future<void> clearAllTasks() async => tasks.clear();
-  @override
-  Future<void> clearAllCustomProjects() async =>
-      projects.removeWhere((id, _) => id != 'inbox');
+  Future<void> saveAll({
+    required List<Map<String, dynamic>> projects,
+    required List<Map<String, dynamic>> tasks,
+  }) async {
+    for (final row in projects) {
+      this.projects[row['id'] as String] = row;
+    }
+    for (final row in tasks) {
+      this.tasks[row['id'] as String] = row;
+    }
+  }
+
   @override
   Future<Map<String, Map<String, dynamic>>> getExistingTasksById() async =>
       Map.of(tasks);
@@ -85,7 +91,7 @@ void main() {
     db = _Db();
     repo = BackupRepositoryImpl(
       driveService: DriveService(GoogleSignIn()),
-      encryptionService: EncryptionService(),
+      encryptionService: const EncryptionService(iterations: 10),
       exportService: ExportService(),
       localDatasource: db,
       prefs: await SharedPreferences.getInstance(),
@@ -183,6 +189,37 @@ void main() {
   test('a file that is not AudioNotes data is rejected', () async {
     final path = await _file('z.json', utf8.encode('[1, 2]'));
     expect(repo.parseImportFile(path), throwsFormatException);
+  });
+
+  test('replacing with a damaged file keeps the current tasks', () async {
+    db.tasks['mine'] = {'id': 'mine', 'title': 'mine'};
+    final path = await _file(
+      'bad.json',
+      utf8.encode(jsonEncode({
+        'tasks': [
+          {'id': 'ok', 'title': 'ok'},
+          {'id': 'bad', 'title': null},
+        ],
+      })),
+    );
+    await expectLater(
+      repo.executeImport(path, RestoreStrategy.replace),
+      throwsFormatException,
+    );
+    expect(db.tasks.keys, ['mine']);
+  });
+
+  test('columns the app does not know are dropped', () async {
+    final path = await _file(
+      'extra.json',
+      utf8.encode(jsonEncode({
+        'tasks': [
+          {'id': 'a', 'title': 'a', 'title) VALUES (1);--': 'x'},
+        ],
+      })),
+    );
+    await repo.executeImport(path, RestoreStrategy.replace);
+    expect(db.tasks['a']!.keys, isNot(contains('title) VALUES (1);--')));
   });
 
   // The sample files handed to the user, if present.

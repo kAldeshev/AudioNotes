@@ -12,6 +12,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../tasks/data/models/project_model.dart';
+import '../../../tasks/data/models/task_model.dart';
 import '../../../tasks/domain/entities/priority.dart';
 import '../../../tasks/domain/entities/project.dart';
 import '../../../tasks/domain/entities/task.dart';
@@ -100,7 +101,7 @@ class BackupRepositoryImpl implements BackupRepository {
     final jsonBytes = utf8.encode(jsonEncode(payload));
     final compressed = Uint8List.fromList(GZipCodec().encode(jsonBytes));
     final finalBytes = encrypt
-        ? _encryptionService.encrypt(compressed, password!)
+        ? await _encryptionService.encrypt(compressed, password!)
         : compressed;
 
     final ts = DateFormat('yyyyMMdd_HHmmss').format(now);
@@ -129,7 +130,7 @@ class BackupRepositoryImpl implements BackupRepository {
   }) async {
     final bytes = await _driveService.downloadFile(fileId);
 
-    final payload = _decryptAndDecompress(bytes, password);
+    final payload = await _decryptAndDecompress(bytes, password);
     _verifyPayload(payload);
     await _executeRestore(payload, strategy);
   }
@@ -186,7 +187,7 @@ class BackupRepositoryImpl implements BackupRepository {
       return _parseCsvPreview(fileBytes, filePath);
     }
 
-    final payload = _decryptAndDecompress(fileBytes, password);
+    final payload = await _decryptAndDecompress(fileBytes, password);
     final tasks =
         (payload['tasks'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
             [];
@@ -255,7 +256,7 @@ class BackupRepositoryImpl implements BackupRepository {
       return;
     }
 
-    final payload = _decryptAndDecompress(fileBytes, password);
+    final payload = await _decryptAndDecompress(fileBytes, password);
     _verifyPayload(payload);
     await _executeRestore(payload, strategy);
   }
@@ -313,15 +314,15 @@ class BackupRepositoryImpl implements BackupRepository {
 
   // ─── Private helpers ─────────────────────────────────────────────────────────
 
-  Map<String, dynamic> _decryptAndDecompress(
+  Future<Map<String, dynamic>> _decryptAndDecompress(
     Uint8List bytes,
     String? password,
-  ) {
+  ) async {
     var data = bytes;
 
     if (password != null) {
       try {
-        data = _encryptionService.decrypt(data, password);
+        data = await _encryptionService.decrypt(data, password);
       } on FormatException {
         rethrow;
       } catch (_) {
@@ -386,39 +387,21 @@ class BackupRepositoryImpl implements BackupRepository {
     Map<String, dynamic> payload,
     RestoreStrategy strategy,
   ) async {
-    final taskRows = (payload['tasks'] as List<dynamic>?)
-            ?.cast<Map<String, dynamic>>()
-            .map(_withCompletionDate)
-            .toList() ??
-        [];
-    final projectRows =
-        (payload['projects'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
-            [];
+    // Checked before anything is deleted.
+    final taskRows = _rows(payload['tasks'], _taskRow);
+    final projectRows = _rows(payload['projects'], _projectRow);
 
     if (strategy == RestoreStrategy.replace) {
-      await _localDatasource.clearAllTasks();
-      await _localDatasource.clearAllCustomProjects();
-      await _localDatasource.batchInsertProjects(projectRows);
-      await _localDatasource.batchInsertTasks(taskRows);
+      await _localDatasource.replaceAll(projects: projectRows, tasks: taskRows);
     } else {
-      // Merge
       final existingById = await _localDatasource.getExistingTasksById();
       final existingProjectIds = await _localDatasource.getExistingProjectIds();
-
-      for (final row in projectRows) {
-        final id = row['id'] as String?;
-        if (id != null && !existingProjectIds.contains(id)) {
-          await _localDatasource.upsertProject(row);
-        }
-      }
+      final newer = <Map<String, dynamic>>[];
 
       for (final row in taskRows) {
-        final id = row['id'] as String?;
-        if (id == null) continue;
-
-        final existing = existingById[id];
+        final existing = existingById[row['id']];
         if (existing == null) {
-          await _localDatasource.upsertTask(row);
+          newer.add(row);
           continue;
         }
 
@@ -427,18 +410,58 @@ class BackupRepositoryImpl implements BackupRepository {
         if (backupMs <= localMs) continue;
 
         // Backup is newer — apply but preserve local calendar linkage
-        final mergedRow = Map<String, dynamic>.from(row);
-        final localEventId = existing['calendar_event_id'] as String?;
-        if (localEventId != null) {
-          mergedRow['calendar_event_id'] = localEventId;
-          mergedRow['calendar_sync_state'] = existing['calendar_sync_state'];
-        }
-        await _localDatasource.upsertTask(mergedRow);
+        newer.add({
+          ...row,
+          if (existing['calendar_event_id'] != null) ...{
+            'calendar_event_id': existing['calendar_event_id'],
+            'calendar_sync_state': existing['calendar_sync_state'],
+          },
+        });
       }
+      await _localDatasource.saveAll(
+        projects: [
+          for (final row in projectRows)
+            if (!existingProjectIds.contains(row['id'])) row,
+        ],
+        tasks: newer,
+      );
     }
 
     _applySettings(payload['settings'] as Map<String, dynamic>?);
   }
+
+  /// Rows of a file, reduced to the columns the app knows. Throws when one
+  /// is damaged.
+  List<Map<String, dynamic>> _rows(
+    Object? raw,
+    Map<String, dynamic> Function(Map<String, dynamic> row) read,
+  ) {
+    try {
+      return [
+        for (final row in raw as List<dynamic>? ?? const [])
+          read(row as Map<String, dynamic>),
+      ];
+    } catch (_) {
+      throw const FormatException(
+          'Invalid backup format. The file may be corrupted.');
+    }
+  }
+
+  Map<String, dynamic> _taskRow(Map<String, dynamic> row) =>
+      TaskModel.fromMap({
+        ...row,
+        'id': row['id'] ?? const Uuid().v4(),
+        'is_completed': row['is_completed'] ?? 0,
+        'created_at':
+            row['created_at'] ?? DateTime.now().millisecondsSinceEpoch,
+      }).toMap();
+
+  Map<String, dynamic> _projectRow(Map<String, dynamic> row) =>
+      ProjectModel.fromMap({
+        ...row,
+        'created_at':
+            row['created_at'] ?? DateTime.now().millisecondsSinceEpoch,
+      }).toMap();
 
   void _applySettings(Map<String, dynamic>? settings) {
     if (settings == null) return;
@@ -519,6 +542,8 @@ class BackupRepositoryImpl implements BackupRepository {
     final projectIds = await _projectIdsByName();
     final now = DateTime.now();
     final nowMs = now.millisecondsSinceEpoch;
+    final newProjects = <Map<String, dynamic>>[];
+    final tasks = <Map<String, dynamic>>[];
 
     for (final r in rows) {
       final existing = r.id == null ? null : existingById[r.id];
@@ -527,10 +552,14 @@ class BackupRepositoryImpl implements BackupRepository {
       var projectId = AppConstants.inboxProjectId;
       final projectKey = r.project.toLowerCase();
       if (projectKey.isNotEmpty) {
-        projectId = projectIds[projectKey] ??= await _createProject(r.project);
+        projectId = projectIds[projectKey] ??= () {
+          final row = _newProject(r.project);
+          newProjects.add(row);
+          return row['id'] as String;
+        }();
       }
 
-      await _localDatasource.upsertTask({
+      tasks.add({
         // Fields the CSV doesn't carry (subtasks, reminder, notes) are kept.
         if (existing != null) ...existing,
         if (existing == null) ...{
@@ -553,6 +582,7 @@ class BackupRepositoryImpl implements BackupRepository {
         'last_modified': nowMs,
       });
     }
+    await _localDatasource.saveAll(projects: newProjects, tasks: tasks);
   }
 
   Future<Map<String, String>> _projectIdsByName() async {
@@ -560,18 +590,13 @@ class BackupRepositoryImpl implements BackupRepository {
     return {for (final p in projects) p.name.toLowerCase(): p.id};
   }
 
-  Future<String> _createProject(String name) async {
-    final project = Project(
-      id: const Uuid().v4(),
-      name: name,
-      createdAt: DateTime.now(),
-      color: 0,
-    );
-    await _localDatasource.upsertProject(
-      ProjectModel.fromEntity(project).toMap(),
-    );
-    return project.id;
-  }
+  Map<String, dynamic> _newProject(String name) =>
+      ProjectModel.fromEntity(Project(
+        id: const Uuid().v4(),
+        name: name,
+        createdAt: DateTime.now(),
+        color: 0,
+      )).toMap();
 
   /// Reads the CSV this app exports. Columns are found by their header, so
   /// a file edited in a spreadsheet still imports; without a header the
@@ -670,66 +695,11 @@ class BackupRepositoryImpl implements BackupRepository {
     return rows;
   }
 
-  Map<String, dynamic> _taskToMap(Task task) {
-    // Re-use the existing serialisation from TaskModel
-    return {
-      'id': task.id,
-      'title': task.title,
-      'is_completed': task.isCompleted ? 1 : 0,
-      'completed_at': task.completedAt?.millisecondsSinceEpoch,
-      'created_at': task.createdAt.millisecondsSinceEpoch,
-      'due_date': task.dueDate?.millisecondsSinceEpoch,
-      'priority': task.priority.name,
-      'subtasks': jsonEncode(task.subtasks
-          .map((s) => {
-                'id': s.id,
-                'title': s.title,
-                'is_completed': s.isCompleted ? 1 : 0,
-              })
-          .toList()),
-      'category': task.category.name,
-      'reminder_at': task.reminderAt?.millisecondsSinceEpoch,
-      'project_id': task.projectId,
-      'calendar_event_id': task.calendarEventId,
-      'calendar_sync_state': task.calendarSyncState.name,
-      'last_modified': task.lastModified.millisecondsSinceEpoch,
-      'last_synced': task.lastSynced?.millisecondsSinceEpoch,
-      'is_recurring': task.isRecurring ? 1 : 0,
-      'rrule': task.rrule,
-      'recurrence_exceptions': jsonEncode(task.recurrenceExceptions
-          .map((d) => d.millisecondsSinceEpoch)
-          .toList()),
-      'parent_recurring_task_id': task.parentRecurringTaskId,
-      'occurrence_date': task.occurrenceDate?.millisecondsSinceEpoch,
-      'is_occurrence': task.isOccurrence ? 1 : 0,
-      'recurrence_at': task.recurrenceAt?.millisecondsSinceEpoch,
-      'description': task.description,
-      'status': task.status,
-      'assignee_ids':
-          task.assigneeIds == null ? null : jsonEncode(task.assigneeIds),
-    };
-  }
+  Map<String, dynamic> _taskToMap(Task task) =>
+      TaskModel.fromEntity(task).toMap();
 
-  Map<String, dynamic> _withCompletionDate(Map<String, dynamic> row) {
-    if (row['completed_at'] != null ||
-        (row['is_completed'] as int? ?? 0) != 1) {
-      return row;
-    }
-
-    final lastModified = row['last_modified'] as int? ?? 0;
-    final createdAt = row['created_at'] as int?;
-    return {
-      ...row,
-      'completed_at': lastModified > 0 ? lastModified : createdAt,
-    };
-  }
-
-  Map<String, dynamic> _projectToMap(Project project) => {
-        'id': project.id,
-        'name': project.name,
-        'created_at': project.createdAt.millisecondsSinceEpoch,
-        'color': project.color,
-      };
+  Map<String, dynamic> _projectToMap(Project project) =>
+      ProjectModel.fromEntity(project).toMap();
 }
 
 class _CsvTask {

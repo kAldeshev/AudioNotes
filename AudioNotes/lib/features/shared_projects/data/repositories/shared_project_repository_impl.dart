@@ -2,6 +2,7 @@ import '../../../../core/auth/domain/entities/app_user.dart';
 import '../../../tasks/domain/entities/project.dart';
 import '../../../tasks/domain/entities/task.dart';
 import '../../domain/entities/project_invitation.dart';
+import '../../domain/entities/shared_task_changes.dart';
 import '../../domain/repositories/shared_project_repository.dart';
 import '../datasources/firestore_shared_project_datasource.dart';
 
@@ -15,8 +16,7 @@ class SharedProjectRepositoryImpl implements SharedProjectRepository {
       _datasource.registerUser(user, firebaseUid);
 
   @override
-  Future<Map<String, String>?> lookupUserByEmail(String email) =>
-      _datasource.lookupUserByEmail(email);
+  Future<bool> isRegistered(String email) => _datasource.isRegistered(email);
 
   @override
   Future<void> sendInvitation(ProjectInvitation invitation) =>
@@ -55,20 +55,32 @@ class SharedProjectRepositoryImpl implements SharedProjectRepository {
       _datasource.removeMember(projectId, memberFirebaseUid);
 
   @override
-  Future<void> stopSharing(String projectId) =>
-      _datasource.stopSharing(projectId);
+  Future<void> stopSharing(String projectId, String ownerUid) =>
+      _datasource.stopSharing(projectId, ownerUid);
 
   @override
   Future<void> syncTask(Task task, String projectId, String updatedByUid) =>
       _datasource.syncTask(task, projectId, updatedByUid);
 
   @override
+  Future<void> uploadTasks(
+    List<Task> tasks,
+    String projectId,
+    String updatedByUid,
+  ) =>
+      _datasource.uploadTasks(tasks, projectId, updatedByUid);
+
+  @override
   Future<void> deleteTask(String taskId, String projectId) =>
       _datasource.deleteTask(taskId, projectId);
 
   @override
-  Stream<List<Task>> watchTasks(String projectId) =>
+  Stream<SharedTaskChanges> watchTasks(String projectId) =>
       _datasource.watchTasks(projectId);
+
+  @override
+  Stream<Project?> watchProject(String projectId) =>
+      _datasource.watchProject(projectId);
 
   @override
   Future<Project?> fetchProject(String projectId) =>

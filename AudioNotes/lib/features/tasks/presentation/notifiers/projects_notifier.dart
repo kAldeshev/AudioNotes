@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -13,6 +15,9 @@ class ProjectsNotifier extends StateNotifier<ProjectsState> {
   final AddProjectUseCase _addProject;
   final UpdateProjectUseCase _updateProject;
   final DeleteProjectUseCase _deleteProject;
+
+  /// Tells the other members about a new name.
+  final Future<void> Function(Project project)? _onSharedRenamed;
   final Uuid _uuid;
 
   ProjectsNotifier({
@@ -20,10 +25,12 @@ class ProjectsNotifier extends StateNotifier<ProjectsState> {
     required AddProjectUseCase addProject,
     required UpdateProjectUseCase updateProject,
     required DeleteProjectUseCase deleteProject,
+    Future<void> Function(Project project)? onSharedRenamed,
   })  : _getProjects = getProjects,
         _addProject = addProject,
         _updateProject = updateProject,
         _deleteProject = deleteProject,
+        _onSharedRenamed = onSharedRenamed,
         _uuid = const Uuid(),
         super(const ProjectsState()) {
     loadProjects();
@@ -81,6 +88,10 @@ class ProjectsNotifier extends StateNotifier<ProjectsState> {
             .map((p) => p.id == project.id ? project : p)
             .toList(),
       );
+      return;
+    }
+    if (updated.isShared) {
+      unawaited(_onSharedRenamed?.call(updated).catchError((_) {}));
     }
   }
 

@@ -66,8 +66,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
   /// Set once the first load is done, so reminder taps find their tasks.
   bool _loaded = false;
 
-  /// Tasks whose repeats were already stopped after they were done.
-  final _stoppedFollowUps = <String>{};
+  /// Tasks whose reminders were already stopped after they were done.
+  final _stoppedReminders = <String>{};
 
   TasksNotifier({
     required GetTasksUseCase getTasks,
@@ -137,6 +137,11 @@ class TasksNotifier extends StateNotifier<TasksState> {
 
   /// The reminder of [task] and, for a high-priority one, its repeats.
   Future<void> _scheduleReminder(Task task) async {
+    if (task.isCompleted) {
+      await _reminderService.cancel(task.id);
+      return;
+    }
+    _stoppedReminders.remove(task.id);
     await _reminderService.schedule(task.id, task.title, task.reminderAt!);
     await _scheduleFollowUps(task);
   }
@@ -147,7 +152,6 @@ class TasksNotifier extends StateNotifier<TasksState> {
       await _reminderService.cancelFollowUps(task.id);
       return;
     }
-    _stoppedFollowUps.remove(task.id);
     await _reminderService.scheduleFollowUps(
       task.id,
       task.title,
@@ -187,20 +191,28 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
   }
 
-  /// Stops repeats of tasks finished elsewhere, e.g. in Notion.
-  void _stopFollowUpsOfDoneTasks() {
+  /// A done task must not ring; one opened again must.
+  void _updateReminder(Task task) {
+    if (task.reminderAt == null || task.isRecurring) return;
+    unawaited(_scheduleReminder(task).catchError((_) {}));
+  }
+
+  /// Stops reminders of tasks finished elsewhere, e.g. in Notion, and
+  /// restores them if the task is opened again.
+  void _syncRemindersOfDoneTasks() {
     final settings = _persistent;
     final now = DateTime.now();
     for (final task in state.tasks) {
       final at = task.reminderAt;
-      if (!task.isCompleted ||
-          at == null ||
-          task.priority != TaskPriority.high ||
-          !settings.pendingAfter(at, now) ||
-          !_stoppedFollowUps.add(task.id)) {
+      if (at == null || task.isRecurring) continue;
+      if (!task.isCompleted) {
+        if (_stoppedReminders.contains(task.id)) _updateReminder(task);
         continue;
       }
-      unawaited(_reminderService.cancelFollowUps(task.id).catchError((_) {}));
+      final waiting = at.isAfter(now) ||
+          (task.priority == TaskPriority.high &&
+              settings.pendingAfter(at, now));
+      if (waiting && _stoppedReminders.add(task.id)) _updateReminder(task);
     }
   }
 
@@ -209,7 +221,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     try {
       final tasks = await _getTasks();
       state = state.copyWith(tasks: tasks, isLoading: false);
-      _stopFollowUpsOfDoneTasks();
+      _syncRemindersOfDoneTasks();
     } catch (_) {
       state = state.copyWith(
         isLoading: false,
@@ -543,9 +555,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
       );
       return;
     }
-    if (updated.reminderAt != null && !updated.isRecurring) {
-      unawaited(_scheduleFollowUps(updated).catchError((_) {}));
-    }
+    _updateReminder(updated);
   }
 
   /// Sets [status] on all tasks with [ids]; [done] tells if it means finished.
@@ -573,11 +583,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
           tasks: state.tasks.map((t) => t.id == id ? updated : t).toList(),
         );
         _syncTaskToFirestore(updated);
-        if (done != task.isCompleted &&
-            updated.reminderAt != null &&
-            !updated.isRecurring) {
-          unawaited(_scheduleFollowUps(updated).catchError((_) {}));
-        }
+        if (done != task.isCompleted) _updateReminder(updated);
       } catch (_) {
         state = state.copyWith(errorMessage: tr('Failed to update task.'));
       }
@@ -671,6 +677,12 @@ class TasksNotifier extends StateNotifier<TasksState> {
     try {
       await _updateTask(updated);
       _syncTaskToFirestore(updated);
+      // Moved to another project: the old one's members lose the task.
+      final oldProject =
+          prev.tasks.where((t) => t.id == task.id).firstOrNull?.projectId;
+      if (oldProject != null && oldProject != updated.projectId) {
+        _deleteTaskFromFirestore(task.id, oldProject);
+      }
     } catch (_) {
       state = prev;
       state = state.copyWith(errorMessage: tr('Could not save changes.'));

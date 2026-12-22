@@ -48,3 +48,7 @@ ios/Runner/GeneratedPluginRegistrant.*
 *.log
 
 # pubspec lock (keep pubspec.lock for reproducible builds)
+
+# Private: exports with real tasks, notes and research
+/check/
+/docs/
