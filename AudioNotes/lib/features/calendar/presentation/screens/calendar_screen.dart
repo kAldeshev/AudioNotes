@@ -75,88 +75,97 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          tr('Calendar'),
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
+        title: Text(tr('Calendar')),
       ),
       body: Column(
         children: [
-          TableCalendar<Task>(
-            firstDay: DateTime.utc(2020),
-            lastDay: DateTime.utc(2030, 12, 31),
-            focusedDay: _focusedDay,
-            startingDayOfWeek: ref.watch(weekStartProvider) == DateTime.sunday
-                ? StartingDayOfWeek.sunday
-                : StartingDayOfWeek.monday,
-            selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-            availableCalendarFormats: {CalendarFormat.month: tr('Month')},
-            eventLoader: (day) {
-              final key = _dateKey(day);
-              return eventMap[key] ?? [];
-            },
-            onDaySelected: (selectedDay, focusedDay) {
-              setState(() {
-                _selectedDay = selectedDay;
-                _focusedDay = focusedDay;
-              });
-            },
-            onPageChanged: (focusedDay) {
-              setState(() => _focusedDay = focusedDay);
-            },
-            calendarStyle: CalendarStyle(
-              todayDecoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                shape: BoxShape.circle,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: TableCalendar<Task>(
+                  // Leaves room for the list above the tab bar.
+                  rowHeight: 44,
+                  firstDay: DateTime.utc(2020),
+                  lastDay: DateTime.utc(2030, 12, 31),
+                  focusedDay: _focusedDay,
+                  startingDayOfWeek:
+                      ref.watch(weekStartProvider) == DateTime.sunday
+                          ? StartingDayOfWeek.sunday
+                          : StartingDayOfWeek.monday,
+                  selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
+                  availableCalendarFormats: {CalendarFormat.month: tr('Month')},
+                  eventLoader: (day) {
+                    final key = _dateKey(day);
+                    return eventMap[key] ?? [];
+                  },
+                  onDaySelected: (selectedDay, focusedDay) {
+                    setState(() {
+                      _selectedDay = selectedDay;
+                      _focusedDay = focusedDay;
+                    });
+                  },
+                  onPageChanged: (focusedDay) {
+                    setState(() => _focusedDay = focusedDay);
+                  },
+                  calendarStyle: CalendarStyle(
+                    todayDecoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    todayTextStyle: TextStyle(
+                      color: theme.colorScheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    selectedDecoration: BoxDecoration(
+                      color: theme.colorScheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    selectedTextStyle: TextStyle(
+                      color: theme.colorScheme.onPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    markerDecoration: BoxDecoration(
+                      color: theme.colorScheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    markerSize: 5,
+                    markersMaxCount: 3,
+                    markerMargin: const EdgeInsets.symmetric(horizontal: 1),
+                    defaultTextStyle: const TextStyle(fontSize: 15),
+                    weekendTextStyle:
+                        TextStyle(fontSize: 15, color: theme.colorScheme.error),
+                    outsideTextStyle: TextStyle(
+                        fontSize: 15,
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.3)),
+                  ),
+                  headerStyle: HeaderStyle(
+                    formatButtonVisible: false,
+                    titleCentered: true,
+                    titleTextStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    leftChevronIcon: Icon(Icons.chevron_left_rounded,
+                        color: theme.colorScheme.onSurface),
+                    rightChevronIcon: Icon(Icons.chevron_right_rounded,
+                        color: theme.colorScheme.onSurface),
+                  ),
+                  daysOfWeekStyle: DaysOfWeekStyle(
+                    weekdayStyle: TextStyle(
+                        fontSize: 12,
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+                    weekendStyle: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.error.withValues(alpha: 0.7)),
+                  ),
+                ),
               ),
-              todayTextStyle: TextStyle(
-                color: theme.colorScheme.onPrimaryContainer,
-                fontWeight: FontWeight.w600,
-              ),
-              selectedDecoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                shape: BoxShape.circle,
-              ),
-              selectedTextStyle: TextStyle(
-                color: theme.colorScheme.onPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-              markerDecoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                shape: BoxShape.circle,
-              ),
-              markerSize: 5,
-              markersMaxCount: 3,
-              markerMargin: const EdgeInsets.symmetric(horizontal: 1),
-              defaultTextStyle: const TextStyle(fontSize: 13),
-              weekendTextStyle:
-                  TextStyle(fontSize: 13, color: theme.colorScheme.error),
-              outsideTextStyle: TextStyle(
-                  fontSize: 13,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.3)),
-            ),
-            headerStyle: HeaderStyle(
-              formatButtonVisible: false,
-              titleCentered: true,
-              titleTextStyle: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-              leftChevronIcon: Icon(Icons.chevron_left_rounded,
-                  color: theme.colorScheme.onSurface),
-              rightChevronIcon: Icon(Icons.chevron_right_rounded,
-                  color: theme.colorScheme.onSurface),
-            ),
-            daysOfWeekStyle: DaysOfWeekStyle(
-              weekdayStyle: TextStyle(
-                  fontSize: 12,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
-              weekendStyle: TextStyle(
-                  fontSize: 12,
-                  color: theme.colorScheme.error.withValues(alpha: 0.7)),
             ),
           ),
-          const Divider(height: 1),
           Expanded(
             child: CalendarTaskList(
               tasks: selectedTasks,

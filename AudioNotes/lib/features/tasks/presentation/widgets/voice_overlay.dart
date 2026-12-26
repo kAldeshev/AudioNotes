@@ -48,94 +48,87 @@ class _VoiceOverlayState extends ConsumerState<VoiceOverlay> {
       }
     });
 
-    // Everything on the gradient reads in white.
-    final onGlass = theme.copyWith(
-      colorScheme: theme.colorScheme.copyWith(
-        primary: Colors.white,
-        onPrimary: context.palette.gradientEnd,
-        onSurface: Colors.white,
-        onSurfaceVariant: Colors.white.withValues(alpha: 0.78),
-        outline: Colors.white.withValues(alpha: 0.6),
-        outlineVariant: Colors.white.withValues(alpha: 0.3),
-        tertiary: Colors.white,
-        secondary: Colors.white,
-        surfaceContainerHigh: Colors.white.withValues(alpha: 0.16),
-        error: const Color(0xFFFFD2CC),
-      ),
-    );
-
-    return Container(
-      margin: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
-        gradient: context.palette.gradient,
-        borderRadius: BorderRadius.circular(32),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 48,
-            offset: const Offset(0, 16),
-          ),
-        ],
-      ),
-      child: Theme(
-        data: onGlass,
-        child: SafeArea(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(Space.xl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _StatusHeader(status: voiceState.status),
-                  if (voiceState.errorMessage != null) ...[
-                    const SizedBox(height: Space.xs),
-                    Text(
-                      voiceState.errorMessage!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: onGlass.colorScheme.error,
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius:
+          const BorderRadius.vertical(top: Radius.circular(Radii.sheet)),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: ScrollEdgeFade(
+                top: 0,
+                bottom: 16,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.lg,
+                    Space.xl,
+                    Space.lg,
+                    Space.xs,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _StatusHeader(status: voiceState.status),
+                      if (voiceState.errorMessage != null) ...[
+                        const SizedBox(height: Space.xs),
+                        Text(
+                          voiceState.errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: scheme.error),
+                        ),
+                      ],
+                      const SizedBox(height: Space.md),
+                      _TimerDisc(
+                        elapsed: voiceState.elapsed,
+                        level: voiceState.soundLevel,
+                        active: voiceState.isListening,
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: Space.lg),
-                  _TimerRing(
-                    elapsed: voiceState.elapsed,
-                    level: voiceState.soundLevel,
-                    active: voiceState.isListening,
+                      const SizedBox(height: Space.xs),
+                      WaveformVisualizer(
+                        soundLevel: voiceState.soundLevel,
+                        isActive: voiceState.isListening,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(height: Space.md),
+                      _TranscriptBox(text: voiceState.transcribedText),
+                      const SizedBox(height: Space.md),
+                      const VoiceHints(),
+                    ],
                   ),
-                  const SizedBox(height: Space.md),
-                  WaveformVisualizer(
-                    soundLevel: voiceState.soundLevel,
-                    isActive: voiceState.isListening,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(height: Space.md),
-                  _TranscriptBox(text: voiceState.transcribedText),
-                  const SizedBox(height: Space.md),
-                  const VoiceHints(),
-                  const SizedBox(height: Space.lg),
-                  _ActionRow(
-                    voiceState: voiceState,
-                    onStop: () =>
-                        ref.read(voiceInputProvider.notifier).stopListening(),
-                    onConfirm: () => _confirmTask(voiceState.transcribedText),
-                    onCancel: _cancel,
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
+            // Stays put while the text above scrolls.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.lg,
+                Space.xs,
+                Space.lg,
+                Space.md,
+              ),
+              child: _ActionRow(
+                voiceState: voiceState,
+                onStop: () =>
+                    ref.read(voiceInputProvider.notifier).stopListening(),
+                onConfirm: () => _confirmTask(voiceState.transcribedText),
+                onCancel: _cancel,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// A white ring with the elapsed time inside and a warm wave at the bottom
-/// that rises with the voice.
-class _TimerRing extends StatelessWidget {
-  const _TimerRing({
+/// The elapsed time on a blue disc, with a halo that grows with the voice.
+class _TimerDisc extends StatelessWidget {
+  const _TimerDisc({
     required this.elapsed,
     required this.level,
     required this.active,
@@ -145,55 +138,54 @@ class _TimerRing extends StatelessWidget {
   final double level;
   final bool active;
 
+  static const double _size = 116;
+  static const double _haloSize = 160;
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final seconds = elapsed.inSeconds.clamp(0, 60);
     final text = '${(seconds ~/ 60).toString().padLeft(2, '0')}:'
         '${(seconds % 60).toString().padLeft(2, '0')}';
-    // 0.18 at rest, up to 0.5 when loud.
-    final fill = active ? 0.18 + (level / 10).clamp(0.0, 1.0) * 0.32 : 0.12;
+    // Just behind the disc at rest, all the way out when loud.
+    const rest = _size / _haloSize;
+    final halo = active && !AppMotion.reduced(context)
+        ? rest + (level / 10).clamp(0.0, 1.0) * (1 - rest)
+        : rest;
     return SizedBox.square(
-      dimension: 168,
+      dimension: _haloSize,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          ClipOval(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: fill),
-                duration: const Duration(milliseconds: 180),
-                curve: AppMotion.curve,
-                builder: (context, f, _) => Container(
-                  height: 168 * f,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        context.palette.voice.withValues(alpha: 0.55),
-                        context.palette.voice.withValues(alpha: 0.9),
-                      ],
-                    ),
-                  ),
-                ),
+          AnimatedScale(
+            scale: halo,
+            duration: const Duration(milliseconds: 180),
+            curve: AppMotion.curve,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: scheme.primary.withValues(alpha: 0.18),
               ),
+              child: const SizedBox.expand(),
             ),
           ),
           Container(
+            width: _size,
+            height: _size,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
+              color: scheme.primary,
             ),
-          ),
-          Text(
-            text,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 40,
-              fontWeight: FontWeight.w300,
-              letterSpacing: -1,
-              fontFeatures: [FontFeature.tabularFigures()],
+            child: Text(
+              text,
+              style: TextStyle(
+                color: scheme.onPrimary,
+                fontSize: 32,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.6,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
@@ -289,16 +281,16 @@ class _TranscriptBox extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(Radii.card),
       ),
       child: text.isEmpty
           ? Center(
+              heightFactor: 1,
               child: Text(
                 tr('Your words will appear here…'),
                 style: TextStyle(
                   fontSize: 14,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-                  fontStyle: FontStyle.italic,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             )
@@ -341,7 +333,6 @@ class _ActionRow extends StatelessWidget {
             icon: const Icon(Icons.close_rounded),
             label: Text(tr('Cancel')),
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: Colors.white70, width: 1.5),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
           ),
@@ -350,7 +341,6 @@ class _ActionRow extends StatelessWidget {
         // Main action
         Expanded(
           flex: 2,
-          // The glass theme draws it white with gradient-coloured text.
           child: FilledButton.icon(
             onPressed:
                 listening ? onStop : (voiceState.hasText ? onConfirm : null),

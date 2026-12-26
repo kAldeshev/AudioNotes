@@ -169,7 +169,6 @@ class _RecurrenceEditorSheetState extends ConsumerState<RecurrenceEditorSheet> {
       builder: (context, scrollController) {
         return Column(
           children: [
-            _SheetHandle(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
               child: Row(
@@ -333,23 +332,6 @@ class _RecurrenceEditorSheetState extends ConsumerState<RecurrenceEditorSheet> {
 }
 
 // ── Sub-widgets ───────────────────────────────────────────────────────────────
-
-class _SheetHandle extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        width: 40,
-        height: 4,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.outlineVariant,
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
-    );
-  }
-}
 
 class _PresetRow extends StatelessWidget {
   const _PresetRow({required this.selected, required this.onChanged});

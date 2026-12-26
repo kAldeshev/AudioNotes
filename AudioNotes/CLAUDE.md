@@ -19,6 +19,7 @@ Clean Architecture with a feature-based folder layout.
 lib/
 ├── core/                          # Shared infrastructure (theme, constants, utils)
 │   ├── constants/app_constants.dart
+│   ├── design/                    # Tokens, springs, grouped cards, segments, tab bar
 │   ├── theme/app_theme.dart       # Material 3 light + dark themes
 │   └── utils/date_formatter.dart
 │

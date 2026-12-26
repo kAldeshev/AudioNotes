@@ -182,7 +182,7 @@ class _Banner extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         child: Material(
           color: scheme.primaryContainer,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           clipBehavior: Clip.antiAlias,
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/design/motion.dart';
+import '../../../../core/design/tokens.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../notion_sync/domain/entities/tracker_info.dart';
 import '../../domain/entities/priority.dart';
@@ -154,7 +155,7 @@ class _FilterMenu<T extends Object> extends StatelessWidget {
         message: tr('{0} filter', {'0': label}),
         child: Pressable(
           child: InkWell(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(Radii.control),
             onTap: () =>
                 controller.isOpen ? controller.close() : controller.open(),
             child: Container(
@@ -164,7 +165,7 @@ class _FilterMenu<T extends Object> extends StatelessWidget {
                 color: active
                     ? theme.colorScheme.primaryContainer
                     : theme.cardTheme.color,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(Radii.control),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

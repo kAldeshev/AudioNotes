@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/design/motion.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../features/tasks/domain/entities/task.dart';
 import '../../../../features/tasks/presentation/providers/providers.dart';
@@ -84,8 +83,8 @@ class _CalendarTaskCard extends ConsumerWidget {
                     Text(
                       task.title,
                       style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w400,
                         decoration: task.isCompleted
                             ? TextDecoration.lineThrough
                             : null,
@@ -116,13 +115,6 @@ class _CalendarTaskCard extends ConsumerWidget {
     );
   }
 
-  void _openEdit(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      sheetAnimationStyle: AppMotion.sheet,
-      builder: (_) => EditTaskSheet(task: task),
-    );
-  }
+  void _openEdit(BuildContext context) =>
+      EditTaskSheet.show(context, task: task);
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/design/grouped.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../domain/entities/import_preview.dart';
 import '../../domain/entities/restore_strategy.dart';
@@ -124,17 +125,10 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
             const SizedBox(height: 16),
             Text(tr('Restore strategy'), style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
-            SegmentedButton<RestoreStrategy>(
-              segments: RestoreStrategy.values
-                  .map(
-                    (s) => ButtonSegment<RestoreStrategy>(
-                      value: s,
-                      label: Text(s.label),
-                    ),
-                  )
-                  .toList(),
-              selected: {_strategy},
-              onSelectionChanged: (v) => setState(() => _strategy = v.first),
+            SlidingSegments<RestoreStrategy>(
+              segments: {for (final s in RestoreStrategy.values) s: s.label},
+              selected: _strategy,
+              onChanged: (s) => setState(() => _strategy = s),
             ),
             if (widget.preview.requiresPassword) ...[
               const SizedBox(height: 16),

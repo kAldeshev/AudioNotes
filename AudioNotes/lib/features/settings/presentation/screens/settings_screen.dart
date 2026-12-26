@@ -9,6 +9,8 @@ import '../../../../core/calendar/domain/entities/sync_mode.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/calendar/presentation/state/calendar_settings_state.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/design/grouped.dart';
+import '../../../../core/design/tokens.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/update/presentation/widgets/app_update_tile.dart';
 import '../../../ai_insights/domain/entities/ai_settings.dart';
@@ -25,7 +27,10 @@ import '../../../tutorial/presentation/tutorial_progress.dart';
 import 'faq_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, required this.onShowTour});
+
+  /// Goes to the task list, where the restarted tour begins.
+  final VoidCallback onShowTour;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -52,10 +57,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   /// Ends the tour that started on the task list.
   Future<void> _maybeShowTutorial() async {
+    if (!mounted) return;
     final progress = ref.read(tutorialProgressProvider);
-    if (!mounted ||
-        progress.stage < TutorialProgress.mainStages ||
-        progress.settingsDone) {
+    if (progress.stage < TutorialProgress.mainStages || progress.settingsDone) {
       return;
     }
     await showTutorial(context, [
@@ -140,7 +144,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('Settings'), style: theme.textTheme.titleLarge),
+        title: Text(tr('Settings')),
       ),
       // Not a lazy list: the tour needs every section built to scroll to it.
       body: SingleChildScrollView(
@@ -148,60 +152,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildSectionHeader(theme, tr('Account')),
+            SectionHeader(tr('Account')),
             _group(_buildAccountSection(context, ref, authState, theme)),
-            _buildSectionHeader(theme, tr('Appearance')),
+            SectionHeader(tr('Appearance')),
             _group(_buildThemeSection(ref, themeMode, theme)),
-            _buildSectionHeader(theme, tr('Language')),
+            SectionHeader(tr('Language')),
             _group(_buildLanguageSection(ref, language, theme)),
-            _buildSectionHeader(theme, tr('Ways to add tasks')),
+            SectionHeader(tr('Ways to add tasks')),
             _group(_buildInputMethodsSection(ref, theme)),
-            _buildSectionHeader(theme, tr('Reminders')),
+            SectionHeader(tr('Reminders')),
             _group(_buildRemindersSection(context, ref, theme)),
             if (authState.status == AuthStatus.authenticated) ...[
-              _buildSectionHeader(theme, tr('Calendar Sync')),
+              SectionHeader(tr('Calendar Sync')),
               KeyedSubtree(
                 key: _calendarKey,
                 child: _group(_buildCalendarSection(
                     context, ref, calendarSettings, theme)),
               ),
-              _buildSectionHeader(theme, tr('Backup & Restore')),
+              SectionHeader(tr('Backup & Restore')),
               KeyedSubtree(
                 key: _backupKey,
                 child: _group(_buildBackupSection(context, backupState, theme)),
               ),
             ],
-            _buildSectionHeader(theme, tr('Notion')),
+            SectionHeader(tr('Notion')),
             KeyedSubtree(
               key: _notionKey,
               child: _group(const NotionSettingsSection()),
             ),
-            _buildSectionHeader(theme, tr('AI Insights')),
+            SectionHeader(tr('AI Insights')),
             KeyedSubtree(
               key: _aiKey,
               child: _group(const _AIInsightsSection()),
             ),
-            _buildSectionHeader(theme, tr('Home Screen Widget')),
+            SectionHeader(tr('Home Screen Widget')),
             _group(_buildWidgetSection(theme)),
-            _buildSectionHeader(theme, tr('About')),
+            SectionHeader(tr('About')),
             _group(_buildAboutSection(context, ref, theme)),
             const SizedBox(height: 32),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(ThemeData theme, String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 24, 32, 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: theme.colorScheme.onSurfaceVariant,
-          letterSpacing: 0.1,
         ),
       ),
     );
@@ -214,7 +203,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Material(
         color: theme.cardTheme.color,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(Radii.card),
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -334,23 +323,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ..._segmented(
             theme,
             tr('Theme'),
-            [
-              ButtonSegment(
-                value: ThemeMode.system,
-                label: Text(tr('System')),
-                icon: const Icon(Icons.brightness_auto_rounded, size: 18),
-              ),
-              ButtonSegment(
-                value: ThemeMode.light,
-                label: Text(tr('Light')),
-                icon: const Icon(Icons.light_mode_rounded, size: 18),
-              ),
-              ButtonSegment(
-                value: ThemeMode.dark,
-                label: Text(tr('Dark')),
-                icon: const Icon(Icons.dark_mode_rounded, size: 18),
-              ),
-            ],
+            {
+              ThemeMode.system: tr('System'),
+              ThemeMode.light: tr('Light'),
+              ThemeMode.dark: tr('Dark'),
+            },
             current,
             ref.read(themeModeProvider.notifier).setTheme,
           ),
@@ -358,11 +335,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ..._segmented(
             theme,
             tr('Task card size'),
-            [
-              ButtonSegment(value: 0.85, label: Text(tr('Small'))),
-              ButtonSegment(value: 1.0, label: Text(tr('Normal'))),
-              ButtonSegment(value: 1.15, label: Text(tr('Large'))),
-            ],
+            {
+              0.85: tr('Small'),
+              1.0: tr('Normal'),
+              1.15: tr('Large'),
+            },
             ref.watch(cardScaleProvider),
             ref.read(cardScaleProvider.notifier).set,
           ),
@@ -370,10 +347,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ..._segmented(
             theme,
             tr('Week starts on'),
-            [
-              ButtonSegment(value: DateTime.monday, label: Text(tr('Monday'))),
-              ButtonSegment(value: DateTime.sunday, label: Text(tr('Sunday'))),
-            ],
+            {
+              DateTime.monday: tr('Monday'),
+              DateTime.sunday: tr('Sunday'),
+            },
             ref.watch(weekStartProvider),
             ref.read(weekStartProvider.notifier).set,
           ),
@@ -383,10 +360,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   /// A muted label over a compact single-choice segmented control.
-  List<Widget> _segmented<T>(
+  List<Widget> _segmented<T extends Object>(
     ThemeData theme,
     String label,
-    List<ButtonSegment<T>> segments,
+    Map<T, String> segments,
     T selected,
     void Function(T) onChanged,
   ) =>
@@ -398,11 +375,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        SegmentedButton<T>(
+        SlidingSegments<T>(
           segments: segments,
-          selected: {selected},
-          onSelectionChanged: (v) => onChanged(v.first),
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          selected: selected,
+          onChanged: onChanged,
         ),
       ];
 
@@ -779,7 +755,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           title: Text(tr('Show the tour again')),
           onTap: () async {
             await ref.read(tutorialProgressProvider).restart();
-            if (context.mounted) Navigator.pop(context);
+            if (mounted) widget.onShowTour();
           },
         ),
         ListTile(

@@ -11,6 +11,7 @@ import '../../../../core/auth/presentation/providers/auth_providers.dart';
 import '../../../../core/auth/presentation/state/auth_state.dart';
 import '../../../../core/calendar/presentation/providers/calendar_providers.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/design/grouped.dart';
 import '../../../../core/design/motion.dart';
 import '../../../../core/design/tokens.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -53,6 +54,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   DateTime? _day;
   int _weekOffset = 0;
 
+  /// The open section: 0 tasks, 1 calendar, 2 AI, 3 settings.
+  int _tab = 0;
+
   // Targets of the guided tour.
   final _micKey = GlobalKey();
   final _addKey = GlobalKey();
@@ -90,7 +94,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   /// Shows the next part of the tour: the first part right away, each next
   /// one after the user adds a task or on a later launch.
   Future<void> _maybeShowTutorial() async {
-    if (!mounted || _tutorialShowing || _selectedIds.isNotEmpty) return;
+    if (!mounted || _tab != 0) return;
+    if (_tutorialShowing || _selectedIds.isNotEmpty) return;
     if (ModalRoute.of(context)?.isCurrent != true) return;
     final state = ref.read(tasksProvider);
     if (state.isLoading) return;
@@ -194,18 +199,18 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           ],
       };
 
-  Future<void> _openSettings() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-    );
-    _scheduleTutorial();
+  void _selectTab(int tab) {
+    if (tab == _tab) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _tab = tab);
+    if (tab == 0) _scheduleTutorial();
   }
 
   void _checkWidgetLaunch() {
     final launch = ref.read(widgetLaunchProvider);
     if (launch == null || !mounted) return;
     ref.read(widgetLaunchProvider.notifier).state = null;
+    _selectTab(0);
     switch (launch) {
       case WidgetLaunch.voice:
         _openVoiceInput(context);
@@ -299,31 +304,33 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         tasksState.isLoading ? const <Task>[] : _searched(tasksState);
     final visible = searched.map((t) => t.id).toSet();
     final selected = _selectedIds.intersection(visible);
-    final selecting = selected.isNotEmpty;
+    final selecting = _tab == 0 && selected.isNotEmpty;
 
     return PopScope(
-      canPop: !selecting,
+      canPop: !selecting && _tab == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _clearSelection();
+        if (didPop) return;
+        if (_tab != 0) {
+          _selectTab(0);
+        } else {
+          _clearSelection();
+        }
       },
       child: Scaffold(
         appBar: selecting
             ? _buildSelectionBar(tasksState, selected, visible)
             : null,
-        body: AnnotatedRegion<SystemUiOverlayStyle>(
-          // The header text is light in both themes.
-          value: SystemUiOverlayStyle.light,
-          child: Stack(
-            children: [
-              if (theme.brightness == Brightness.light)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: MediaQuery.paddingOf(context).top + 270,
-                  child: const _HeaderBackdrop(),
-                ),
-              SafeArea(
+        // The task list stays alive under the other sections; those are
+        // built anew each time they open.
+        body: IndexedStack(
+          index: _tab == 0 ? 0 : 1,
+          sizing: StackFit.expand,
+          children: [
+            AnnotatedRegion<SystemUiOverlayStyle>(
+              value: theme.brightness == Brightness.dark
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark,
+              child: SafeArea(
                 bottom: false,
                 top: !selecting,
                 child: Column(
@@ -334,10 +341,36 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+            switch (_tab) {
+              1 => const CalendarScreen(),
+              2 => AIInsightsScreen(onOpenSettings: () => _selectTab(3)),
+              3 => SettingsScreen(onShowTour: () => _selectTab(0)),
+              _ => const SizedBox.shrink(),
+            },
+          ],
         ),
-        floatingActionButton: selecting
+        bottomNavigationBar: selecting
+            ? null
+            : AppTabBar(
+                index: _tab,
+                onChanged: _selectTab,
+                tabs: [
+                  AppTab(icon: Icons.checklist_rounded, label: tr('Tasks')),
+                  AppTab(
+                    key: _calendarKey,
+                    icon: Icons.calendar_month_rounded,
+                    label: tr('Calendar'),
+                  ),
+                  AppTab(icon: Icons.auto_awesome_rounded, label: tr('AI')),
+                  AppTab(
+                    key: _settingsKey,
+                    icon: Icons.settings_rounded,
+                    label: tr('Settings'),
+                  ),
+                ],
+              ),
+        floatingActionButton: selecting || _tab != 0
             ? null
             : _BottomActions(
                 addKey: _addKey,
@@ -467,130 +500,93 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     final completed = projectTasks.where((t) => t.isCompleted).length;
     final total = projectTasks.length;
 
-    const fg = Colors.white;
-    final fgMuted = Colors.white.withValues(alpha: 0.72);
-    final iconStyle = IconButton.styleFrom(foregroundColor: fg);
+    final muted = theme.colorScheme.onSurfaceVariant;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.md, Space.xxs, Space.xs, 0),
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.md, 0),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      button: true,
-                      label: tr('Projects'),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Semantics(
+                    button: true,
+                    label: tr('Projects'),
+                    child: Pressable(
                       child: GestureDetector(
                         key: _projectKey,
+                        behavior: HitTestBehavior.opaque,
                         onTap: () => _openProjectSelector(context),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                currentProject?.name ?? tr('AudioNotes'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  color: fg,
-                                  fontWeight: FontWeight.w600,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  currentProject?.name ?? tr('AudioNotes'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.headlineMedium,
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 2),
-                            Badge(
-                              isLabelVisible: pendingInvitationsCount > 0,
-                              smallSize: 8,
-                              child: Icon(
-                                Icons.expand_more_rounded,
-                                size: 22,
-                                color: fgMuted,
+                              const SizedBox(width: 2),
+                              Badge(
+                                isLabelVisible: pendingInvitationsCount > 0,
+                                smallSize: 8,
+                                child: Icon(
+                                  Icons.expand_more_rounded,
+                                  size: 24,
+                                  color: muted,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (total > 0) ...[
-                          Text(
-                            tr('{0} / {1} completed', {
-                              '0': completed,
-                              '1': total,
-                            }),
-                            style: theme.textTheme.bodySmall
-                                ?.copyWith(color: fgMuted),
-                          ),
-                          const SizedBox(width: Space.xs),
-                        ],
-                        const SyncStatusIndicator(),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                key: _calendarKey,
-                style: iconStyle,
-                icon: const Icon(Icons.calendar_month_outlined),
-                tooltip: tr('Calendar view'),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const CalendarScreen(),
                   ),
                 ),
               ),
-              IconButton(
-                style: iconStyle,
-                icon: const Icon(Icons.auto_awesome_outlined),
-                tooltip: tr('AI Insights'),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AIInsightsScreen(),
-                  ),
-                ),
-              ),
-              IconButton(
-                key: _settingsKey,
-                style: iconStyle,
-                icon: const Icon(Icons.settings_outlined),
-                tooltip: tr('Settings'),
-                onPressed: _openSettings,
-              ),
+              const SizedBox(width: Space.xs),
+              const SyncStatusIndicator(),
             ],
           ),
+          const SizedBox(height: Space.xxs),
+          _SearchField(
+            controller: _searchController,
+            onChanged: () => setState(() {}),
+          ),
           const SizedBox(height: Space.sm),
-          Padding(
-            padding: const EdgeInsets.only(right: Space.xs),
-            child: _WeekStrip(
-              firstWeekday: ref.watch(weekStartProvider),
-              weekOffset: _weekOffset,
-              selected: _day,
-              tasks: projectTasks,
-              onWeekChanged: (offset) => setState(() => _weekOffset = offset),
-              onDayTap: (day) => setState(
-                () => _day = DateUtils.isSameDay(_day, day) ? null : day,
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, Space.xs, 6, Space.sm),
+              child: Column(
+                children: [
+                  _WeekStrip(
+                    firstWeekday: ref.watch(weekStartProvider),
+                    weekOffset: _weekOffset,
+                    selected: _day,
+                    tasks: projectTasks,
+                    onWeekChanged: (offset) =>
+                        setState(() => _weekOffset = offset),
+                    onDayTap: (day) => setState(
+                      () => _day = DateUtils.isSameDay(_day, day) ? null : day,
+                    ),
+                  ),
+                  if (total > 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, Space.xs, 10, 0),
+                      child: _ProjectProgress(done: completed, total: total),
+                    ),
+                ],
               ),
             ),
           ),
           const SizedBox(height: Space.xxs),
-          Padding(
-            padding: const EdgeInsets.only(right: Space.xs),
-            child: _GlassSearchField(
-              controller: _searchController,
-              onChanged: () => setState(() {}),
-            ),
-          ),
-          const SizedBox(height: Space.xs),
         ],
       ),
     );
@@ -696,6 +692,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       // A stray tap or swipe must not throw away what was dictated.
       isDismissible: false,
       enableDrag: false,
@@ -729,15 +726,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     );
   }
 
-  void _openManualInput(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      sheetAnimationStyle: AppMotion.sheet,
-      builder: (_) => const EditTaskSheet(),
-    );
-  }
+  void _openManualInput(BuildContext context) => EditTaskSheet.show(context);
 
   Future<void> _showPendingProjectDialog(String projectName) async {
     if (!mounted) return;
@@ -771,16 +760,6 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       ),
     );
   }
-}
-
-void _showEditDialog(BuildContext context, Task task) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    sheetAnimationStyle: AppMotion.sheet,
-    builder: (_) => EditTaskSheet(task: task),
-  );
 }
 
 class _TaskList extends ConsumerWidget {
@@ -828,7 +807,7 @@ class _TaskList extends ConsumerWidget {
             info: info,
             onToggle: () => ref.read(tasksProvider.notifier).toggleTask(task),
             onDelete: () => ref.read(tasksProvider.notifier).deleteTask(task),
-            onEdit: () => _showEditDialog(context, task),
+            onEdit: () => EditTaskSheet.show(context, task: task),
             onToggleSubtask: (subtask) =>
                 ref.read(tasksProvider.notifier).toggleSubtask(task, subtask),
           ),
@@ -877,7 +856,7 @@ class _TaskList extends ConsumerWidget {
               color: Colors.transparent,
               elevation: 8 * animation.value,
               shadowColor: Colors.black.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(Radii.card),
               child: child,
             ),
           ),
@@ -1037,14 +1016,10 @@ class _ActionFab extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final palette = context.palette;
     final dark = theme.brightness == Brightness.dark;
-    // The main button wears the header's gradient in light mode and the
-    // pastel accent in dark mode.
-    final gradient = isPrimary && !dark ? palette.gradient : null;
-    final bgColor = !isPrimary
-        ? (dark ? scheme.surfaceContainerHighest : Colors.white)
-        : scheme.primary;
+    final bgColor = isPrimary
+        ? scheme.primary
+        : (dark ? scheme.surfaceContainerHigh : Colors.white);
     final fgColor = isPrimary ? scheme.onPrimary : scheme.primary;
     final double size =
         isPrimary ? AppConstants.fabSize - 4 : AppConstants.fabSize - 16;
@@ -1072,24 +1047,16 @@ class _ActionFab extends StatelessWidget {
             ),
             child: Material(
               color: bgColor,
-              // On a dark background the card-coloured buttons need an edge.
               shape: CircleBorder(
                 side: isPrimary
                     ? BorderSide.none
-                    : BorderSide(
-                        color: scheme.primary.withValues(
-                          alpha: dark ? 0.7 : 0.3,
-                        ),
-                        width: 1.5,
-                      ),
+                    : BorderSide(color: scheme.outlineVariant),
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onTap,
-                child: Ink(
-                  decoration: BoxDecoration(gradient: gradient),
-                  width: size,
-                  height: size,
+                child: SizedBox.square(
+                  dimension: size,
                   child: Icon(
                     icon,
                     size: isPrimary ? 32 : 24,
@@ -1105,25 +1072,41 @@ class _ActionFab extends StatelessWidget {
   }
 }
 
-/// The sea-glass gradient behind the header, fading into the page.
-class _HeaderBackdrop extends StatelessWidget {
-  const _HeaderBackdrop();
+/// How much of the project is done, as a bar with the count above it.
+class _ProjectProgress extends StatelessWidget {
+  const _ProjectProgress({required this.done, required this.total});
+
+  final int done;
+  final int total;
 
   @override
   Widget build(BuildContext context) {
-    final surface = Theme.of(context).colorScheme.surface;
-    return DecoratedBox(
-      decoration: BoxDecoration(gradient: context.palette.gradient),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: const [0.78, 1],
-            colors: [surface.withValues(alpha: 0), surface],
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Text(
+          tr('{0} / {1} completed', {'0': done, '1': total}),
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        ExcludeSemantics(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: done / total),
+            duration:
+                AppMotion.reduced(context) ? Duration.zero : AppMotion.duration,
+            curve: AppMotion.curve,
+            builder: (context, value, _) => LinearProgressIndicator(
+              value: value,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(3),
+              color: context.palette.progress,
+              backgroundColor: theme.colorScheme.surfaceContainerHigh,
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -1212,12 +1195,14 @@ class _DayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // The selected day is a white pill: dark text on it in dark mode.
-    final selectedText = theme.brightness == Brightness.dark
-        ? context.palette.onPillStrong
-        : theme.colorScheme.primary;
-    final fg = selected ? selectedText : Colors.white;
-    final muted = selected ? selectedText : Colors.white.withValues(alpha: 0.7);
+    final scheme = theme.colorScheme;
+    final fg = selected
+        ? scheme.onPrimary
+        : today
+            ? scheme.primary
+            : scheme.onSurface;
+    final muted = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
+    final dot = selected ? scheme.onPrimary : scheme.primary;
     return Semantics(
       button: true,
       selected: selected,
@@ -1233,11 +1218,10 @@ class _DayCell extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 2),
             padding: const EdgeInsets.symmetric(vertical: Space.xs),
             decoration: BoxDecoration(
-              color: selected ? Colors.white : Colors.transparent,
+              color: selected
+                  ? scheme.primary
+                  : scheme.primary.withValues(alpha: 0),
               borderRadius: BorderRadius.circular(Radii.control),
-              border: today && !selected
-                  ? Border.all(color: Colors.white.withValues(alpha: 0.6))
-                  : null,
             ),
             child: Column(
               children: [
@@ -1263,7 +1247,7 @@ class _DayCell extends StatelessWidget {
                   height: 5,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: busy ? fg : Colors.transparent,
+                    color: busy ? dot : Colors.transparent,
                   ),
                 ),
               ],
@@ -1275,9 +1259,9 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-/// Search on frosted glass, light on the gradient.
-class _GlassSearchField extends StatelessWidget {
-  const _GlassSearchField({required this.controller, required this.onChanged});
+/// Search in a quiet grey field.
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.controller, required this.onChanged});
 
   final TextEditingController controller;
   final VoidCallback onChanged;
@@ -1285,18 +1269,18 @@ class _GlassSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final muted = Colors.white.withValues(alpha: 0.75);
+    final muted = theme.colorScheme.onSurfaceVariant;
     return TextField(
       controller: controller,
       onChanged: (_) => onChanged(),
       textInputAction: TextInputAction.search,
-      style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white),
-      cursorColor: Colors.white,
+      style: theme.textTheme.bodyLarge,
       decoration: InputDecoration(
         hintText: tr('Search tasks'),
         hintStyle: theme.textTheme.bodyLarge?.copyWith(color: muted),
         prefixIcon: Icon(Icons.search_rounded, color: muted),
+        prefixIconConstraints:
+            const BoxConstraints(minWidth: 40, minHeight: 40),
         suffixIcon: controller.text.isEmpty
             ? null
             : IconButton(
@@ -1306,26 +1290,10 @@ class _GlassSearchField extends StatelessWidget {
                   controller.clear();
                   onChanged();
                 },
-                icon: const Icon(Icons.close_rounded),
+                icon: const Icon(Icons.cancel_rounded, size: 20),
               ),
-        filled: true,
-        fillColor: dark
-            ? theme.colorScheme.surfaceContainerHigh
-            : Colors.white.withValues(alpha: 0.22),
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.6)),
-        ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 10),
       ),
     );
   }

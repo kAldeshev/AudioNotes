@@ -17,9 +17,9 @@ abstract final class Space {
 /// Corner radii: bigger surfaces get rounder corners.
 abstract final class Radii {
   static const double chip = 8;
-  static const double control = 14;
-  static const double card = 22;
-  static const double sheet = 28;
+  static const double control = 10;
+  static const double card = 12;
+  static const double sheet = 20;
 }
 
 /// Colours with a meaning, tuned separately for light and dark so that
@@ -39,16 +39,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.pink,
     required this.brown,
     required this.gray,
-    required this.voice,
     required this.separator,
-    required this.highlight,
-    required this.onHighlight,
-    required this.pillStrong,
-    required this.onPillStrong,
-    required this.pillSoft,
-    required this.onPillSoft,
-    required this.gradientStart,
-    required this.gradientEnd,
+    required this.bar,
+    required this.progress,
   });
 
   final Color red;
@@ -63,54 +56,30 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color brown;
   final Color gray;
 
-  /// The record button: warm, so it stands apart from everything else.
-  final Color voice;
-
   /// Hairline between grouped rows and around floating surfaces.
   final Color separator;
 
-  /// Fill of an important card (open high-priority task) and its text.
-  final Color highlight;
-  final Color onHighlight;
+  /// The tab bar at the bottom.
+  final Color bar;
 
-  /// Tags: the strong one (inverted) and the quiet one.
-  final Color pillStrong;
-  final Color onPillStrong;
-  final Color pillSoft;
-  final Color onPillSoft;
-
-  /// The sea-glass gradient behind the header and the voice screen.
-  final Color gradientStart;
-  final Color gradientEnd;
-
-  LinearGradient get gradient => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [gradientStart, gradientEnd],
-      );
+  /// The fill of a completed share, such as the progress of a project.
+  final Color progress;
 
   static const light = AppPalette(
-    red: Color(0xFFD70015),
+    red: Color(0xFFC6403B),
     orange: Color(0xFFC93400),
     yellow: Color(0xFF9A5B00),
     green: Color(0xFF248A3D),
     teal: Color(0xFF0071A4),
-    blue: Color(0xFF0040DD),
+    blue: Color(0xFF2D70C4),
     indigo: Color(0xFF3634A3),
     purple: Color(0xFF8944AB),
     pink: Color(0xFFD30F45),
     brown: Color(0xFF7F6545),
     gray: Color(0xFF6C6C70),
-    voice: Color(0xFFE39B2E),
-    separator: Color(0x1F3C3C43),
-    highlight: Color(0xFFD9EFEC),
-    onHighlight: Color(0xFF0F3138),
-    pillStrong: Color(0xFF1C2A31),
-    onPillStrong: Color(0xFFFFFFFF),
-    pillSoft: Color(0xFFEEF2F4),
-    onPillSoft: Color(0xFF3F4F57),
-    gradientStart: Color(0xFF8FD3C6),
-    gradientEnd: Color(0xFF4886AC),
+    separator: Color(0x333C3C43),
+    bar: Color(0xFFF9F9FB),
+    progress: Color(0xFF34C759),
   );
 
   static const dark = AppPalette(
@@ -125,16 +94,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     pink: Color(0xFFFF6482),
     brown: Color(0xFFB59469),
     gray: Color(0xFFAEAEB2),
-    voice: Color(0xFFF0B04A),
-    separator: Color(0x3D8E8E93),
-    highlight: Color(0xFFB9CCF6),
-    onHighlight: Color(0xFF12161F),
-    pillStrong: Color(0xFFFFFFFF),
-    onPillStrong: Color(0xFF111114),
-    pillSoft: Color(0xFF38383C),
-    onPillSoft: Color(0xFFE4E4E8),
-    gradientStart: Color(0xFF3A4E73),
-    gradientEnd: Color(0xFF1C2230),
+    separator: Color(0x66545458),
+    bar: Color(0xFF161618),
+    progress: Color(0xFF30D158),
   );
 
   Color priority(TaskPriority p) => switch (p) {
@@ -176,16 +138,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
       pink: l(pink, other.pink),
       brown: l(brown, other.brown),
       gray: l(gray, other.gray),
-      voice: l(voice, other.voice),
       separator: l(separator, other.separator),
-      highlight: l(highlight, other.highlight),
-      onHighlight: l(onHighlight, other.onHighlight),
-      pillStrong: l(pillStrong, other.pillStrong),
-      onPillStrong: l(onPillStrong, other.onPillStrong),
-      pillSoft: l(pillSoft, other.pillSoft),
-      onPillSoft: l(onPillSoft, other.onPillSoft),
-      gradientStart: l(gradientStart, other.gradientStart),
-      gradientEnd: l(gradientEnd, other.gradientEnd),
+      bar: l(bar, other.bar),
+      progress: l(progress, other.progress),
     );
   }
 }

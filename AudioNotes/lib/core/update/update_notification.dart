@@ -28,7 +28,7 @@ class UpdateNotification {
         _channelName,
         importance: Importance.low,
         priority: Priority.low,
-        icon: '@mipmap/ic_launcher',
+        icon: '@drawable/ic_notification',
         ongoing: ongoing,
         autoCancel: !ongoing,
         onlyAlertOnce: true,

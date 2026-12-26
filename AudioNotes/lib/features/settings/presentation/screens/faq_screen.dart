@@ -239,8 +239,8 @@ final List<FaqSection> faqSections = [
       _qa(
         _b('Calendar view', 'Календарь'),
         _b(
-          'Tap the calendar icon at the top to see tasks day by day for the whole month.',
-          'Нажмите значок календаря вверху, чтобы увидеть задачи по дням за весь месяц.',
+          'Open the Calendar tab at the bottom to see tasks day by day for the whole month.',
+          'Откройте вкладку «Календарь» внизу, чтобы увидеть задачи по дням за весь месяц.',
         ),
       ),
     ],
@@ -453,10 +453,10 @@ final List<FaqSection> faqSections = [
             'Понимание голоса и вопросы к ИИ'),
         _b(
           'Settings → AI Insights → Enable AI Insights. Choose a Provider (OpenAI, Anthropic or NVIDIA) and paste its API key. A free NVIDIA key: build.nvidia.com → API Keys.\n\n'
-              'With a key, dictated and one-line tasks get their date, priority, project and the rest filled in, and the sparkle button at the top lets you ask questions about your tasks. Turn on Save conversation history to keep the chats.\n\n'
+              'With a key, dictated and one-line tasks get their date, priority, project and the rest filled in, and the AI tab at the bottom lets you ask questions about your tasks. Turn on Save conversation history to keep the chats.\n\n'
               'If answers stop: check the key and the account balance with the provider, and the internet.',
           '«Настройки → Вопросы к ИИ → Включить вопросы к ИИ». Выберите сервис (OpenAI, Anthropic или NVIDIA) и вставьте его API-ключ. Бесплатный ключ NVIDIA: build.nvidia.com → API Keys.\n\n'
-              'С ключом у надиктованных задач и задач «одной строкой» сами заполняются дата, приоритет, проект и остальное, а кнопка со звёздочками вверху позволяет задавать вопросы о задачах. Включите сохранение истории, чтобы хранить переписку.\n\n'
+              'С ключом у надиктованных задач и задач «одной строкой» сами заполняются дата, приоритет, проект и остальное, а вкладка «ИИ» внизу позволяет задавать вопросы о задачах. Включите сохранение истории, чтобы хранить переписку.\n\n'
               'Если ответы перестали приходить: проверьте ключ и баланс у сервиса, а также интернет.',
         ),
       ),

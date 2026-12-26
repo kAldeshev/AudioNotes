@@ -10,7 +10,9 @@ import '../widgets/suggested_questions_widget.dart';
 import 'ai_history_screen.dart';
 
 class AIInsightsScreen extends ConsumerStatefulWidget {
-  const AIInsightsScreen({super.key});
+  const AIInsightsScreen({super.key, required this.onOpenSettings});
+
+  final VoidCallback onOpenSettings;
 
   @override
   ConsumerState<AIInsightsScreen> createState() => _AIInsightsScreenState();
@@ -82,8 +84,8 @@ class _AIInsightsScreenState extends ConsumerState<AIInsightsScreen> {
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(tr('Go back')),
+                  onPressed: widget.onOpenSettings,
+                  child: Text(tr('Settings')),
                 ),
               ],
             ),
@@ -126,9 +128,6 @@ class _AIInsightsScreenState extends ConsumerState<AIInsightsScreen> {
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
                   hintText: tr('Ask about your tasks…'),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                  ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 10,

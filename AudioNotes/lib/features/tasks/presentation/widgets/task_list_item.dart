@@ -12,9 +12,7 @@ import '../../domain/entities/subtask.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_category.dart';
 
-/// A task card: tags on top, the title large and light, dates below.
-/// An open high-priority task is filled with the highlight colour so the
-/// important work stands out from the rest of the list.
+/// A task card: tinted tags on top, then the title, dates below.
 class TaskListItem extends StatefulWidget {
   final Task task;
   final TrackerInfo info;
@@ -45,26 +43,23 @@ class TaskListItem extends StatefulWidget {
   State<TaskListItem> createState() => _TaskListItemState();
 }
 
-/// Colours of one card, which change when it is highlighted or selected.
+/// Colours of one card, which change when it is selected.
 class _Ink {
   const _Ink({
     required this.background,
     required this.text,
     required this.muted,
-    required this.line,
     required this.highlighted,
   });
 
-  /// A highlighted card: muted text and lines are drawn in [text].
+  /// A selected card: muted text is drawn in [text].
   _Ink.on(this.background, this.text)
       : muted = text.withValues(alpha: 0.7),
-        line = text.withValues(alpha: 0.25),
         highlighted = true;
 
   final Color background;
   final Color text;
   final Color muted;
-  final Color line;
   final bool highlighted;
 }
 
@@ -81,20 +76,15 @@ class _TaskListItemState extends State<TaskListItem>
     updateKeepAlive();
   }
 
-  _Ink _ink(ThemeData theme, AppPalette palette) {
+  _Ink _ink(ThemeData theme) {
     final scheme = theme.colorScheme;
     if (widget.selected) {
       return _Ink.on(scheme.primaryContainer, scheme.onPrimaryContainer);
-    }
-    final task = widget.task;
-    if (!task.isCompleted && task.priority == TaskPriority.high) {
-      return _Ink.on(palette.highlight, palette.onHighlight);
     }
     return _Ink(
       background: theme.cardTheme.color ?? scheme.surfaceContainerLow,
       text: scheme.onSurface,
       muted: scheme.onSurfaceVariant,
-      line: scheme.outlineVariant,
       highlighted: false,
     );
   }
@@ -103,10 +93,9 @@ class _TaskListItemState extends State<TaskListItem>
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
-    final palette = context.palette;
     final task = widget.task;
     final hasSubtasks = task.subtasks.isNotEmpty;
-    final ink = _ink(theme, palette);
+    final ink = _ink(theme);
     final radius = BorderRadius.circular(Radii.card);
 
     return SwipeToDelete(
@@ -279,17 +268,21 @@ class _MainRow extends StatelessWidget {
                       if (priority != null)
                         _Pill(
                           label: priority,
-                          strong: task.priority == TaskPriority.high,
                           ink: ink,
-                          dot: palette.priority(task.priority),
+                          color: palette.priority(task.priority),
                         ),
                       if (task.category != TaskCategory.other)
                         _Pill(
                           label: task.category.label,
                           ink: ink,
-                          dot: palette.category(task.category),
+                          color: palette.category(task.category),
                         ),
-                      if (status != null) _Pill(label: status, ink: ink),
+                      if (status != null)
+                        _Pill(
+                          label: status,
+                          ink: ink,
+                          color: theme.colorScheme.primary,
+                        ),
                     ],
                   ),
                   const SizedBox(height: Space.xs),
@@ -297,7 +290,7 @@ class _MainRow extends StatelessWidget {
                 Text(
                   task.title,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 18,
+                    fontSize: 17,
                     height: 1.28,
                     letterSpacing: -0.2,
                     fontWeight: FontWeight.w400,
@@ -441,60 +434,31 @@ class _Meta extends StatelessWidget {
   }
 }
 
-/// A rounded tag. The strong one is inverted, for high priority; the rest
-/// are quiet, with a coloured dot carrying the meaning.
+/// A tag in its own colour on a light tint of it.
 class _Pill extends StatelessWidget {
   final String label;
   final _Ink ink;
-  final bool strong;
-  final Color? dot;
+  final Color color;
 
-  const _Pill({
-    required this.label,
-    required this.ink,
-    this.strong = false,
-    this.dot,
-  });
+  const _Pill({required this.label, required this.ink, required this.color});
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final Color bg;
-    final Color fg;
-    if (strong) {
-      bg = ink.highlighted ? ink.text : palette.pillStrong;
-      fg = ink.highlighted ? ink.background : palette.onPillStrong;
-    } else {
-      bg = ink.highlighted ? ink.text.withValues(alpha: 0.1) : palette.pillSoft;
-      fg = ink.highlighted ? ink.text : palette.onPillSoft;
-    }
+    final fg = ink.highlighted ? ink.text : color;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
+        color: fg.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(6),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (dot != null && !strong) ...[
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-          ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.2,
-              fontWeight: FontWeight.w500,
-              color: fg,
-            ),
-          ),
-        ],
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          height: 1.25,
+          fontWeight: FontWeight.w600,
+          color: fg,
+        ),
       ),
     );
   }
@@ -514,10 +478,9 @@ class _EditButton extends StatelessWidget {
       style: IconButton.styleFrom(
         fixedSize: const Size.square(36),
         minimumSize: const Size.square(36),
-        side: BorderSide(color: ink.line),
         foregroundColor: ink.muted,
       ),
-      icon: const Icon(Icons.edit_outlined, size: 17),
+      icon: const Icon(Icons.edit_outlined, size: 19),
     );
   }
 }

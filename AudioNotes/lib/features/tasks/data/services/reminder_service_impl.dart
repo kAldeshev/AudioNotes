@@ -28,7 +28,7 @@ class ReminderServiceImpl implements ReminderService {
   @override
   Future<void> initialize() async {
     const androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+        AndroidInitializationSettings('@drawable/ic_notification');
     const settings = InitializationSettings(android: androidSettings);
     await _plugin.initialize(
       settings,
@@ -147,7 +147,7 @@ class ReminderServiceImpl implements ReminderService {
       _channelName,
       importance: Importance.high,
       priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
+      icon: '@drawable/ic_notification',
       actions: [
         AndroidNotificationAction(
           _doneAction,
@@ -187,7 +187,7 @@ class ReminderServiceImpl implements ReminderService {
               _channelName,
               importance: Importance.high,
               priority: Priority.high,
-              icon: '@mipmap/ic_launcher',
+              icon: '@drawable/ic_notification',
             ),
           ),
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,

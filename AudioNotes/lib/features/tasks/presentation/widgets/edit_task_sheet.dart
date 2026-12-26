@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/design/grouped.dart';
 import '../../../../core/design/motion.dart';
+import '../../../../core/design/tokens.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_edit_scope.dart';
 import '../../../../core/recurrence/domain/entities/recurrence_rule.dart';
 import '../../../../core/recurrence/presentation/providers/recurrence_providers.dart';
 import '../../../../core/recurrence/presentation/widgets/recurrence_editor_sheet.dart';
-import '../../../../core/recurrence/presentation/widgets/recurrence_summary.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../notion_sync/domain/entities/tracker_info.dart';
 import '../../../notion_sync/presentation/providers/notion_providers.dart';
@@ -25,6 +26,32 @@ class EditTaskSheet extends ConsumerStatefulWidget {
   final Task? task;
 
   const EditTaskSheet({super.key, this.task});
+
+  /// Opens the form as a bottom sheet on the grouped background.
+  static Future<void> show(BuildContext context, {Task? task}) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    // In the dark, a raised surface is lighter than the black page.
+    final dark = theme.brightness == Brightness.dark;
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      // The form draws a slimmer handle, to leave more room for itself.
+      showDragHandle: false,
+      backgroundColor: dark ? scheme.surfaceContainerLow : scheme.surface,
+      sheetAnimationStyle: AppMotion.sheet,
+      builder: (context) => Theme(
+        data: dark
+            ? theme.copyWith(
+                cardTheme: theme.cardTheme
+                    .copyWith(color: scheme.surfaceContainerHigh),
+              )
+            : theme,
+        child: EditTaskSheet(task: task),
+      ),
+    );
+  }
 
   @override
   ConsumerState<EditTaskSheet> createState() => _EditTaskSheetState();
@@ -47,6 +74,9 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   late List<_EditableSubtask> _subtasks;
   RecurrenceRule? _recurrenceRule;
   bool _saving = false;
+
+  /// What keeps the task from being saved, shown under the header.
+  String? _error;
 
   @override
   void initState() {
@@ -104,59 +134,122 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    const gap = SizedBox(height: Space.lg);
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        MediaQuery.viewInsetsOf(context).bottom + 24,
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 5,
+              margin: const EdgeInsets.only(top: 8, bottom: 4),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.outline.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+          // Outside the scroll view, so Cancel and Done never scroll away.
+          _buildHeader(theme),
+          if (_error != null) _buildError(theme, _error!),
+          Flexible(
+            child: ScrollEdgeFade(
+              bottom: 0,
+              child: SingleChildScrollView(
+                // Also keeps the text cursor's handle off the header.
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(
+                  Space.md,
+                  Space.sm,
+                  Space.md,
+                  MediaQuery.paddingOf(context).bottom + Space.xl,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    GroupedCard(
+                      children: [
+                        _buildTitleField(theme),
+                        _buildDescriptionField(),
+                      ],
+                    ),
+                    gap,
+                    GroupedCard(
+                      children: [
+                        _buildDateRow(),
+                        if (_dueDate != null) _buildTimeRow(),
+                        _buildReminderRow(),
+                        if (_reminderDate != null) _buildReminderTimeRow(),
+                        _buildRepeatRow(),
+                      ],
+                    ),
+                    gap,
+                    _buildPrioritySection(),
+                    gap,
+                    GroupedCard(
+                      children: [
+                        if (ref.watch(projectsProvider).projects.length > 1)
+                          _buildProjectRow(),
+                        _buildStatusRow(),
+                        _buildCategoryRow(),
+                      ],
+                    ),
+                    if (_info.hasAssignee) ...[
+                      gap,
+                      _buildAssigneeSection(theme),
+                    ],
+                    gap,
+                    _buildSubtasksSection(theme),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildHeader(theme),
-            const SizedBox(height: 16),
-            _sectionLabel(theme, tr('Title')),
-            _buildTitleField(),
-            const SizedBox(height: 16),
-            _sectionLabel(theme, tr('Description')),
-            _buildDescriptionField(),
-            const SizedBox(height: 16),
-            _buildProjectSection(theme),
-            const SizedBox(height: 16),
-            _buildStatusSection(theme),
-            const SizedBox(height: 16),
-            _buildPrioritySection(theme),
-            const SizedBox(height: 16),
-            if (_info.hasAssignee) ...[
-              _buildAssigneeSection(theme),
-              const SizedBox(height: 16),
-            ],
-            _buildDateSection(theme),
-            const SizedBox(height: 16),
-            _buildCategorySection(theme),
-            const SizedBox(height: 16),
-            _buildReminderSection(theme),
-            const SizedBox(height: 16),
-            _buildRepeatSection(theme),
-            const SizedBox(height: 16),
-            _buildSubtasksSection(theme),
-            const SizedBox(height: 8),
-          ],
+    );
+  }
+
+  Widget _buildError(ThemeData theme, String message) {
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.xxs, Space.lg, 0),
+        child: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium
+              ?.copyWith(color: theme.colorScheme.error),
         ),
       ),
     );
   }
 
-  Widget _buildTitleField() {
+  /// A text field that is a row of a card, without a box of its own.
+  InputDecoration _plain(String hint) => InputDecoration(
+        hintText: hint,
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: Space.md,
+          vertical: Space.sm,
+        ),
+      );
+
+  Widget _buildTitleField(ThemeData theme) {
     return TextField(
       controller: _titleController,
       autofocus: true,
       maxLines: 3,
       minLines: 1,
-      decoration: InputDecoration(hintText: tr('What needs doing?')),
+      style: theme.textTheme.titleMedium?.copyWith(fontSize: 18),
+      decoration: _plain(tr('What needs doing?')),
     );
   }
 
@@ -168,38 +261,48 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
       maxLines: 6,
       minLines: 2,
       keyboardType: TextInputType.multiline,
-      decoration: InputDecoration(hintText: tr('Enter task description')),
+      decoration: _plain(tr('Enter task description')),
     );
   }
 
-  Widget _buildStatusSection(ThemeData theme) {
+  Widget _buildStatusRow() {
     final info = _info;
     final chosen = info.choices.any((s) => s.name == _status) ? _status : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionLabel(theme, tr('Status')),
-        InputDecorator(
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    return _ChoiceRow<String>(
+      icon: Icons.flag_outlined,
+      label: tr('Status'),
+      value: chosen ??
+          info.effectiveStatus(
+            _initial.status,
+            isCompleted: _initial.isCompleted,
           ),
-          child: DropdownButton<String>(
-            value: chosen ??
-                info.effectiveStatus(
-                  _initial.status,
-                  isCompleted: _initial.isCompleted,
-                ),
-            isExpanded: true,
-            underline: const SizedBox.shrink(),
-            items: info.choices
-                .map(
-                    (s) => DropdownMenuItem(value: s.name, child: Text(s.name)))
-                .toList(),
-            onChanged: (s) => setState(() => _status = s),
-          ),
-        ),
-      ],
+      options: {for (final s in info.choices) s.name: s.name},
+      onChanged: (s) => setState(() => _status = s),
+    );
+  }
+
+  Widget _buildProjectRow() {
+    return _ChoiceRow<String>(
+      icon: Icons.folder_outlined,
+      label: tr('Project'),
+      value: _selectedProjectId,
+      options: {
+        for (final p in ref.watch(projectsProvider).projects) p.id: p.name,
+      },
+      onChanged: (id) => setState(() {
+        _selectedProjectId = id;
+        _assigneeIds = null;
+      }),
+    );
+  }
+
+  Widget _buildCategoryRow() {
+    return _ChoiceRow<TaskCategory>(
+      icon: Icons.sell_outlined,
+      label: tr('Category'),
+      value: _category,
+      options: {for (final c in TaskCategory.values) c: c.label},
+      onChanged: (c) => setState(() => _category = c),
     );
   }
 
@@ -214,7 +317,7 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionLabel(theme, tr('Assignee')),
+        _sectionLabel(tr('Assignee')),
         Wrap(
           spacing: 8,
           children: [
@@ -239,242 +342,129 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     );
   }
 
-  Widget _buildProjectSection(ThemeData theme) {
-    final projects = ref.watch(projectsProvider).projects;
-    if (projects.length <= 1) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionLabel(theme, tr('Project')),
-        InputDecorator(
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          ),
-          child: DropdownButton<String>(
-            value: _selectedProjectId,
-            isExpanded: true,
-            underline: const SizedBox.shrink(),
-            items: projects
-                .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
-                .toList(),
-            onChanged: (id) {
-              if (id == null) return;
-              setState(() {
-                _selectedProjectId = id;
-                _assigneeIds = null;
-              });
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCategorySection(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionLabel(theme, tr('Category')),
-        InputDecorator(
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          ),
-          child: DropdownButton<TaskCategory>(
-            value: _category,
-            isExpanded: true,
-            underline: const SizedBox.shrink(),
-            items: TaskCategory.values
-                .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
-                .toList(),
-            onChanged: (c) {
-              if (c != null) setState(() => _category = c);
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPrioritySection(ThemeData theme) {
+  Widget _buildPrioritySection() {
     final names = _info.priorities;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _sectionLabel(theme, tr('Priority')),
-        SegmentedButton<TaskPriority>(
-          showSelectedIcon: false,
-          segments: [
+        _sectionLabel(tr('Priority')),
+        SlidingSegments<TaskPriority>(
+          segments: {
             for (final p in TaskPriority.values)
               if (p == TaskPriority.none ||
                   p == _priority ||
                   names.isEmpty ||
                   names.containsKey(p.name))
-                ButtonSegment(
-                  value: p,
-                  label: Text(
-                    names[p.name] ?? p.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-          ],
-          selected: {_priority},
-          onSelectionChanged: (s) => setState(() => _priority = s.first),
+                p: names[p.name] ?? p.label,
+          },
+          selected: _priority,
+          onChanged: (p) => setState(() => _priority = p),
         ),
       ],
     );
   }
 
-  Widget _buildReminderSection(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionLabel(theme, tr('Reminder')),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.notifications_outlined, size: 16),
-                label: Text(
-                  _reminderDate != null
-                      ? DateFormatter.formatDueDate(_reminderDate!)
-                      : tr('No reminder'),
-                ),
-                style:
-                    OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
-                onPressed: _pickReminderDate,
-              ),
-            ),
-            if (_reminderDate != null)
-              IconButton(
-                icon: const Icon(Icons.close_rounded, size: 18),
-                tooltip: tr('Clear reminder'),
-                onPressed: () => setState(() {
-                  _reminderDate = null;
-                  _reminderTime = null;
-                }),
-              ),
-          ],
-        ),
-        if (_reminderDate != null) ...[
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.access_time_rounded, size: 16),
-                  label: Text(
-                    _reminderTime != null
-                        ? _reminderTime!.format(context)
-                        : tr('No time set'),
-                  ),
-                  style:
-                      OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
-                  onPressed: _pickReminderTime,
-                ),
-              ),
-              if (_reminderTime != null)
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  tooltip: tr('Clear time'),
-                  onPressed: () => setState(() => _reminderTime = null),
-                ),
-            ],
-          ),
-        ],
-      ],
+  Widget _buildDateRow() {
+    final date = _dueDate;
+    return _ValueRow(
+      icon: Icons.calendar_today_rounded,
+      label: tr('Due date'),
+      value: date == null ? null : DateFormatter.formatDueDate(date),
+      placeholder: tr('No due date'),
+      onTap: _pickDate,
+      clearLabel: tr('Clear date'),
+      onClear: () => setState(() {
+        _dueDate = null;
+        _dueTime = null;
+      }),
     );
   }
 
-  Widget _buildDateSection(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionLabel(theme, tr('Due date')),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.calendar_today_rounded, size: 16),
-                label: Text(
-                  _dueDate != null
-                      ? DateFormatter.formatDueDate(_dueDate!)
-                      : tr('No due date'),
-                ),
-                style:
-                    OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
-                onPressed: _pickDate,
-              ),
-            ),
-            if (_dueDate != null)
-              IconButton(
-                icon: const Icon(Icons.close_rounded, size: 18),
-                tooltip: tr('Clear date'),
-                onPressed: () => setState(() {
-                  _dueDate = null;
-                  _dueTime = null;
-                }),
-              ),
-          ],
-        ),
-        if (_dueDate != null) ...[
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.access_time_rounded, size: 16),
-                  label: Text(
-                    _dueTime != null
-                        ? _dueTime!.format(context)
-                        : tr('No time set'),
-                  ),
-                  style:
-                      OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
-                  onPressed: _pickTime,
-                ),
-              ),
-              if (_dueTime != null)
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  tooltip: tr('Clear time'),
-                  onPressed: () => setState(() => _dueTime = null),
-                ),
-            ],
-          ),
-        ],
-      ],
+  Widget _buildTimeRow() {
+    return _ValueRow(
+      icon: Icons.access_time_rounded,
+      label: tr('Time'),
+      value: _dueTime?.format(context),
+      placeholder: tr('No time set'),
+      onTap: _pickTime,
+      clearLabel: tr('Clear time'),
+      onClear: () => setState(() => _dueTime = null),
+    );
+  }
+
+  Widget _buildReminderRow() {
+    final date = _reminderDate;
+    return _ValueRow(
+      icon: Icons.notifications_outlined,
+      label: tr('Reminder'),
+      value: date == null ? null : DateFormatter.formatDueDate(date),
+      placeholder: tr('No reminder'),
+      onTap: _pickReminderDate,
+      clearLabel: tr('Clear reminder'),
+      onClear: () => setState(() {
+        _reminderDate = null;
+        _reminderTime = null;
+      }),
+    );
+  }
+
+  Widget _buildReminderTimeRow() {
+    return _ValueRow(
+      icon: Icons.access_time_rounded,
+      label: tr('Reminder time'),
+      value: _reminderTime?.format(context),
+      placeholder: tr('No time set'),
+      onTap: _pickReminderTime,
+      clearLabel: tr('Clear time'),
+      onClear: () => setState(() => _reminderTime = null),
+    );
+  }
+
+  Widget _buildRepeatRow() {
+    final rule = _recurrenceRule;
+    return _ValueRow(
+      icon: Icons.repeat_rounded,
+      label: tr('Repeat'),
+      value: rule == null
+          ? null
+          : ref.read(rruleGeneratorProvider).humanReadable(rule),
+      placeholder: tr('None'),
+      onTap: _openRecurrenceEditor,
+      clearLabel: tr('Clear recurrence'),
+      onClear: () => setState(() {
+        _recurrenceRule = null;
+        _recurrenceChanged = true;
+      }),
     );
   }
 
   Widget _buildSubtasksSection(ThemeData theme) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            Text(
-              tr('Subtasks'),
-              style: _labelStyle(theme),
-            ),
-            const Spacer(),
+            Expanded(child: _sectionLabel(tr('Subtasks'))),
             TextButton.icon(
-              icon: const Icon(Icons.add_rounded, size: 16),
+              icon: const Icon(Icons.add_rounded, size: 18),
               label: Text(tr('Add')),
               onPressed: _addSubtask,
             ),
           ],
         ),
         if (_subtasks.isNotEmpty)
-          ReorderableListView(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            onReorderItem: _reorderSubtask,
+          GroupedCard(
             children: [
-              for (int i = 0; i < _subtasks.length; i++)
-                _buildSubtaskRow(i, theme),
+              ReorderableListView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                onReorderItem: _reorderSubtask,
+                children: [
+                  for (int i = 0; i < _subtasks.length; i++)
+                    _buildSubtaskRow(i, theme),
+                ],
+              ),
             ],
           ),
       ],
@@ -483,103 +473,74 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
 
   Widget _buildSubtaskRow(int index, ThemeData theme) {
     final s = _subtasks[index];
+    final scheme = theme.colorScheme;
     return Row(
       key: ValueKey(s.id),
       children: [
-        ReorderableDragStartListener(
-          index: index,
-          child: Icon(
-            Icons.drag_handle_rounded,
-            size: 20,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-          ),
-        ),
-        const SizedBox(width: 8),
-        GestureDetector(
-          onTap: () => _toggleSubtask(index),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            width: 17,
-            height: 17,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: s.isCompleted
-                  ? theme.colorScheme.primary.withValues(alpha: 0.65)
-                  : Colors.transparent,
-              border: Border.all(
-                color: s.isCompleted
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.outline.withValues(alpha: 0.55),
-                width: 1.5,
+        Semantics(
+          button: true,
+          checked: s.isCompleted,
+          child: InkResponse(
+            radius: 22,
+            onTap: () => _toggleSubtask(index),
+            child: SizedBox.square(
+              dimension: 48,
+              child: Center(
+                child: AnimatedContainer(
+                  duration: AppMotion.duration,
+                  curve: AppMotion.curve,
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: s.isCompleted ? scheme.primary : Colors.transparent,
+                    border: Border.all(
+                      color: s.isCompleted ? scheme.primary : scheme.outline,
+                      width: 1.6,
+                    ),
+                  ),
+                  child: s.isCompleted
+                      ? Icon(
+                          Icons.check_rounded,
+                          size: 14,
+                          color: scheme.onPrimary,
+                        )
+                      : null,
+                ),
               ),
             ),
-            child: s.isCompleted
-                ? Icon(Icons.check_rounded,
-                    size: 9, color: theme.colorScheme.onPrimary)
-                : null,
           ),
         ),
-        const SizedBox(width: 8),
         Expanded(
           child: TextField(
             controller: s.controller,
-            style: TextStyle(
-              fontSize: 14,
+            style: theme.textTheme.bodyLarge?.copyWith(
               decoration: s.isCompleted ? TextDecoration.lineThrough : null,
-              color: s.isCompleted
-                  ? theme.colorScheme.onSurface.withValues(alpha: 0.4)
-                  : theme.colorScheme.onSurface,
+              color: s.isCompleted ? scheme.onSurfaceVariant : null,
             ),
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              hintText: tr('Subtask…'),
+            decoration: _plain(tr('Subtask…')).copyWith(
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              contentPadding: const EdgeInsets.symmetric(vertical: Space.sm),
             ),
           ),
         ),
         IconButton(
-          icon: const Icon(Icons.close_rounded, size: 16),
+          icon: const Icon(Icons.close_rounded, size: 18),
+          color: scheme.onSurfaceVariant,
+          tooltip: tr('Delete'),
           onPressed: () => _deleteSubtask(index),
-          visualDensity: VisualDensity.compact,
         ),
-      ],
-    );
-  }
-
-  Widget _buildRepeatSection(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionLabel(theme, tr('Repeat')),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.repeat_rounded, size: 16),
-                label: Text(_recurrenceRule == null ? 'No repeat' : 'Repeats'),
-                style:
-                    OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
-                onPressed: _openRecurrenceEditor,
-              ),
+        ReorderableDragStartListener(
+          index: index,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 12, 12),
+            child: Icon(
+              Icons.drag_handle_rounded,
+              size: 22,
+              color: scheme.outline,
             ),
-            if (_recurrenceRule != null)
-              IconButton(
-                icon: const Icon(Icons.close_rounded, size: 18),
-                tooltip: tr('Clear recurrence'),
-                onPressed: () => setState(() {
-                  _recurrenceRule = null;
-                  _recurrenceChanged = true;
-                }),
-              ),
-          ],
+          ),
         ),
-        if (_recurrenceRule != null) ...[
-          const SizedBox(height: 4),
-          RecurrenceSummary(
-              rrule:
-                  ref.read(rruleGeneratorProvider).generate(_recurrenceRule!)),
-        ],
       ],
     );
   }
@@ -599,16 +560,13 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
     );
   }
 
-  TextStyle? _labelStyle(ThemeData theme) => theme.textTheme.labelLarge
-      ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-
-  Widget _sectionLabel(ThemeData theme, String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text, style: _labelStyle(theme)),
+  Widget _sectionLabel(String text) => SectionHeader(
+        text,
+        padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.xs),
       );
 
   Widget _buildHeader(ThemeData theme) {
-    return Row(
+    final row = Row(
       children: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
@@ -636,6 +594,10 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
               : Text(tr('Done')),
         ),
       ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+      child: row,
     );
   }
 
@@ -705,17 +667,14 @@ class _EditTaskSheetState extends ConsumerState<EditTaskSheet> {
   Future<void> _save() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Title cannot be empty'))),
-      );
+      setState(() => _error = tr('Title cannot be empty'));
       return;
     }
 
     for (int i = 0; i < _subtasks.length; i++) {
       if (_subtasks[i].controller.text.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(tr('Subtask {0} cannot be empty', {'0': i + 1}))),
+        setState(
+          () => _error = tr('Subtask {0} cannot be empty', {'0': i + 1}),
         );
         return;
       }
@@ -869,4 +828,147 @@ class _EditableSubtask {
     required this.controller,
     required this.isCompleted,
   });
+}
+
+/// Icon and name of a form row on the left, its value on the right.
+class _FormRow extends StatelessWidget {
+  const _FormRow({
+    required this.icon,
+    required this.label,
+    required this.child,
+    this.trailing,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Widget child;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 50),
+        child: Row(
+          children: [
+            const SizedBox(width: Space.md),
+            Icon(icon, size: 20, color: theme.colorScheme.primary),
+            const SizedBox(width: Space.sm),
+            Text(label, style: theme.textTheme.bodyLarge),
+            const SizedBox(width: Space.sm),
+            Expanded(child: child),
+            trailing ?? const SizedBox(width: Space.md),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A row whose value is picked in a dialog and can be cleared.
+class _ValueRow extends StatelessWidget {
+  const _ValueRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.placeholder,
+    required this.onTap,
+    required this.clearLabel,
+    required this.onClear,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? value;
+  final String placeholder;
+  final VoidCallback onTap;
+  final String clearLabel;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return _FormRow(
+      icon: icon,
+      label: label,
+      onTap: onTap,
+      trailing: value == null
+          ? null
+          : IconButton(
+              icon: const Icon(Icons.cancel_rounded, size: 20),
+              color: scheme.outline,
+              tooltip: clearLabel,
+              onPressed: onClear,
+            ),
+      child: Text(
+        value ?? placeholder,
+        textAlign: TextAlign.end,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodyLarge?.copyWith(
+          color: value == null ? scheme.onSurfaceVariant : scheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+/// A row with a drop-down of [options].
+class _ChoiceRow<T extends Object> extends StatelessWidget {
+  const _ChoiceRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String label;
+  final T? value;
+  final Map<T, String> options;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return _FormRow(
+      icon: icon,
+      label: label,
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          value: value,
+          isExpanded: true,
+          alignment: AlignmentDirectional.centerEnd,
+          borderRadius: BorderRadius.circular(Radii.card),
+          icon: Icon(
+            Icons.unfold_more_rounded,
+            size: 18,
+            color: theme.colorScheme.outline,
+          ),
+          style: theme.textTheme.bodyLarge,
+          items: [
+            for (final e in options.entries)
+              DropdownMenuItem(
+                value: e.key,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(
+                  e.value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+        ),
+      ),
+    );
+  }
 }
