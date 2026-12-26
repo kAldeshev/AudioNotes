@@ -138,11 +138,11 @@ final List<FaqSection> faqSections = [
             'Распознавание русского и английского'),
         _b(
           'Settings → Ways to add tasks → Recognition language.\n\n'
-              '• Automatic: Russian and English are told apart while you speak. This needs Android 14 or newer with Google speech recognition.\n'
+              '• Automatic: recognition starts with the app language. Some phones with Android 14 or newer also switch between Russian and English while you speak; if yours does not, choose the language you dictate in.\n'
               '• Russian or English: only that language is recognized.\n\n'
               'If English is recognized poorly on an older phone, pick English here before dictating.',
           'Настройки → Способы добавления задач → Язык распознавания.\n\n'
-              '• «Автоматически» — русский и английский различаются прямо во время речи. Нужен Android 14 или новее с распознаванием речи Google.\n'
+              '• «Автоматически» — распознавание начинается с языка приложения. Некоторые телефоны с Android 14 и новее сами переключаются между русским и английским; если ваш не переключается, выберите язык, на котором диктуете.\n'
               '• «Русский» или «English» — распознаётся только этот язык.\n\n'
               'Если на старом телефоне английский распознаётся плохо, выберите здесь English перед диктовкой.',
         ),

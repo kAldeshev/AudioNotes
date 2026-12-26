@@ -459,7 +459,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: Text(tr('Recognition language')),
             subtitle: Text(
               voiceLanguage == 'auto'
-                  ? tr('Russian and English are told apart while you speak')
+                  ? tr('Starts with the app language. If words come out wrong, choose one')
                   : tr('Only this language is recognized'),
               style: hint,
             ),

@@ -602,6 +602,7 @@ const ruStrings = <String, String>{
       'Эти слова работают, если в Настройки → Вопросы к ИИ добавлен ключ. Без него у задачи остаётся только текст.',
   'Initializing…': 'Подготовка…',
   'Listening…': 'Слушаю…',
+  'Recognizing the last words…': 'Дослушиваю последние слова…',
   'Tap mic to start': 'Нажмите на микрофон',
   'Short pauses resume automatically. Recording stops after one minute.':
       'Короткие паузы не прерывают запись. Запись длится до одной минуты.',
@@ -640,8 +641,8 @@ const ruStrings = <String, String>{
   'CSV keeps only the title, status, priority, category, project and due date. Subtasks, reminders and notes are not included.':
       'В CSV есть только название, статус, приоритет, категория, проект и срок. Подзадачи, напоминания и заметки не переносятся.',
   'Recognition language': 'Язык распознавания',
-  'Russian and English are told apart while you speak':
-      'Русский и английский различаются прямо во время речи',
+  'Starts with the app language. If words come out wrong, choose one':
+      'Сначала язык приложения. Если слова путаются, выберите один',
   'Only this language is recognized': 'Распознаётся только этот язык',
   'Automatic': 'Автоматически',
   'Nothing is due on this day': 'На этот день ничего не запланировано',

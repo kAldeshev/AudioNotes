@@ -15,8 +15,21 @@ import java.io.File
 import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
+    private var dictation: ContinuousDictation? = null
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        dictation?.dispose()
+        dictation = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        dictation = ContinuousDictation(
+            applicationContext,
+            flutterEngine.dartExecutor.binaryMessenger,
+        )
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

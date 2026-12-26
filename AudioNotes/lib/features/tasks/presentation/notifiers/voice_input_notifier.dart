@@ -6,6 +6,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../data/services/continuous_dictation.dart';
 import '../state/voice_input_state.dart';
 
 /// The recognizer locale for a voice language setting. "Automatic" lists
@@ -22,8 +23,18 @@ String speechLocaleFor(String? setting) {
   }
 }
 
-class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
+class VoiceInputNotifier extends StateNotifier<VoiceInputState>
+    implements DictationListener {
   static const _restartDelay = Duration(milliseconds: 1000);
+
+  /// How long to wait for the last words after the user taps Stop.
+  static const _finalWordsTimeout = Duration(seconds: 6);
+
+  /// Android 13+: one recording without gaps. Older phones, and those whose
+  /// recognizer refuses it, get [_speech] in short sessions.
+  final ContinuousDictation _dictation;
+  bool _continuous = false;
+  Completer<void>? _finalWords;
 
   final SpeechToText _speech;
 
@@ -39,8 +50,12 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
   bool _stopRequested = false;
   bool _disposed = false;
 
-  VoiceInputNotifier({String language = 'auto'})
-      : _speech = SpeechToText(),
+  VoiceInputNotifier({
+    String language = 'auto',
+    SpeechToText? speech,
+    ContinuousDictation? dictation,
+  })  : _speech = speech ?? SpeechToText(),
+        _dictation = dictation ?? ContinuousDictation(),
         _language = language,
         super(const VoiceInputState());
 
@@ -55,6 +70,8 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
 
     final available = await _speech.initialize(
       onError: (error) {
+        if (_continuous) return;
+        if (_stopRequested) _completeFinalWords();
         if (_isRecoverableRecognitionError(error.errorMsg)) {
           // Device speech services often terminate their native session early.
           // Preserve recognized words and start another segment.
@@ -75,6 +92,13 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
       return;
     }
 
+    _continuous = await _dictation.start(_localeId.split('|'), this);
+    // Cancelled while the microphone was being opened.
+    if (_disposed || state.status != VoiceInputStatus.initializing) {
+      unawaited(_dictation.cancel());
+      return;
+    }
+
     _stopwatch.start();
     state = state.copyWith(status: VoiceInputStatus.listening);
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -89,7 +113,56 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
       }
     });
 
-    await _startRecognitionSession();
+    if (!_continuous) await _startRecognitionSession();
+  }
+
+  @override
+  void onPartial(String text) {
+    if (!_continuous || !_isActive) return;
+    _currentSegment = text;
+    state = state.copyWith(transcribedText: _combinedText);
+  }
+
+  @override
+  void onSegment(String text) {
+    if (!_continuous || !_isActive) return;
+    _currentSegment = text;
+    _commitCurrentSegment();
+  }
+
+  @override
+  void onLevel(double level) {
+    if (!_continuous || _disposed || !state.isListening) return;
+    state = state.copyWith(soundLevel: level.clamp(0.0, 10.0));
+  }
+
+  @override
+  void onEnd() {
+    if (!_continuous || !_isActive) return;
+    _completeFinalWords();
+    // The recording ended without the user, for example another app took the
+    // microphone. What was heard is kept.
+    if (!_stopRequested) _finishListening();
+  }
+
+  @override
+  void onUnavailable(int code) {
+    if (!_continuous || !_isActive) return;
+    _continuous = false;
+    if (_stopRequested) {
+      _completeFinalWords();
+      return;
+    }
+    // This phone's recognizer doesn't take a ready recording.
+    _commitCurrentSegment();
+    unawaited(_startRecognitionSession());
+  }
+
+  bool get _isActive => !_disposed && (state.isListening || state.isFinishing);
+
+  void _completeFinalWords() {
+    final waiting = _finalWords;
+    if (waiting != null && !waiting.isCompleted) waiting.complete();
   }
 
   Future<void> _startRecognitionSession() async {
@@ -143,6 +216,7 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
   }
 
   void _handleStatus(String status) {
+    if (_continuous) return;
     if (status != 'done' && status != 'notListening') return;
     _scheduleRecognitionRestart();
   }
@@ -192,7 +266,26 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
     _stopRequested = true;
     _restartTimer?.cancel();
     _sessionRotationTimer?.cancel();
-    await _speech.stop();
+    _durationTimer?.cancel();
+    _stopwatch.stop();
+    // The recognizer sends the last words only after the microphone is off.
+    final finalWords = _finalWords = Completer<void>();
+    state = state.copyWith(
+      status: VoiceInputStatus.finishing,
+      soundLevel: 0.0,
+    );
+    if (_continuous) {
+      await _dictation.stop();
+      await finalWords.future.timeout(_finalWordsTimeout, onTimeout: () {});
+    } else {
+      final wasListening = _speech.isListening;
+      await _speech.stop();
+      if (wasListening) {
+        await finalWords.future
+            .timeout(const Duration(seconds: 2), onTimeout: () {});
+      }
+    }
+    if (_disposed || !state.isFinishing) return;
     _finishListening();
   }
 
@@ -200,7 +293,8 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
     _stopRequested = true;
     _cancelTimers();
     _stopwatch.stop();
-    await _speech.cancel();
+    await Future.wait([_dictation.cancel(), _speech.cancel()]);
+    if (_disposed) return;
     reset();
   }
 
@@ -214,9 +308,10 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
   }
 
   void _onResult(SpeechRecognitionResult result) {
-    if (_disposed || !state.isListening) return;
+    if (_continuous || !_isActive) return;
 
     final recognizedWords = result.recognizedWords.trim();
+    if (result.finalResult) scheduleMicrotask(_completeFinalWords);
     if (recognizedWords.isEmpty) return;
 
     // Some recognizers (Samsung's among them) start a new utterance inside
@@ -318,6 +413,7 @@ class VoiceInputNotifier extends StateNotifier<VoiceInputState> {
     _stopRequested = true;
     _cancelTimers();
     _stopwatch.stop();
+    unawaited(_dictation.cancel());
     unawaited(_speech.cancel());
     super.dispose();
   }

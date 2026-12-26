@@ -1,5 +1,3 @@
-- New design: calm colours, large cards and tabs at the bottom for tasks, calendar, AI and settings.
-- Cancel and Done always stay in view when you create or edit a task, so you no longer have to scroll up.
-- New app icon and a separate icon for notifications.
-- Refreshed voice input window, widgets and dark theme.
+- Voice input no longer loses words: on Android 13 and later the recording runs without gaps, and after Stop the app waits for the last words.
+- New app icon and notification icon.
 - If you have version 2.4.5 or earlier on Android 13 or later, download the APK from the release page and install it over the app without uninstalling it.

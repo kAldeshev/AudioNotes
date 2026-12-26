@@ -1,6 +1,15 @@
 import 'package:equatable/equatable.dart';
 
-enum VoiceInputStatus { idle, initializing, listening, done, error }
+enum VoiceInputStatus {
+  idle,
+  initializing,
+  listening,
+
+  /// The microphone is off, the last words are still being recognized.
+  finishing,
+  done,
+  error,
+}
 
 class VoiceInputState extends Equatable {
   final VoiceInputStatus status;
@@ -18,6 +27,7 @@ class VoiceInputState extends Equatable {
   });
 
   bool get isListening => status == VoiceInputStatus.listening;
+  bool get isFinishing => status == VoiceInputStatus.finishing;
   bool get isIdle => status == VoiceInputStatus.idle;
   bool get isDone => status == VoiceInputStatus.done;
   bool get hasText => transcribedText.trim().isNotEmpty;

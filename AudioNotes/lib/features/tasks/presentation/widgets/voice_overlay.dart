@@ -213,6 +213,11 @@ class _StatusHeader extends StatelessWidget {
           tr('Listening…'),
           theme.colorScheme.primary,
         ),
+      VoiceInputStatus.finishing => (
+          Icons.hourglass_bottom_rounded,
+          tr('Recognizing the last words…'),
+          theme.colorScheme.primary,
+        ),
       VoiceInputStatus.done => (
           Icons.check_circle_rounded,
           tr('Done'),
@@ -342,8 +347,11 @@ class _ActionRow extends StatelessWidget {
         Expanded(
           flex: 2,
           child: FilledButton.icon(
-            onPressed:
-                listening ? onStop : (voiceState.hasText ? onConfirm : null),
+            onPressed: listening
+                ? onStop
+                : (voiceState.hasText && !voiceState.isFinishing
+                    ? onConfirm
+                    : null),
             icon: Icon(
               listening ? Icons.stop_rounded : Icons.add_task_rounded,
             ),
